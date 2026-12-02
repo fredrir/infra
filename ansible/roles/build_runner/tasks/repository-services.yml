@@ -1,18 +1,18 @@
 - name: Create runner resource override directory
   ansible.builtin.file:
-    path: '/etc/systemd/system/{{ item }}.d'
+    path: "/etc/systemd/system/{{ item }}.d"
     state: directory
     owner: root
     group: root
-    mode: '0755'
-  loop: '{{ build_runner_state_services }}'
+    mode: "0755"
+  loop: "{{ build_runner_state_services }}"
 
 - name: Place repository runner in bounded resource slice
   ansible.builtin.copy:
-    dest: '/etc/systemd/system/{{ item }}.d/resources.conf'
+    dest: "/etc/systemd/system/{{ item }}.d/resources.conf"
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       [Service]
       Slice=infra-runners.slice
@@ -33,16 +33,16 @@
       Environment=CI_POOL=main
   vars:
     build_runner_service_slug: "{{ build_runner_instances | selectattr('name', 'equalto', item | regex_replace('^actions[.]runner[.].+[.]' ~ (inventory_hostname | regex_escape) ~ '-', '') | regex_replace('[.]service$', '')) | map(attribute='slug') | first }}"
-  loop: '{{ build_runner_state_services }}'
+  loop: "{{ build_runner_state_services }}"
   register: build_runner_service_override
 
 - name: Start registered runner
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     enabled: true
-    daemon_reload: '{{ build_runner_resource_slice.changed or build_runner_service_install.changed | default(false) or build_runner_service_override.changed }}'
+    daemon_reload: "{{ build_runner_resource_slice.changed or build_runner_service_install.changed | default(false) or build_runner_service_override.changed }}"
     state: started
-  loop: '{{ build_runner_state_services }}'
+  loop: "{{ build_runner_state_services }}"
 
 - name: Find stale runner services
   ansible.builtin.shell: |
@@ -61,7 +61,7 @@
 
 - name: Restart stale runner service
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     daemon_reload: true
     state: restarted
-  loop: '{{ build_runner_stale_services.stdout_lines | union(build_runner_state_restarts | default([])) }}'
+  loop: "{{ build_runner_stale_services.stdout_lines | union(build_runner_state_restarts | default([])) }}"

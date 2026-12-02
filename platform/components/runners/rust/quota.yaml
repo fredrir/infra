@@ -4,7 +4,7 @@ metadata:
   name: builds
 spec:
   hard:
-    pods: '6'
+    pods: "6"
     requests.cpu: 10850m
     requests.memory: 32384Mi
     limits.cpu: 31600m

@@ -6,8 +6,8 @@ spec:
   selector:
     app: api
   ports:
-  - name: http
-    port: 8080
+    - name: http
+      port: 8080
 ---
 apiVersion: v1
 kind: Service
@@ -17,8 +17,8 @@ spec:
   selector:
     app: web
   ports:
-  - name: http
-    port: 8080
+    - name: http
+      port: 8080
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,7 +43,7 @@ spec:
       dnsConfig:
         options: [{name: ndots, value: "2"}]
       imagePullSecrets:
-      - name: ghcr
+        - name: ghcr
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -52,52 +52,52 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-      - name: api
-        image: ghcr.io/fredrir/llunde-backend@sha256:ffd8344b0c5cb9a63ef77c28eca9a75276cb2cfc6e12d7e6db1fc60164708e25
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-        envFrom:
-        - secretRef:
-            name: application
-        ports:
-        - name: http
-          containerPort: 8080
-        lifecycle:
-          preStop:
-            sleep:
-              seconds: 5
-        resources:
-          requests:
-            cpu: 75m
-            memory: 512Mi
-          limits:
-            cpu: '2'
-            memory: 1536Mi
-        volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        readinessProbe:
-          httpGet:
-            path: /ready
-            port: http
-          timeoutSeconds: 5
-          periodSeconds: 5
-          failureThreshold: 3
-        startupProbe:
-          httpGet:
-            path: /ready
-            port: http
-          timeoutSeconds: 5
-          periodSeconds: 5
-          failureThreshold: 60
+        - name: api
+          image: ghcr.io/fredrir/llunde-backend@sha256:ffd8344b0c5cb9a63ef77c28eca9a75276cb2cfc6e12d7e6db1fc60164708e25
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - secretRef:
+                name: application
+          ports:
+            - name: http
+              containerPort: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 75m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1536Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: http
+            timeoutSeconds: 5
+            periodSeconds: 5
+            failureThreshold: 60
       volumes:
-      - name: tmp
-        emptyDir:
-          sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
       priorityClassName: production
 ---
 apiVersion: apps/v1
@@ -123,7 +123,7 @@ spec:
       dnsConfig:
         options: [{name: ndots, value: "2"}]
       imagePullSecrets:
-      - name: ghcr
+        - name: ghcr
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -132,50 +132,50 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-      - name: web
-        image: ghcr.io/fredrir/llunde-frontend@sha256:570ea5647102721f2b2c31117f0d8f19fb2a6993d394b562e95b04cdce27b10c
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-            add:
-            - NET_BIND_SERVICE
-        envFrom: []
-        ports:
-        - name: http
-          containerPort: 8080
-        lifecycle:
-          preStop:
-            sleep:
-              seconds: 5
-        resources:
-          requests:
-            cpu: 50m
-            memory: 64Mi
-          limits:
-            cpu: 500m
-            memory: 256Mi
-        volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        readinessProbe:
-          httpGet:
-            path: /
-            port: http
-          timeoutSeconds: 1
-          periodSeconds: 1
-          failureThreshold: 3
-        startupProbe:
-          httpGet:
-            path: /
-            port: http
-          timeoutSeconds: 1
-          periodSeconds: 1
-          failureThreshold: 300
+        - name: web
+          image: ghcr.io/fredrir/llunde-frontend@sha256:570ea5647102721f2b2c31117f0d8f19fb2a6993d394b562e95b04cdce27b10c
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_BIND_SERVICE
+          envFrom: []
+          ports:
+            - name: http
+              containerPort: 8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            timeoutSeconds: 1
+            periodSeconds: 1
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            timeoutSeconds: 1
+            periodSeconds: 1
+            failureThreshold: 300
       volumes:
-      - name: tmp
-        emptyDir:
-          sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
       priorityClassName: production

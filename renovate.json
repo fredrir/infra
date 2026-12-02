@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
   "enabledManagers": [
     "github-actions",
     "dockerfile",
@@ -13,14 +16,19 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/(^|/)Containerfile$/"],
+      "managerFilePatterns": [
+        "/(^|/)Containerfile$/"
+      ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?\\nARG \\S+_VERSION=(?<currentValue>\\S+)\\nARG \\S+_SHA256=(?<currentDigest>[a-f0-9]{64})\\n"
       ]
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/components/dns/node-local-dns\\.yaml$/", "/^platform/versions\\.yaml$/"],
+      "managerFilePatterns": [
+        "/^platform/components/dns/node-local-dns\\.yaml$/",
+        "/^platform/versions\\.yaml$/"
+      ],
       "matchStrings": [
         "(?<depName>registry\\.k8s\\.io/dns/k8s-dns-node-cache):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
@@ -28,7 +36,9 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^build/runners\\.json$/"],
+      "managerFilePatterns": [
+        "/^build/runners\\.json$/"
+      ],
       "matchStrings": [
         "\"version\": \"(?<currentValue>[^\"]+)\",\\n\\s*\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
@@ -37,7 +47,9 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^ansible/roles/build_runner/defaults/main\\.yml$/"],
+      "managerFilePatterns": [
+        "/^ansible/roles/build_runner/defaults/main\\.yml$/"
+      ],
       "matchStrings": [
         "build_runner_node_exporter_version: (?<currentValue>\\S+)\\nbuild_runner_node_exporter_sha256: (?<currentDigest>[a-f0-9]{64})\\n"
       ],
@@ -46,7 +58,10 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/versions\\.yaml$/", "/^platform/components/object-store/[^/]+\\.yaml$/"],
+      "managerFilePatterns": [
+        "/^platform/versions\\.yaml$/",
+        "/^platform/components/object-store/[^/]+\\.yaml$/"
+      ],
       "matchStrings": [
         "(?<depName>docker\\.io/chrislusf/seaweedfs):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
@@ -54,7 +69,11 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/versions\\.yaml$/", "/^platform/components/bazel-cache/[^/]+\\.yaml$/", "/^platform/components/policy/admission\\.yaml$/"],
+      "managerFilePatterns": [
+        "/^platform/versions\\.yaml$/",
+        "/^platform/components/bazel-cache/[^/]+\\.yaml$/",
+        "/^platform/components/policy/admission\\.yaml$/"
+      ],
       "matchStrings": [
         "(?<depName>docker\\.io/buchgr/bazel-remote-cache):(?<currentValue>v[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
@@ -62,7 +81,11 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^platform/versions\\.yaml$/", "/^platform/components/bazel-cache/[^/]+\\.yaml$/", "/^platform/components/policy/admission\\.yaml$/"],
+      "managerFilePatterns": [
+        "/^platform/versions\\.yaml$/",
+        "/^platform/components/bazel-cache/[^/]+\\.yaml$/",
+        "/^platform/components/policy/admission\\.yaml$/"
+      ],
       "matchStrings": [
         "(?<depName>docker\\.io/library/nginx):(?<currentValue>[0-9][0-9.]*-alpine-slim)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
@@ -119,17 +142,27 @@
   "rangeStrategy": "pin",
   "packageRules": [
     {
-      "matchManagers": ["pep621"],
-      "matchDepNames": ["python"],
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
       "enabled": false
     },
     {
-      "matchDatasources": ["docker"],
+      "matchDatasources": [
+        "docker"
+      ],
       "pinDigests": true
     },
     {
-      "matchDatasources": ["docker"],
-      "matchUpdateTypes": ["digest"],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
       "matchCurrentValue": "/.+/",
       "automerge": true,
       "automergeType": "pr",
@@ -137,35 +170,58 @@
       "platformAutomerge": false
     },
     {
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["docker.io/library/nginx"],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "docker.io/library/nginx"
+      ],
       "allowedVersions": "/^1\\.[0-9]*[02468]\\.[0-9]+-alpine-slim$/"
     },
     {
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true
     },
     {
-      "matchManagers": ["github-actions"],
+      "matchManagers": [
+        "github-actions"
+      ],
       "groupName": "github actions"
     },
     {
-      "matchManagers": ["flux"],
-      "matchPackageNames": ["gha-runner-scale-set", "gha-runner-scale-set-controller"],
+      "matchManagers": [
+        "flux"
+      ],
+      "matchPackageNames": [
+        "gha-runner-scale-set",
+        "gha-runner-scale-set-controller"
+      ],
       "groupName": "actions runner controller"
     },
     {
-      "matchManagers": ["terraform"],
+      "matchManagers": [
+        "terraform"
+      ],
       "groupName": "tofu providers"
     },
     {
-      "matchManagers": ["terraform"],
-      "matchDepTypes": ["required_version"],
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchDepTypes": [
+        "required_version"
+      ],
       "enabled": false
     },
     {
-      "matchManagers": ["custom.regex"],
-      "matchFileNames": ["images/**/Containerfile"],
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchFileNames": [
+        "images/**/Containerfile"
+      ],
       "groupName": "runner tools"
     },
     {
@@ -178,7 +234,9 @@
         "custom.cargo-audit",
         "custom.ziglang"
       ],
-      "matchUpdateTypes": ["digest"],
+      "matchUpdateTypes": [
+        "digest"
+      ],
       "enabled": false
     }
   ],
@@ -187,6 +245,8 @@
   },
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on monday"]
+    "schedule": [
+      "before 6am on monday"
+    ]
   }
 }

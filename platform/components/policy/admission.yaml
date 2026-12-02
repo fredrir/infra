@@ -6,45 +6,45 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ''
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - project
-        - ci
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - project
+            - ci
   validations:
-  - expression: '!has(object.spec.hostNetwork) || !object.spec.hostNetwork'
-    message: Host networking is forbidden
-  - expression: '!has(object.spec.hostPID) || !object.spec.hostPID'
-    message: Host PID namespace is forbidden
-  - expression: '!has(object.spec.hostIPC) || !object.spec.hostIPC'
-    message: Host IPC namespace is forbidden
-  - expression: '!has(object.spec.nodeName) || (request.operation == "UPDATE" && has(oldObject.spec.nodeName) &&
-      object.spec.nodeName == oldObject.spec.nodeName)'
-    message: Direct node assignment is forbidden
-  - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))'
-    message: Host paths are forbidden
-  - expression: >-
-      object.spec.containers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation)
-      && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation))
-      && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation))
-    message: Privilege escalation is forbidden
-  - expression: '!has(object.spec.tolerations) || object.spec.tolerations.all(t, has(t.key) && t.key != "node-role.kubernetes.io/control-plane")'
-    message: Control-plane tolerations are forbidden
-  - expression: >-
-      object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits)
-      && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits))
-    message: CPU and memory requests and limits are required
+    - expression: "!has(object.spec.hostNetwork) || !object.spec.hostNetwork"
+      message: Host networking is forbidden
+    - expression: "!has(object.spec.hostPID) || !object.spec.hostPID"
+      message: Host PID namespace is forbidden
+    - expression: "!has(object.spec.hostIPC) || !object.spec.hostIPC"
+      message: Host IPC namespace is forbidden
+    - expression: '!has(object.spec.nodeName) || (request.operation == "UPDATE" && has(oldObject.spec.nodeName) &&
+        object.spec.nodeName == oldObject.spec.nodeName)'
+      message: Direct node assignment is forbidden
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))"
+      message: Host paths are forbidden
+    - expression: >-
+        object.spec.containers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation)
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation))
+        && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged) && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation))
+      message: Privilege escalation is forbidden
+    - expression: "!has(object.spec.tolerations) || object.spec.tolerations.all(t, has(t.key) && t.key != \"node-role.kubernetes.io/control-plane\")"
+      message: Control-plane tolerations are forbidden
+    - expression: >-
+        object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits)
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits))
+      message: CPU and memory requests and limits are required
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -53,7 +53,7 @@ metadata:
 spec:
   policyName: workload-isolation
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -63,38 +63,38 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ''
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - ci
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - ci
   validations:
-  - expression: has(object.spec.runtimeClassName) && object.spec.runtimeClassName in ["gvisor", "kata"]
-    message: CI requires an isolated runtime
-  - expression: has(object.spec.nodeSelector) && ("node-restriction.kubernetes.io/" + object.spec.runtimeClassName) in object.spec.nodeSelector
-      && object.spec.nodeSelector["node-restriction.kubernetes.io/" + object.spec.runtimeClassName] == "true"
-      && "kubernetes.io/arch" in object.spec.nodeSelector && object.spec.nodeSelector["kubernetes.io/arch"] == "amd64"
-    message: CI requires a verified worker
-  - expression: has(object.spec.priorityClassName) && object.spec.priorityClassName == "ci"
-    message: CI requires bounded low priority
-  - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.secret) && (!has(v.projected)
-      || v.projected.sources.all(s, !has(s.secret))))'
-    message: CI may not mount Secret volumes
-  - expression: >-
-      object.spec.containers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release"))))))
-      && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release")))))))
-      && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release")))))))
-    message: Only the ARC controller may attach scoped runner credentials
+    - expression: has(object.spec.runtimeClassName) && object.spec.runtimeClassName in ["gvisor", "kata"]
+      message: CI requires an isolated runtime
+    - expression: has(object.spec.nodeSelector) && ("node-restriction.kubernetes.io/" + object.spec.runtimeClassName) in object.spec.nodeSelector
+        && object.spec.nodeSelector["node-restriction.kubernetes.io/" + object.spec.runtimeClassName] == "true"
+        && "kubernetes.io/arch" in object.spec.nodeSelector && object.spec.nodeSelector["kubernetes.io/arch"] == "amd64"
+      message: CI requires a verified worker
+    - expression: has(object.spec.priorityClassName) && object.spec.priorityClassName == "ci"
+      message: CI requires bounded low priority
+    - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.secret) && (!has(v.projected)
+        || v.projected.sources.all(s, !has(s.secret))))'
+      message: CI may not mount Secret volumes
+    - expression: >-
+        object.spec.containers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release"))))))
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release")))))))
+        && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && c.name == "runner" && e.name == "ACTIONS_RUNNER_INPUT_JITCONFIG" && e.valueFrom.secretKeyRef.name == object.metadata.name && e.valueFrom.secretKeyRef.key == "jitToken") || (request.userInfo.username == "system:serviceaccount:arc-system:arc-controller" && object.spec.runtimeClassName == "gvisor" && c.name == "runner" && (c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") && e.name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] && e.valueFrom.secretKeyRef.key == e.name && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels && ((object.metadata.labels["actions.github.com/scale-set-name"] == "rust-pr-amd64" && e.valueFrom.secretKeyRef.name == "sccache-ro") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-amd64" && e.valueFrom.secretKeyRef.name == "sccache-rw") || (object.metadata.labels["actions.github.com/scale-set-name"] == "rust-release-amd64" && e.valueFrom.secretKeyRef.name == "sccache-release")))))))
+      message: Only the ARC controller may attach scoped runner credentials
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -103,7 +103,7 @@ metadata:
 spec:
   policyName: ci-sandbox
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -113,31 +113,31 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - external-secrets.io
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - externalsecrets
+      - apiGroups:
+          - external-secrets.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - externalsecrets
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - project
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - project
   validations:
-  - expression: object.spec.secretStoreRef.kind == "SecretStore" && object.spec.secretStoreRef.name == "runtime"
-    message: Only the project runtime store is permitted
-  - expression: '!has(object.spec.dataFrom)'
-    message: Bulk secret imports are forbidden
-  - expression: object.spec.target.name == "project-runtime" || (object.spec.target.name == "project-registry" &&
-      request.userInfo.username in ["system:serviceaccount:flux-system:platform-reconciler", "system:serviceaccount:flux-system:kustomize-controller"]
-      && has(object.spec.data) && object.spec.data.size() == 1 && object.spec.data[0].secretKey == ".dockerconfigjson"
-      && object.spec.data[0].remoteRef.key == "GHCR_DOCKER_CONFIG_JSON")
-    message: Runtime credentials and platform-owned registry credentials are the only allowed targets
+    - expression: object.spec.secretStoreRef.kind == "SecretStore" && object.spec.secretStoreRef.name == "runtime"
+      message: Only the project runtime store is permitted
+    - expression: "!has(object.spec.dataFrom)"
+      message: Bulk secret imports are forbidden
+    - expression: object.spec.target.name == "project-runtime" || (object.spec.target.name == "project-registry" &&
+        request.userInfo.username in ["system:serviceaccount:flux-system:platform-reconciler", "system:serviceaccount:flux-system:kustomize-controller"]
+        && has(object.spec.data) && object.spec.data.size() == 1 && object.spec.data[0].secretKey == ".dockerconfigjson"
+        && object.spec.data[0].remoteRef.key == "GHCR_DOCKER_CONFIG_JSON")
+      message: Runtime credentials and platform-owned registry credentials are the only allowed targets
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -146,7 +146,7 @@ metadata:
 spec:
   policyName: project-secret-boundary
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -156,49 +156,49 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ''
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - ci
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - ci
   validations:
-  - expression: has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
-    message: Job pods must disable API credentials
-  - expression: has(object.spec.serviceAccountName) && object.spec.serviceAccountName == "ci-job"
-    message: Job pods must use the unprivileged service account
-  - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.projected) || v.projected.sources.all(s,
-      !has(s.serviceAccountToken)))'
-    message: Job pods may not project API tokens
-  - expression: >-
-      object.spec.containers.all(c, ((object.spec.runtimeClassName == "gvisor" && ((c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") || ((request.namespace == "ci-infra" && has(object.metadata.labels) && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && c.image == "ghcr.io/fredrir/infra-runner-deploy@sha256:01e9e8c705f07c8dc129f3e45ed13a9f25d06d0f11ab87f8ae40080676cf0bb7"))))))
-      && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.name == "netpol-gate"))
-      && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, ((object.spec.runtimeClassName == "gvisor" && ((c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") || ((request.namespace == "ci-infra" && has(object.metadata.labels) && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && c.image == "ghcr.io/fredrir/infra-runner-deploy@sha256:01e9e8c705f07c8dc129f3e45ed13a9f25d06d0f11ab87f8ae40080676cf0bb7")))))))
-    message: Only the approved pipeline image may execute jobs
-  - expression: object.spec.containers.size() == 1 && object.spec.containers[0].name == "runner" && (!has(object.spec.initContainers) || object.spec.initContainers.size() <= 1) && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.size() == 0)
-    message: CI runs one ephemeral runner without sidecars
-  - expression: has(object.spec.activeDeadlineSeconds) && object.spec.activeDeadlineSeconds > 0 && object.spec.activeDeadlineSeconds <= 10800
-    message: Runner lifetime must be bounded
-  - expression: has(object.spec.securityContext) && has(object.spec.securityContext.seccompProfile) && ((object.spec.runtimeClassName == "gvisor" && object.spec.securityContext.seccompProfile.type == "RuntimeDefault") || (object.spec.runtimeClassName == "kata" && object.spec.securityContext.seccompProfile.type == "Localhost" && object.spec.securityContext.seccompProfile.localhostProfile == "kata-nix.json"))
-    message: Runtime seccomp must match its qualified profile
-  - expression: object.spec.containers.all(c, !has(c.securityContext.seccompProfile))
-    message: Containers must inherit the runtime seccomp profile
-  - expression: >-
-      object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).limits)
-        && (("infra.fredrir.com/ci-slot" in dyn(c.resources).limits && string(dyn(c.resources).limits["infra.fredrir.com/ci-slot"]) == "1")
-          || (request.namespace == "ci-infra" && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels
-            && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && !("infra.fredrir.com/ci-slot" in dyn(c.resources).limits)
-            && string(dyn(c.resources).limits["cpu"]) == "2" && string(dyn(c.resources).limits["memory"]) == "1Gi")))
-    message: CI jobs must hold exactly one worker slot unless they are bounded deploy jobs
+    - expression: has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
+      message: Job pods must disable API credentials
+    - expression: has(object.spec.serviceAccountName) && object.spec.serviceAccountName == "ci-job"
+      message: Job pods must use the unprivileged service account
+    - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.projected) || v.projected.sources.all(s,
+        !has(s.serviceAccountToken)))'
+      message: Job pods may not project API tokens
+    - expression: >-
+        object.spec.containers.all(c, ((object.spec.runtimeClassName == "gvisor" && ((c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") || ((request.namespace == "ci-infra" && has(object.metadata.labels) && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && c.image == "ghcr.io/fredrir/infra-runner-deploy@sha256:01e9e8c705f07c8dc129f3e45ed13a9f25d06d0f11ab87f8ae40080676cf0bb7"))))))
+        && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.name == "netpol-gate"))
+        && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, ((object.spec.runtimeClassName == "gvisor" && ((c.image == "ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267") || ((request.namespace == "ci-infra" && has(object.metadata.labels) && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && c.image == "ghcr.io/fredrir/infra-runner-deploy@sha256:01e9e8c705f07c8dc129f3e45ed13a9f25d06d0f11ab87f8ae40080676cf0bb7")))))))
+      message: Only the approved pipeline image may execute jobs
+    - expression: object.spec.containers.size() == 1 && object.spec.containers[0].name == "runner" && (!has(object.spec.initContainers) || object.spec.initContainers.size() <= 1) && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.size() == 0)
+      message: CI runs one ephemeral runner without sidecars
+    - expression: has(object.spec.activeDeadlineSeconds) && object.spec.activeDeadlineSeconds > 0 && object.spec.activeDeadlineSeconds <= 10800
+      message: Runner lifetime must be bounded
+    - expression: has(object.spec.securityContext) && has(object.spec.securityContext.seccompProfile) && ((object.spec.runtimeClassName == "gvisor" && object.spec.securityContext.seccompProfile.type == "RuntimeDefault") || (object.spec.runtimeClassName == "kata" && object.spec.securityContext.seccompProfile.type == "Localhost" && object.spec.securityContext.seccompProfile.localhostProfile == "kata-nix.json"))
+      message: Runtime seccomp must match its qualified profile
+    - expression: object.spec.containers.all(c, !has(c.securityContext.seccompProfile))
+      message: Containers must inherit the runtime seccomp profile
+    - expression: >-
+        object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).limits)
+          && (("infra.fredrir.com/ci-slot" in dyn(c.resources).limits && string(dyn(c.resources).limits["infra.fredrir.com/ci-slot"]) == "1")
+            || (request.namespace == "ci-infra" && has(object.metadata.labels) && "actions.github.com/scale-set-name" in object.metadata.labels
+              && object.metadata.labels["actions.github.com/scale-set-name"] == "deploy-amd64" && !("infra.fredrir.com/ci-slot" in dyn(c.resources).limits)
+              && string(dyn(c.resources).limits["cpu"]) == "2" && string(dyn(c.resources).limits["memory"]) == "1Gi")))
+      message: CI jobs must hold exactly one worker slot unless they are bounded deploy jobs
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -207,7 +207,7 @@ metadata:
 spec:
   policyName: ci-job-credentials
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -217,120 +217,120 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - networking.k8s.io
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - networkpolicies
+      - apiGroups:
+          - networking.k8s.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - networkpolicies
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - project
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - project
   validations:
-  - expression: '!has(object.spec.egress) || object.spec.egress.all(r, has(r.to) &&
-      r.to.all(p, (has(p.podSelector) && !has(p.namespaceSelector) && !has(p.ipBlock))
-      || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
-      && request.namespace == "llunde-pyparser" && object.metadata.name == "llm-gateway-egress"
-      && has(object.spec.podSelector.matchLabels) && !has(object.spec.podSelector.matchExpressions)
-      && object.spec.podSelector.matchLabels == {"app.kubernetes.io/component": "application"}
-      && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "llm"}
-      && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
-      && p.podSelector.matchLabels == {"app.kubernetes.io/name": "litellm", "app.kubernetes.io/part-of": "llm"}
-      && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port) && port.port == 4000
-      && !has(port.endPort) && (!has(port.protocol) || port.protocol == "TCP")))
-      || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
-      && object.metadata.name == "backup-heartbeat-egress" && has(object.spec.podSelector.matchLabels)
-      && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "data-backup"}
-      && has(p.ipBlock) && p.ipBlock.cidr == "100.86.241.75/32" && !has(p.ipBlock.except)
-      && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port) &&
-      port.port == 8080 && !has(port.endPort) && (!has(port.protocol) || port.protocol
-      == "TCP"))) || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
-      && object.metadata.name == "backup-control-egress" && has(object.spec.podSelector.matchLabels)
-      && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "data-backup"}
-      && has(p.ipBlock) && !has(p.ipBlock.except) && has(r.ports) && r.ports.size()
-      == 1 && r.ports.all(port, has(port.port) && !has(port.endPort) && (!has(port.protocol)
-      || port.protocol == "TCP") && ((p.ipBlock.cidr == "10.43.0.1/32" && port.port
-      == 443) || (p.ipBlock.cidr in ["10.60.0.5/32", "10.60.0.7/32", "10.60.0.8/32"]
-      && port.port == 6443)))) || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
-      && request.namespace == "llunde-pyparser" && object.metadata.name == "logs-redirect-egress"
-      && has(object.spec.podSelector.matchLabels) && object.spec.podSelector.matchLabels
-      == {"app.kubernetes.io/name": "cloudflared", "app.kubernetes.io/part-of": "llunde-pyparser",
-      "app.kubernetes.io/component": "tunnel"} && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
-      && !has(p.namespaceSelector.matchExpressions) && p.namespaceSelector.matchLabels
-      == {"kubernetes.io/metadata.name": "ingress-system"} && has(p.podSelector) &&
-      has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions) && p.podSelector.matchLabels
-      == {"app.kubernetes.io/name": "traefik"} && has(r.ports) && r.ports.size() ==
-      1 && r.ports.all(port, has(port.port) && port.port == 8000 && !has(port.endPort)
-      && (!has(port.protocol) || port.protocol == "TCP"))) || (request.userInfo.username
-      == "system:serviceaccount:flux-system:platform-reconciler" && ((request.namespace
-      == "llunde-pyparser" && (object.metadata.name == "object-store-egress" ||
-      (object.metadata.name == "backup-dataset-egress" && has(object.spec.podSelector.matchLabels)
-      && !has(object.spec.podSelector.matchExpressions) && object.spec.podSelector.matchLabels
-      == {"app.kubernetes.io/name": "data-backup"}))) || (request.namespace == "rif"
-      && object.metadata.name == "object-store-egress" && has(object.spec.podSelector.matchLabels)
-      && !has(object.spec.podSelector.matchExpressions) && object.spec.podSelector.matchLabels
-      == {"app": "mirror"})) && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
-      && !has(p.namespaceSelector.matchExpressions) && p.namespaceSelector.matchLabels
-      == {"kubernetes.io/metadata.name": "object-store"} && has(p.podSelector) && has(p.podSelector.matchLabels)
-      && !has(p.podSelector.matchExpressions) && p.podSelector.matchLabels == {"app.kubernetes.io/name":
-      "seaweedfs", "app.kubernetes.io/instance": "nl"} && has(r.ports) && r.ports.size()
-      == 1 && r.ports.all(port, has(port.port) && port.port == 8333 && !has(port.endPort)
-      && (!has(port.protocol) || port.protocol == "TCP"))) || (request.userInfo.username
-      == "system:serviceaccount:flux-system:platform-reconciler" && request.namespace
-      in ["llunde-pyparser", "portfolio", "rif", "y"] && has(object.spec.podSelector.matchLabels)
-      && !has(object.spec.podSelector.matchExpressions) && ((object.metadata.name ==
-      "backup-object-store-egress" && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name":
-      "data-backup"}) || (object.metadata.name == "maintenance-object-store-egress"
-      && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "repository-maintenance"}))
-      && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "object-store"}
-      && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
-      && p.podSelector.matchLabels == {"app.kubernetes.io/name": "seaweedfs", "app.kubernetes.io/instance":
-      "hel1"} && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port)
-      && port.port == 8333 && !has(port.endPort) && (!has(port.protocol) || port.protocol
-      == "TCP"))) || (has(p.ipBlock) && p.ipBlock.cidr
-      in ["198.41.192.0/24", "198.41.200.0/24"] && has(r.ports) && r.ports.size()
-      > 0 && r.ports.all(port, has(port.port) && !has(port.endPort) && port.port ==
-      7844 && (!has(port.protocol) || port.protocol in ["TCP", "UDP"]))) || (has(p.namespaceSelector)
-      && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "netpol-canary"}
-      && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
-      && p.podSelector.matchLabels == {"app.kubernetes.io/name": "netpol-canary"} && has(r.ports)
-      && r.ports.size() == 1 && r.ports.all(port, has(port.port) && port.port == 8080
-      && !has(port.endPort) && (!has(port.protocol) || port.protocol == "TCP"))) || (has(p.ipBlock)
-      && p.ipBlock.cidr == "0.0.0.0/0" && has(p.ipBlock.except) && ["10.0.0.0/8",
-      "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16", "127.0.0.0/8"].all(cidr,
-      cidr in p.ipBlock.except) && has(r.ports) && r.ports.all(port, has(port.port)
-      && !has(port.endPort) && ((port.port == 443 && (!has(port.protocol) || port.protocol
-      == "TCP")) || (port.port == 7844 && (!has(port.protocol) || port.protocol in
-      ["TCP", "UDP"]))))) || (has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
-      && "kubernetes.io/metadata.name" in p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "kube-system"
-      && has(p.podSelector) && has(p.podSelector.matchLabels) && "k8s-app" in p.podSelector.matchLabels
-      && p.podSelector.matchLabels["k8s-app"] == "kube-dns" && has(r.ports) && r.ports.all(port,
-      has(port.port) && !has(port.endPort) && port.port == 53)) || (has(p.namespaceSelector)
-      && has(p.namespaceSelector.matchLabels) && "kubernetes.io/metadata.name" in
-      p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "observability"
-      && has(p.podSelector) && has(p.podSelector.matchLabels) && "app.kubernetes.io/name"
-      in p.podSelector.matchLabels && p.podSelector.matchLabels["app.kubernetes.io/name"]
-      == "alloy" && has(r.ports) && r.ports.all(port, has(port.port) && !has(port.endPort)
-      && port.port in [4317,4318] && (!has(port.protocol) || port.protocol == "TCP")))))'
-    message: Project egress may reach its own pods, DNS, Alloy, public HTTPS, Cloudflare
-      Tunnel, its object store cells or the egress policy canary
-  - expression: '!has(object.spec.ingress) || object.spec.ingress.all(r, has(r.from)
-      && r.from.all(p, (has(p.podSelector) && !has(p.namespaceSelector) && !has(p.ipBlock))
-      || (has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && "kubernetes.io/metadata.name"
-      in p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
-      && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] in ["ingress-system","observability"])))'
-    message: Project ingress must select project pods, ingress or monitoring
+    - expression: '!has(object.spec.egress) || object.spec.egress.all(r, has(r.to) &&
+        r.to.all(p, (has(p.podSelector) && !has(p.namespaceSelector) && !has(p.ipBlock))
+        || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
+        && request.namespace == "llunde-pyparser" && object.metadata.name == "llm-gateway-egress"
+        && has(object.spec.podSelector.matchLabels) && !has(object.spec.podSelector.matchExpressions)
+        && object.spec.podSelector.matchLabels == {"app.kubernetes.io/component": "application"}
+        && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "llm"}
+        && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
+        && p.podSelector.matchLabels == {"app.kubernetes.io/name": "litellm", "app.kubernetes.io/part-of": "llm"}
+        && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port) && port.port == 4000
+        && !has(port.endPort) && (!has(port.protocol) || port.protocol == "TCP")))
+        || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
+        && object.metadata.name == "backup-heartbeat-egress" && has(object.spec.podSelector.matchLabels)
+        && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "data-backup"}
+        && has(p.ipBlock) && p.ipBlock.cidr == "100.86.241.75/32" && !has(p.ipBlock.except)
+        && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port) &&
+        port.port == 8080 && !has(port.endPort) && (!has(port.protocol) || port.protocol
+        == "TCP"))) || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
+        && object.metadata.name == "backup-control-egress" && has(object.spec.podSelector.matchLabels)
+        && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "data-backup"}
+        && has(p.ipBlock) && !has(p.ipBlock.except) && has(r.ports) && r.ports.size()
+        == 1 && r.ports.all(port, has(port.port) && !has(port.endPort) && (!has(port.protocol)
+        || port.protocol == "TCP") && ((p.ipBlock.cidr == "10.43.0.1/32" && port.port
+        == 443) || (p.ipBlock.cidr in ["10.60.0.5/32", "10.60.0.7/32", "10.60.0.8/32"]
+        && port.port == 6443)))) || (request.userInfo.username == "system:serviceaccount:flux-system:platform-reconciler"
+        && request.namespace == "llunde-pyparser" && object.metadata.name == "logs-redirect-egress"
+        && has(object.spec.podSelector.matchLabels) && object.spec.podSelector.matchLabels
+        == {"app.kubernetes.io/name": "cloudflared", "app.kubernetes.io/part-of": "llunde-pyparser",
+        "app.kubernetes.io/component": "tunnel"} && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
+        && !has(p.namespaceSelector.matchExpressions) && p.namespaceSelector.matchLabels
+        == {"kubernetes.io/metadata.name": "ingress-system"} && has(p.podSelector) &&
+        has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions) && p.podSelector.matchLabels
+        == {"app.kubernetes.io/name": "traefik"} && has(r.ports) && r.ports.size() ==
+        1 && r.ports.all(port, has(port.port) && port.port == 8000 && !has(port.endPort)
+        && (!has(port.protocol) || port.protocol == "TCP"))) || (request.userInfo.username
+        == "system:serviceaccount:flux-system:platform-reconciler" && ((request.namespace
+        == "llunde-pyparser" && (object.metadata.name == "object-store-egress" ||
+        (object.metadata.name == "backup-dataset-egress" && has(object.spec.podSelector.matchLabels)
+        && !has(object.spec.podSelector.matchExpressions) && object.spec.podSelector.matchLabels
+        == {"app.kubernetes.io/name": "data-backup"}))) || (request.namespace == "rif"
+        && object.metadata.name == "object-store-egress" && has(object.spec.podSelector.matchLabels)
+        && !has(object.spec.podSelector.matchExpressions) && object.spec.podSelector.matchLabels
+        == {"app": "mirror"})) && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
+        && !has(p.namespaceSelector.matchExpressions) && p.namespaceSelector.matchLabels
+        == {"kubernetes.io/metadata.name": "object-store"} && has(p.podSelector) && has(p.podSelector.matchLabels)
+        && !has(p.podSelector.matchExpressions) && p.podSelector.matchLabels == {"app.kubernetes.io/name":
+        "seaweedfs", "app.kubernetes.io/instance": "nl"} && has(r.ports) && r.ports.size()
+        == 1 && r.ports.all(port, has(port.port) && port.port == 8333 && !has(port.endPort)
+        && (!has(port.protocol) || port.protocol == "TCP"))) || (request.userInfo.username
+        == "system:serviceaccount:flux-system:platform-reconciler" && request.namespace
+        in ["llunde-pyparser", "portfolio", "rif", "y"] && has(object.spec.podSelector.matchLabels)
+        && !has(object.spec.podSelector.matchExpressions) && ((object.metadata.name ==
+        "backup-object-store-egress" && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name":
+        "data-backup"}) || (object.metadata.name == "maintenance-object-store-egress"
+        && object.spec.podSelector.matchLabels == {"app.kubernetes.io/name": "repository-maintenance"}))
+        && has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "object-store"}
+        && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
+        && p.podSelector.matchLabels == {"app.kubernetes.io/name": "seaweedfs", "app.kubernetes.io/instance":
+        "hel1"} && has(r.ports) && r.ports.size() == 1 && r.ports.all(port, has(port.port)
+        && port.port == 8333 && !has(port.endPort) && (!has(port.protocol) || port.protocol
+        == "TCP"))) || (has(p.ipBlock) && p.ipBlock.cidr
+        in ["198.41.192.0/24", "198.41.200.0/24"] && has(r.ports) && r.ports.size()
+        > 0 && r.ports.all(port, has(port.port) && !has(port.endPort) && port.port ==
+        7844 && (!has(port.protocol) || port.protocol in ["TCP", "UDP"]))) || (has(p.namespaceSelector)
+        && has(p.namespaceSelector.matchLabels) && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels == {"kubernetes.io/metadata.name": "netpol-canary"}
+        && has(p.podSelector) && has(p.podSelector.matchLabels) && !has(p.podSelector.matchExpressions)
+        && p.podSelector.matchLabels == {"app.kubernetes.io/name": "netpol-canary"} && has(r.ports)
+        && r.ports.size() == 1 && r.ports.all(port, has(port.port) && port.port == 8080
+        && !has(port.endPort) && (!has(port.protocol) || port.protocol == "TCP"))) || (has(p.ipBlock)
+        && p.ipBlock.cidr == "0.0.0.0/0" && has(p.ipBlock.except) && ["10.0.0.0/8",
+        "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16", "127.0.0.0/8"].all(cidr,
+        cidr in p.ipBlock.except) && has(r.ports) && r.ports.all(port, has(port.port)
+        && !has(port.endPort) && ((port.port == 443 && (!has(port.protocol) || port.protocol
+        == "TCP")) || (port.port == 7844 && (!has(port.protocol) || port.protocol in
+        ["TCP", "UDP"]))))) || (has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels)
+        && "kubernetes.io/metadata.name" in p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "kube-system"
+        && has(p.podSelector) && has(p.podSelector.matchLabels) && "k8s-app" in p.podSelector.matchLabels
+        && p.podSelector.matchLabels["k8s-app"] == "kube-dns" && has(r.ports) && r.ports.all(port,
+        has(port.port) && !has(port.endPort) && port.port == 53)) || (has(p.namespaceSelector)
+        && has(p.namespaceSelector.matchLabels) && "kubernetes.io/metadata.name" in
+        p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "observability"
+        && has(p.podSelector) && has(p.podSelector.matchLabels) && "app.kubernetes.io/name"
+        in p.podSelector.matchLabels && p.podSelector.matchLabels["app.kubernetes.io/name"]
+        == "alloy" && has(r.ports) && r.ports.all(port, has(port.port) && !has(port.endPort)
+        && port.port in [4317,4318] && (!has(port.protocol) || port.protocol == "TCP")))))'
+      message: Project egress may reach its own pods, DNS, Alloy, public HTTPS, Cloudflare
+        Tunnel, its object store cells or the egress policy canary
+    - expression: '!has(object.spec.ingress) || object.spec.ingress.all(r, has(r.from)
+        && r.from.all(p, (has(p.podSelector) && !has(p.namespaceSelector) && !has(p.ipBlock))
+        || (has(p.namespaceSelector) && has(p.namespaceSelector.matchLabels) && "kubernetes.io/metadata.name"
+        in p.namespaceSelector.matchLabels && !has(p.namespaceSelector.matchExpressions)
+        && p.namespaceSelector.matchLabels["kubernetes.io/metadata.name"] in ["ingress-system","observability"])))'
+      message: Project ingress must select project pods, ingress or monitoring
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -339,7 +339,7 @@ metadata:
 spec:
   policyName: project-network-boundary
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -349,27 +349,27 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - networking.k8s.io
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      - DELETE
-      resources:
-      - networkpolicies
+      - apiGroups:
+          - networking.k8s.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+          - DELETE
+        resources:
+          - networkpolicies
     namespaceSelector:
       matchExpressions:
-      - key: infra.fredrir.com/tier
-        operator: In
-        values:
-        - project
+        - key: infra.fredrir.com/tier
+          operator: In
+          values:
+            - project
   validations:
-  - expression: 'request.userInfo.username in ["system:serviceaccount:flux-system:platform-reconciler", "system:serviceaccount:flux-system:kustomize-controller"]
-      || (request.operation == "DELETE" ? !(oldObject.metadata.name in ["default-deny","dns","netpol-gate"]) : !(object.metadata.name
-      in ["default-deny","dns","netpol-gate"]))'
-    message: Namespace baseline policies belong to the platform
+    - expression: 'request.userInfo.username in ["system:serviceaccount:flux-system:platform-reconciler", "system:serviceaccount:flux-system:kustomize-controller"]
+        || (request.operation == "DELETE" ? !(oldObject.metadata.name in ["default-deny","dns","netpol-gate"]) : !(object.metadata.name
+        in ["default-deny","dns","netpol-gate"]))'
+      message: Namespace baseline policies belong to the platform
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -378,7 +378,7 @@ metadata:
 spec:
   policyName: project-baseline-owner
   validationActions:
-  - Deny
+    - Deny
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -388,67 +388,67 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups:
-      - ''
-      apiVersions:
-      - v1
-      operations:
-      - CREATE
-      - UPDATE
-      resources:
-      - pods
-      - pods/ephemeralcontainers
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+          - pods/ephemeralcontainers
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: bazel-cache
   variables:
-  - name: containers
-    expression: >-
-      dyn(object.spec.containers)
-      + (has(object.spec.initContainers) ? dyn(object.spec.initContainers) : [])
-      + (has(object.spec.ephemeralContainers) ? dyn(object.spec.ephemeralContainers) : [])
+    - name: containers
+      expression: >-
+        dyn(object.spec.containers)
+        + (has(object.spec.initContainers) ? dyn(object.spec.initContainers) : [])
+        + (has(object.spec.ephemeralContainers) ? dyn(object.spec.ephemeralContainers) : [])
   validations:
-  - expression: '(!has(object.spec.hostPID) || !object.spec.hostPID) && (!has(object.spec.hostIPC) || !object.spec.hostIPC)'
-    message: Host PID and IPC namespaces are forbidden
-  - expression: '!has(object.spec.volumes) || object.spec.volumes.all(v, has(v.configMap) || has(v.emptyDir) || has(v.persistentVolumeClaim))'
-    message: Only ConfigMap, emptyDir and PersistentVolumeClaim volumes are allowed
-  - expression: has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
-    message: Service account tokens are forbidden
-  - expression: >-
-      has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot) && object.spec.securityContext.runAsNonRoot
-      && (!has(object.spec.securityContext.runAsUser) || object.spec.securityContext.runAsUser != 0)
-      && has(object.spec.securityContext.seccompProfile) && object.spec.securityContext.seccompProfile.type == "RuntimeDefault"
-      && (!has(object.spec.securityContext.appArmorProfile) || object.spec.securityContext.appArmorProfile.type == "RuntimeDefault")
-      && !has(object.spec.securityContext.seLinuxOptions) && !has(object.spec.securityContext.sysctls)
-    message: Pods must run as non-root under the runtime default seccomp and AppArmor profiles without SELinux options or sysctls
-  - expression: >-
-      variables.containers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged)
-      && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation
-      && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem
-      && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop) && "ALL" in c.securityContext.capabilities.drop
-      && !has(c.securityContext.capabilities.add))
-    message: Containers must be unprivileged, drop every capability and keep a read-only root filesystem
-  - expression: >-
-      variables.containers.all(c, has(c.securityContext) && (!has(c.securityContext.runAsNonRoot) || c.securityContext.runAsNonRoot)
-      && (!has(c.securityContext.runAsUser) || c.securityContext.runAsUser != 0)
-      && (!has(c.securityContext.seccompProfile) || c.securityContext.seccompProfile.type == "RuntimeDefault")
-      && (!has(c.securityContext.appArmorProfile) || c.securityContext.appArmorProfile.type == "RuntimeDefault")
-      && !has(c.securityContext.seLinuxOptions))
-    message: Containers must not override the pod's non-root user, seccomp, AppArmor or SELinux settings
-  - expression: >-
-      variables.containers.all(c, c.image in [
-      "docker.io/buchgr/bazel-remote-cache:v2.6.2@sha256:8109f1f39eb17d898cf51e08b41e4eabaaaeb1f584c2f22c1be45b7568fcc512",
-      "docker.io/library/nginx:1.30.5-alpine-slim@sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c"])
-    message: Only the pinned cache and filter images may run
-  - expression: variables.containers.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort)))
-    message: Host ports are forbidden
-  - expression: >-
-      (!has(object.spec.shareProcessNamespace) || !object.spec.shareProcessNamespace)
-      && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !has(c.volumeMounts) && !has(c.targetContainerName)))
-    message: Debug containers must not mount the cache volumes or share another container's processes
-  - expression: >-
-      object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits)
-    message: CPU and memory requests and limits are required
+    - expression: "(!has(object.spec.hostPID) || !object.spec.hostPID) && (!has(object.spec.hostIPC) || !object.spec.hostIPC)"
+      message: Host PID and IPC namespaces are forbidden
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, has(v.configMap) || has(v.emptyDir) || has(v.persistentVolumeClaim))"
+      message: Only ConfigMap, emptyDir and PersistentVolumeClaim volumes are allowed
+    - expression: has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
+      message: Service account tokens are forbidden
+    - expression: >-
+        has(object.spec.securityContext) && has(object.spec.securityContext.runAsNonRoot) && object.spec.securityContext.runAsNonRoot
+        && (!has(object.spec.securityContext.runAsUser) || object.spec.securityContext.runAsUser != 0)
+        && has(object.spec.securityContext.seccompProfile) && object.spec.securityContext.seccompProfile.type == "RuntimeDefault"
+        && (!has(object.spec.securityContext.appArmorProfile) || object.spec.securityContext.appArmorProfile.type == "RuntimeDefault")
+        && !has(object.spec.securityContext.seLinuxOptions) && !has(object.spec.securityContext.sysctls)
+      message: Pods must run as non-root under the runtime default seccomp and AppArmor profiles without SELinux options or sysctls
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) && (!has(c.securityContext.privileged) || !c.securityContext.privileged)
+        && has(c.securityContext.allowPrivilegeEscalation) && !c.securityContext.allowPrivilegeEscalation
+        && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem
+        && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop) && "ALL" in c.securityContext.capabilities.drop
+        && !has(c.securityContext.capabilities.add))
+      message: Containers must be unprivileged, drop every capability and keep a read-only root filesystem
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) && (!has(c.securityContext.runAsNonRoot) || c.securityContext.runAsNonRoot)
+        && (!has(c.securityContext.runAsUser) || c.securityContext.runAsUser != 0)
+        && (!has(c.securityContext.seccompProfile) || c.securityContext.seccompProfile.type == "RuntimeDefault")
+        && (!has(c.securityContext.appArmorProfile) || c.securityContext.appArmorProfile.type == "RuntimeDefault")
+        && !has(c.securityContext.seLinuxOptions))
+      message: Containers must not override the pod's non-root user, seccomp, AppArmor or SELinux settings
+    - expression: >-
+        variables.containers.all(c, c.image in [
+        "docker.io/buchgr/bazel-remote-cache:v2.6.2@sha256:8109f1f39eb17d898cf51e08b41e4eabaaaeb1f584c2f22c1be45b7568fcc512",
+        "docker.io/library/nginx:1.30.5-alpine-slim@sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c"])
+      message: Only the pinned cache and filter images may run
+    - expression: variables.containers.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort)))
+      message: Host ports are forbidden
+    - expression: >-
+        (!has(object.spec.shareProcessNamespace) || !object.spec.shareProcessNamespace)
+        && (!has(object.spec.ephemeralContainers) || object.spec.ephemeralContainers.all(c, !has(c.volumeMounts) && !has(c.targetContainerName)))
+      message: Debug containers must not mount the cache volumes or share another container's processes
+    - expression: >-
+        object.spec.containers.all(c, has(c.resources) && has(dyn(c.resources).requests) && has(dyn(c.resources).limits) && "cpu" in dyn(c.resources).requests && "memory" in dyn(c.resources).requests && "cpu" in dyn(c.resources).limits && "memory" in dyn(c.resources).limits)
+      message: CPU and memory requests and limits are required
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -457,4 +457,4 @@ metadata:
 spec:
   policyName: bazel-cache-host-network
   validationActions:
-  - Deny
+    - Deny

@@ -3,4 +3,4 @@
   become: true
   gather_facts: true
   roles:
-  - build_vm
+    - build_vm

@@ -41,4 +41,3 @@
 - name: Enroll restricted transport identity
   ansible.builtin.include_tasks: tailscale-bootstrap-enroll.yml
   when: not ansible_check_mode
-

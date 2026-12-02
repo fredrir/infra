@@ -10,14 +10,14 @@ metadata:
   name: ci-slots
 rules:
   - apiGroups:
-      - ''
+      - ""
     resources:
       - nodes
     verbs:
       - get
       - list
   - apiGroups:
-      - ''
+      - ""
     resources:
       - nodes/status
     verbs:
@@ -63,7 +63,7 @@ spec:
                   - key: node-restriction.kubernetes.io/critical
                     operator: In
                     values:
-                      - 'true'
+                      - "true"
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

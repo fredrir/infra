@@ -1,25 +1,25 @@
 - name: Declare repository runner directory
   ansible.builtin.import_tasks: repository-directories.yml
   vars:
-    build_runner_state_repositories: ['{{ build_runner_instance }}']
+    build_runner_state_repositories: ["{{ build_runner_instance }}"]
 
 - name: Read runner registration
   ansible.builtin.stat:
-    path: '{{ build_runner_instance.root }}/.runner'
+    path: "{{ build_runner_instance.root }}/.runner"
   register: build_runner_registration
 
 - name: Select runner registration
   ansible.builtin.set_fact:
-    build_runner_register: '{{ not build_runner_registration.stat.exists or build_runner_instance.name in build_runner_reregister | default([]) }}'
+    build_runner_register: "{{ not build_runner_registration.stat.exists or build_runner_instance.name in build_runner_reregister | default([]) }}"
 
 - name: Read installed runner executable
   ansible.builtin.stat:
-    path: '{{ build_runner_instance.root }}/bin/Runner.Listener'
+    path: "{{ build_runner_instance.root }}/bin/Runner.Listener"
   register: build_runner_executable
 
 - name: Read installed runner version
   ansible.builtin.command:
-    argv: ['{{ build_runner_instance.root }}/bin/Runner.Listener', --version]
+    argv: ["{{ build_runner_instance.root }}/bin/Runner.Listener", --version]
   register: build_runner_installed_version
   changed_when: false
   failed_when: false
@@ -28,22 +28,22 @@
 
 - name: Read incomplete runner replacement
   ansible.builtin.stat:
-    path: '{{ build_runner_instance.root }}/.infra-runner-pending'
+    path: "{{ build_runner_instance.root }}/.infra-runner-pending"
   register: build_runner_pending
 
 - name: Select runner replacement
   ansible.builtin.set_fact:
-    build_runner_replace: '{{ build_runner_pending.stat.exists or not build_runner_executable.stat.exists or build_runner_installed_version.rc | default(1) != 0 or build_runner_installed_version.stdout | default("") | trim != build_runner_version }}'
+    build_runner_replace: "{{ build_runner_pending.stat.exists or not build_runner_executable.stat.exists or build_runner_installed_version.rc | default(1) != 0 or build_runner_installed_version.stdout | default(\"\") | trim != build_runner_version }}"
 
 - name: Read existing runner service registration
   ansible.builtin.stat:
-    path: '{{ build_runner_instance.root }}/.service'
+    path: "{{ build_runner_instance.root }}/.service"
   register: build_runner_existing_service
   when: build_runner_replace
 
 - name: Read service before runner replacement
   ansible.builtin.slurp:
-    src: '{{ build_runner_instance.root }}/.service'
+    src: "{{ build_runner_instance.root }}/.service"
   register: build_runner_previous_service
   when: build_runner_replace and build_runner_existing_service.stat.exists
 
@@ -56,159 +56,207 @@
   delegate_to: localhost
   become: false
   ansible.builtin.command:
-    argv: [gh, api, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners?name={{ inventory_hostname }}-{{ build_runner_instance.name }}', --jq, '.runners[] | select(.name == "{{ inventory_hostname }}-{{ build_runner_instance.name }}") | .id']
+    argv:
+      [
+        gh,
+        api,
+        "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners?name={{ inventory_hostname }}-{{ build_runner_instance.name }}",
+        --jq,
+        ".runners[] | select(.name == \"{{ inventory_hostname }}-{{ build_runner_instance.name }}\") | .id"
+      ]
   register: build_runner_github_runners
   changed_when: false
   when: build_runner_replace and build_runner_existing_service.stat.exists
 
 - name: Replace and start repository runner
   block:
-  - name: Withdraw runner from new jobs
-    delegate_to: localhost
-    become: false
-    ansible.builtin.command:
-      argv: [gh, api, --method, DELETE, --silent, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}/labels']
-    loop: '{{ build_runner_github_runners.stdout_lines | default([]) }}'
+    - name: Withdraw runner from new jobs
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          [
+            gh,
+            api,
+            --method,
+            DELETE,
+            --silent,
+            "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}/labels"
+          ]
+      loop: "{{ build_runner_github_runners.stdout_lines | default([]) }}"
 
-  - name: Start runner drain deadline
-    ansible.builtin.set_fact:
-      build_runner_drain_deadline: '{{ build_runner_drain_deadline | default(now().timestamp() | int + build_runner_drain_minutes | int * 60) }}'
-    when: build_runner_replace and build_runner_existing_service.stat.exists
+    - name: Start runner drain deadline
+      ansible.builtin.set_fact:
+        build_runner_drain_deadline: "{{ build_runner_drain_deadline | default(now().timestamp() | int + build_runner_drain_minutes | int * 60) }}"
+      when: build_runner_replace and build_runner_existing_service.stat.exists
 
-  - name: Wait for GitHub to report the runner idle
-    delegate_to: localhost
-    become: false
-    ansible.builtin.command:
-      argv: [gh, api, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}', --jq, .busy]
-    loop: '{{ build_runner_github_runners.stdout_lines | default([]) }}'
-    register: build_runner_github_busy
-    changed_when: false
-    until: build_runner_github_busy.stdout == 'false'
-    retries: '{{ [1, (build_runner_drain_deadline | int - now().timestamp() | int) // build_runner_drain_interval | int] | max }}'
-    delay: '{{ build_runner_drain_interval | int }}'
+    - name: Wait for GitHub to report the runner idle
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          [
+            gh,
+            api,
+            "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}",
+            --jq,
+            .busy
+          ]
+      loop: "{{ build_runner_github_runners.stdout_lines | default([]) }}"
+      register: build_runner_github_busy
+      changed_when: false
+      until: build_runner_github_busy.stdout == 'false'
+      retries: "{{ [1, (build_runner_drain_deadline | int - now().timestamp() | int) // build_runner_drain_interval | int] | max }}"
+      delay: "{{ build_runner_drain_interval | int }}"
 
-  - name: Wait for the runner to finish its job
-    ansible.builtin.command:
-      argv: [pgrep, --full, "{{ (build_runner_instance.root ~ '/bin/Runner.Worker') | regex_escape }}( |$)"]
-    register: build_runner_worker
-    changed_when: false
-    failed_when: build_runner_worker.rc not in [0, 1]
-    until: build_runner_worker.rc == 1
-    retries: '{{ [1, (build_runner_drain_deadline | int - now().timestamp() | int) // build_runner_drain_interval | int] | max }}'
-    delay: '{{ build_runner_drain_interval | int }}'
-    when: build_runner_replace and build_runner_existing_service.stat.exists
+    - name: Wait for the runner to finish its job
+      ansible.builtin.command:
+        argv: [pgrep, --full, "{{ (build_runner_instance.root ~ '/bin/Runner.Worker') | regex_escape }}( |$)"]
+      register: build_runner_worker
+      changed_when: false
+      failed_when: build_runner_worker.rc not in [0, 1]
+      until: build_runner_worker.rc == 1
+      retries: "{{ [1, (build_runner_drain_deadline | int - now().timestamp() | int) // build_runner_drain_interval | int] | max }}"
+      delay: "{{ build_runner_drain_interval | int }}"
+      when: build_runner_replace and build_runner_existing_service.stat.exists
 
-  - name: Require an idle runner before replacement
-    ansible.builtin.assert:
-      that: build_runner_worker.rc == 1
-      fail_msg: '{{ build_runner_instance.name }} is still running a job at the drain deadline'
-    when: build_runner_replace and build_runner_existing_service.stat.exists
+    - name: Require an idle runner before replacement
+      ansible.builtin.assert:
+        that: build_runner_worker.rc == 1
+        fail_msg: "{{ build_runner_instance.name }} is still running a job at the drain deadline"
+      when: build_runner_replace and build_runner_existing_service.stat.exists
 
-  - name: Record incomplete runner replacement
-    ansible.builtin.copy:
-      dest: '{{ build_runner_instance.root }}/.infra-runner-pending'
-      content: '{{ build_runner_version }}\n'
-      owner: root
-      group: root
-      mode: '0600'
-    when: build_runner_replace
+    - name: Record incomplete runner replacement
+      ansible.builtin.copy:
+        dest: "{{ build_runner_instance.root }}/.infra-runner-pending"
+        content: "{{ build_runner_version }}\\n"
+        owner: root
+        group: root
+        mode: "0600"
+      when: build_runner_replace
 
-  - name: Stop runner before replacement
-    ansible.builtin.command:
-      argv: [systemctl, stop, '{{ build_runner_previous_service.content | b64decode | trim }}']
-    when: build_runner_replace and build_runner_existing_service.stat.exists
+    - name: Stop runner before replacement
+      ansible.builtin.command:
+        argv: [systemctl, stop, "{{ build_runner_previous_service.content | b64decode | trim }}"]
+      when: build_runner_replace and build_runner_existing_service.stat.exists
 
-  - name: Extract pinned runner
-    ansible.builtin.unarchive:
-      src: '/var/cache/actions-runner-{{ build_runner_version }}.tar.gz'
-      dest: '{{ build_runner_instance.root }}'
-      remote_src: true
-      owner: '{{ build_runner_instance.account }}'
-      group: '{{ build_runner_instance.account }}'
-      extra_opts: [--no-overwrite-dir]
-    when: build_runner_replace
+    - name: Extract pinned runner
+      ansible.builtin.unarchive:
+        src: "/var/cache/actions-runner-{{ build_runner_version }}.tar.gz"
+        dest: "{{ build_runner_instance.root }}"
+        remote_src: true
+        owner: "{{ build_runner_instance.account }}"
+        group: "{{ build_runner_instance.account }}"
+        extra_opts: [--no-overwrite-dir]
+      when: build_runner_replace
 
-  - name: Complete runner replacement
-    ansible.builtin.file:
-      path: '{{ build_runner_instance.root }}/.infra-runner-pending'
-      state: absent
-    when: build_runner_replace
+    - name: Complete runner replacement
+      ansible.builtin.file:
+        path: "{{ build_runner_instance.root }}/.infra-runner-pending"
+        state: absent
+      when: build_runner_replace
 
-  - name: Obtain single-use runner registration token
-    delegate_to: localhost
-    become: false
-    ansible.builtin.command:
-      argv: [gh, api, --method, POST, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/registration-token', --jq, .token]
-    register: build_runner_token
-    changed_when: false
-    no_log: true
-    when: build_runner_register
+    - name: Obtain single-use runner registration token
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          [
+            gh,
+            api,
+            --method,
+            POST,
+            "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/registration-token",
+            --jq,
+            .token
+          ]
+      register: build_runner_token
+      changed_when: false
+      no_log: true
+      when: build_runner_register
 
-  - name: Remove unregistered runner identity
-    ansible.builtin.file:
-      path: '{{ build_runner_instance.root }}/{{ item }}'
-      state: absent
-    loop: [.runner, .credentials, .credentials_rsaparams]
-    when: build_runner_instance.name in build_runner_reregister | default([])
+    - name: Remove unregistered runner identity
+      ansible.builtin.file:
+        path: "{{ build_runner_instance.root }}/{{ item }}"
+        state: absent
+      loop: [.runner, .credentials, .credentials_rsaparams]
+      when: build_runner_instance.name in build_runner_reregister | default([])
 
-  - name: Register trusted repository runner
-    become_user: '{{ build_runner_instance.account }}'
-    ansible.builtin.command:
-      argv:
-      - '{{ build_runner_instance.root }}/config.sh'
-      - --unattended
-      - --replace
-      - --disableupdate
-      - --url
-      - 'https://github.com/{{ build_runner_owner }}/{{ build_runner_instance.repository }}'
-      - --token
-      - '{{ build_runner_token.stdout }}'
-      - --name
-      - '{{ inventory_hostname }}-{{ build_runner_instance.name }}'
-      - --labels
-      - '{{ build_runner_labels | join(",") }}'
-      - --work
-      - _work
-      chdir: '{{ build_runner_instance.root }}'
-    no_log: true
-    when: build_runner_register
+    - name: Register trusted repository runner
+      become_user: "{{ build_runner_instance.account }}"
+      ansible.builtin.command:
+        argv:
+          - "{{ build_runner_instance.root }}/config.sh"
+          - --unattended
+          - --replace
+          - --disableupdate
+          - --url
+          - "https://github.com/{{ build_runner_owner }}/{{ build_runner_instance.repository }}"
+          - --token
+          - "{{ build_runner_token.stdout }}"
+          - --name
+          - "{{ inventory_hostname }}-{{ build_runner_instance.name }}"
+          - --labels
+          - "{{ build_runner_labels | join(\",\") }}"
+          - --work
+          - _work
+        chdir: "{{ build_runner_instance.root }}"
+      no_log: true
+      when: build_runner_register
 
-  - name: Install repository runner service
-    ansible.builtin.command:
-      argv: ['{{ build_runner_instance.root }}/svc.sh', install, '{{ build_runner_instance.account }}']
-      chdir: '{{ build_runner_instance.root }}'
-      creates: '{{ build_runner_instance.root }}/.service'
-    register: build_runner_service_install
+    - name: Install repository runner service
+      ansible.builtin.command:
+        argv: ["{{ build_runner_instance.root }}/svc.sh", install, "{{ build_runner_instance.account }}"]
+        chdir: "{{ build_runner_instance.root }}"
+        creates: "{{ build_runner_instance.root }}/.service"
+      register: build_runner_service_install
 
-  - name: Read installed service name
-    ansible.builtin.slurp:
-      src: '{{ build_runner_instance.root }}/.service'
-    register: build_runner_service_file
+    - name: Read installed service name
+      ansible.builtin.slurp:
+        src: "{{ build_runner_instance.root }}/.service"
+      register: build_runner_service_file
 
-  - name: Select runner service
-    ansible.builtin.set_fact:
-      build_runner_service_name: '{{ build_runner_service_file.content | b64decode | trim }}'
+    - name: Select runner service
+      ansible.builtin.set_fact:
+        build_runner_service_name: "{{ build_runner_service_file.content | b64decode | trim }}"
 
-  - name: Declare repository runner service
-    ansible.builtin.import_tasks: repository-services.yml
-    vars:
-      build_runner_state_services: ['{{ build_runner_service_name }}']
-      build_runner_state_restarts: "{{ [build_runner_service_name] if build_runner_instance.name in (build_runner_restart | default([])) + (build_runner_reregister | default([])) else [] }}"
+    - name: Declare repository runner service
+      ansible.builtin.import_tasks: repository-services.yml
+      vars:
+        build_runner_state_services: ["{{ build_runner_service_name }}"]
+        build_runner_state_restarts: "{{ [build_runner_service_name] if build_runner_instance.name in (build_runner_restart | default([])) + (build_runner_reregister | default([])) else [] }}"
 
   always:
-  - name: Read runner to return to new jobs
-    delegate_to: localhost
-    become: false
-    ansible.builtin.command:
-      argv: [gh, api, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners?name={{ inventory_hostname }}-{{ build_runner_instance.name }}', --jq, '.runners[] | select(.name == "{{ inventory_hostname }}-{{ build_runner_instance.name }}") | .id']
-    register: build_runner_returning_runners
-    changed_when: false
-    when: build_runner_github_runners.stdout_lines | default([]) | length > 0
+    - name: Read runner to return to new jobs
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          [
+            gh,
+            api,
+            "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners?name={{ inventory_hostname }}-{{ build_runner_instance.name }}",
+            --jq,
+            ".runners[] | select(.name == \"{{ inventory_hostname }}-{{ build_runner_instance.name }}\") | .id"
+          ]
+      register: build_runner_returning_runners
+      changed_when: false
+      when: build_runner_github_runners.stdout_lines | default([]) | length > 0
 
-  - name: Return runner to new jobs
-    delegate_to: localhost
-    become: false
-    ansible.builtin.command:
-      argv: [gh, api, --method, PUT, --silent, 'repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}/labels', --input, '-']
-      stdin: '{{ {"labels": build_runner_labels} | to_json }}'
-    loop: '{{ build_runner_returning_runners.stdout_lines | default([]) }}'
+    - name: Return runner to new jobs
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          [
+            gh,
+            api,
+            --method,
+            PUT,
+            --silent,
+            "repos/{{ build_runner_owner }}/{{ build_runner_instance.repository }}/actions/runners/{{ item }}/labels",
+            --input,
+            "-"
+          ]
+        stdin: "{{ {\"labels\": build_runner_labels} | to_json }}"
+      loop: "{{ build_runner_returning_runners.stdout_lines | default([]) }}"

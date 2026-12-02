@@ -84,7 +84,19 @@
 
 - name: Generate the reconciler SSH identity
   ansible.builtin.command:
-    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "infra-reconciler@{{ inventory_hostname }}", -f, "{{ reconciler_ssh_identity }}"]
+    argv:
+      [
+        ssh-keygen,
+        -q,
+        -t,
+        ed25519,
+        -N,
+        "",
+        -C,
+        "infra-reconciler@{{ inventory_hostname }}",
+        -f,
+        "{{ reconciler_ssh_identity }}"
+      ]
     creates: "{{ reconciler_ssh_identity }}"
   tags: [ssh_identity]
 
@@ -124,7 +136,16 @@
 
 - name: Require every verification credential
   ansible.builtin.command:
-    argv: [/usr/local/bin/sops, decrypt, --extract, '["verify"]["{{ item }}"]', --output, /dev/null, /etc/infra-reconcile/credentials.sops.yaml]
+    argv:
+      [
+        /usr/local/bin/sops,
+        decrypt,
+        --extract,
+        "[\"verify\"][\"{{ item }}\"]",
+        --output,
+        /dev/null,
+        /etc/infra-reconcile/credentials.sops.yaml
+      ]
   environment:
     SOPS_AGE_KEY_FILE: "{{ host_secrets_key }}"
   loop: "{{ reconciler_verify_credentials }}"
@@ -134,7 +155,16 @@
 
 - name: Require every apply credential
   ansible.builtin.command:
-    argv: [/usr/local/bin/sops, decrypt, --extract, '["apply"]["{{ item }}"]', --output, /dev/null, /etc/infra-reconcile/credentials.sops.yaml]
+    argv:
+      [
+        /usr/local/bin/sops,
+        decrypt,
+        --extract,
+        "[\"apply\"][\"{{ item }}\"]",
+        --output,
+        /dev/null,
+        /etc/infra-reconcile/credentials.sops.yaml
+      ]
   environment:
     SOPS_AGE_KEY_FILE: "{{ host_secrets_key }}"
   loop: "{{ reconciler_apply_credentials }}"

@@ -12,8 +12,8 @@
     group: root
     mode: "0700"
   loop:
-  - /etc/platform-backups
-  - /var/lib/platform-backups
+    - /etc/platform-backups
+    - /var/lib/platform-backups
 
 - name: Install encrypted recovery credentials
   ansible.builtin.import_role:

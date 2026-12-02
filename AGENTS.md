@@ -6,8 +6,8 @@
 4. Avoid preserving or adding: legacy code, legacy adapters, legacy features, legacy behaviour, docs that mention legacy features / old relics; instead aim for migrating and deleting these. If you're unsure about if something is intenially preserved --> **ask**.
 5. In general: Let me know if anything is unclear or if you have any questions, but not for the sake of doing so. 
 
-
 ## Rules:
+
 1. Max 1 sentence per comment (//, #, /* */, ...etc...)
 2. **Only** add a comment if **absolutely necessary**
 3. Comments and descriptions should be **stateless** (E.g; No references to a plan or decision)

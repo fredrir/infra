@@ -7,15 +7,15 @@ spec:
     matchLabels:
       actions.github.com/scale-set-name: deploy-amd64
   policyTypes:
-  - Egress
+    - Egress
   egress:
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: flux-system
-      podSelector:
-        matchLabels:
-          app: notification-controller
-    ports:
-    - protocol: TCP
-      port: 9292
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-system
+          podSelector:
+            matchLabels:
+              app: notification-controller
+      ports:
+        - protocol: TCP
+          port: 9292

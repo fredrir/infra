@@ -7,13 +7,13 @@ on:
         default: false
       cli-artifact:
         type: string
-        default: ''
+        default: ""
       cli-sha256:
         type: string
-        default: ''
+        default: ""
       cli-revision:
         type: string
-        default: ''
+        default: ""
 permissions:
   contents: read
 concurrency:

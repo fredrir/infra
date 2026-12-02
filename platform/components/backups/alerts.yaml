@@ -4,72 +4,72 @@ metadata:
   name: platform-backups
 spec:
   groups:
-  - name: platform-backups
-    rules:
-    - alert: ApplicationBackupOverdue
-      expr: |
-        (time() - kube_cronjob_status_last_successful_time{namespace=~"llunde-pyparser|y|portfolio|rif",cronjob="data-backup"} > 93600)
-        and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
-      for: 10m
-      labels:
-        severity: critical
-      annotations:
-        summary: Application data backup is overdue
-    - alert: BackupHasNeverSucceeded
-      expr: |
-        (kube_cronjob_info{cronjob=~"data-backup|repository-maintenance|llm-database-backup"}
-        unless on(namespace,cronjob) kube_cronjob_status_last_successful_time)
-        and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
-      for: 30m
-      labels:
-        severity: critical
-      annotations:
-        summary: Enabled backup schedule has no successful run
-    - alert: ModelServingBackupOverdue
-      expr: time() - kube_cronjob_status_last_successful_time{namespace="platform-backups",cronjob="llm-database-backup"} > 93600
-      for: 10m
-      labels:
-        severity: critical
-      annotations:
-        summary: Model serving database backup is overdue
-    - alert: BackupWriterLeftScaledDown
-      expr: |
-        kube_deployment_spec_replicas{namespace="y",deployment="api"} == 0
-      for: 15m
-      labels:
-        severity: critical
-      annotations:
-        summary: Backup writer deployment stayed scaled to zero after a backup window
-    - alert: ParserBackupWriterLeftScaledDown
-      expr: |
-        kube_deployment_spec_replicas{namespace="llunde-pyparser",deployment=~"review|worker-extract|worker-light"} == 0
-      for: 35m
-      labels:
-        severity: critical
-      annotations:
-        summary: Parser writer deployment stayed scaled to zero after its dataset export window
-    - alert: BackupIntegrityOverdue
-      expr: |
-        (time() - kube_cronjob_status_last_successful_time{cronjob="repository-maintenance"} > 691200)
-        and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
-      for: 30m
-      labels:
-        severity: warning
-      annotations:
-        summary: Weekly backup integrity check is overdue
-    - alert: ControlRecoveryBackupOverdue
-      expr: |
-        time() - platform_control_backup_last_success_timestamp_seconds{node="fredrir-07"} > 93600
-        or absent(platform_control_backup_last_success_timestamp_seconds{node="fredrir-07"})
-      for: 10m
-      labels:
-        severity: critical
-      annotations:
-        summary: Control-plane recovery backup is overdue or missing
-    - alert: ControlRecoveryBackupFailed
-      expr: platform_control_backup_last_run_success{node="fredrir-07"} == 0
-      for: 5m
-      labels:
-        severity: critical
-      annotations:
-        summary: Native control-plane recovery backup failed
+    - name: platform-backups
+      rules:
+        - alert: ApplicationBackupOverdue
+          expr: |
+            (time() - kube_cronjob_status_last_successful_time{namespace=~"llunde-pyparser|y|portfolio|rif",cronjob="data-backup"} > 93600)
+            and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Application data backup is overdue
+        - alert: BackupHasNeverSucceeded
+          expr: |
+            (kube_cronjob_info{cronjob=~"data-backup|repository-maintenance|llm-database-backup"}
+            unless on(namespace,cronjob) kube_cronjob_status_last_successful_time)
+            and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: Enabled backup schedule has no successful run
+        - alert: ModelServingBackupOverdue
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="platform-backups",cronjob="llm-database-backup"} > 93600
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Model serving database backup is overdue
+        - alert: BackupWriterLeftScaledDown
+          expr: |
+            kube_deployment_spec_replicas{namespace="y",deployment="api"} == 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: Backup writer deployment stayed scaled to zero after a backup window
+        - alert: ParserBackupWriterLeftScaledDown
+          expr: |
+            kube_deployment_spec_replicas{namespace="llunde-pyparser",deployment=~"review|worker-extract|worker-light"} == 0
+          for: 35m
+          labels:
+            severity: critical
+          annotations:
+            summary: Parser writer deployment stayed scaled to zero after its dataset export window
+        - alert: BackupIntegrityOverdue
+          expr: |
+            (time() - kube_cronjob_status_last_successful_time{cronjob="repository-maintenance"} > 691200)
+            and on(namespace,cronjob) (kube_cronjob_spec_suspend == 0)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Weekly backup integrity check is overdue
+        - alert: ControlRecoveryBackupOverdue
+          expr: |
+            time() - platform_control_backup_last_success_timestamp_seconds{node="fredrir-07"} > 93600
+            or absent(platform_control_backup_last_success_timestamp_seconds{node="fredrir-07"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Control-plane recovery backup is overdue or missing
+        - alert: ControlRecoveryBackupFailed
+          expr: platform_control_backup_last_run_success{node="fredrir-07"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Native control-plane recovery backup failed

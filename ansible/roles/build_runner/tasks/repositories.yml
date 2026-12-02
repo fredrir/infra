@@ -48,4 +48,4 @@
   loop: "{{ build_runner_instances | rejectattr('name', 'in', build_runner_converged | map(attribute='name') | list) | list }}"
   loop_control:
     loop_var: build_runner_instance
-    label: '{{ build_runner_instance.name }}'
+    label: "{{ build_runner_instance.name }}"

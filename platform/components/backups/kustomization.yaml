@@ -4,9 +4,9 @@ metadata:
   name: backups
 namespace: platform-backups
 resources:
-- backup.secret.sops.yaml
-- alerts.yaml
-- llm-database.yaml
-- llm-database.secret.sops.yaml
+  - backup.secret.sops.yaml
+  - alerts.yaml
+  - llm-database.yaml
+  - llm-database.secret.sops.yaml
 components:
-- ../repository-maintenance
+  - ../repository-maintenance

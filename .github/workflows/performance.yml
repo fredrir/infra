@@ -6,7 +6,7 @@ on:
 permissions:
   actions: read
 env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 jobs:
   report:
     if: github.repository_id == '1328085692' && github.event.workflow_run.head_repository.full_name == github.repository

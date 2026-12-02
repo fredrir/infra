@@ -1,25 +1,25 @@
 self-hosted-runner:
   labels:
-  - dagger-amd64
-  - deploy-amd64
-  - rust-amd64
-  - rust-pr-amd64
-  - rust-release-amd64
-  - rust-tag-amd64
-  - publish-amd64
+    - dagger-amd64
+    - deploy-amd64
+    - rust-amd64
+    - rust-pr-amd64
+    - rust-release-amd64
+    - rust-tag-amd64
+    - publish-amd64
 paths:
   .github/workflows/infra-cli.yml:
     ignore:
-    - 'property "workflow_(sha|repository)" is not defined in object type'
+      - "property \"workflow_(sha|repository)\" is not defined in object type"
   .github/workflows/build-image.yml:
     ignore:
-    - 'property "workflow_(sha|repository|ref)" is not defined in object type'
+      - "property \"workflow_(sha|repository|ref)\" is not defined in object type"
   .github/workflows/project-*.yml:
     ignore:
-    - 'property "workflow_(sha|repository)" is not defined in object type'
+      - "property \"workflow_(sha|repository)\" is not defined in object type"
   .github/workflows/rust-*.yml:
     ignore:
-    - 'property "workflow_(sha|repository)" is not defined in object type'
+      - "property \"workflow_(sha|repository)\" is not defined in object type"
   .github/workflows/packages-publish.yml:
     ignore:
-    - 'property "workflow_(sha|repository)" is not defined in object type'
+      - "property \"workflow_(sha|repository)\" is not defined in object type"

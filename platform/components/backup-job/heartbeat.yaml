@@ -7,11 +7,11 @@ spec:
     matchLabels:
       app.kubernetes.io/name: data-backup
   policyTypes:
-  - Egress
+    - Egress
   egress:
-  - to:
-    - ipBlock:
-        cidr: 100.86.241.75/32
-    ports:
-    - protocol: TCP
-      port: 8080
+    - to:
+        - ipBlock:
+            cidr: 100.86.241.75/32
+      ports:
+        - protocol: TCP
+          port: 8080

@@ -5,9 +5,9 @@ workloads:
     port: 8080
     healthPath: /health
     domains:
-    - api.llunde.no
+      - api.llunde.no
     secretKeys:
-    - DATABASE_URL
+      - DATABASE_URL
     image: ghcr.io/fredrir/llunde-backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     sourceRevision: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     resources:
@@ -20,13 +20,13 @@ workloads:
         memory: 512Mi
         ephemeral-storage: 1Gi
     architectures:
-    - amd64
-    - arm64
+      - amd64
+      - arm64
     replicas: 2
   worker:
     kind: worker
     command:
-    - /app/worker
+      - /app/worker
     image: ghcr.io/fredrir/llunde-backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     sourceRevision: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     resources:
@@ -39,13 +39,13 @@ workloads:
         memory: 512Mi
         ephemeral-storage: 1Gi
     architectures:
-    - amd64
+      - amd64
     replicas: 1
   cleanup:
     kind: cron
     schedule: 0 3 * * *
     command:
-    - /app/cleanup
+      - /app/cleanup
     image: ghcr.io/fredrir/llunde-backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     sourceRevision: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     resources:
@@ -58,18 +58,18 @@ workloads:
         memory: 512Mi
         ephemeral-storage: 1Gi
     architectures:
-    - amd64
+      - amd64
     replicas: 1
 sharedVolumes: {}
 migration:
   command:
-  - alembic
+    - alembic
   args:
-  - upgrade
-  - head
+    - upgrade
+    - head
   compatibility: backward-compatible
   secretKeys:
-  - DATABASE_URL
+    - DATABASE_URL
   retrySafe: true
   kind: cron
   image: ghcr.io/fredrir/llunde-backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -84,6 +84,6 @@ migration:
       memory: 512Mi
       ephemeral-storage: 1Gi
   architectures:
-  - amd64
-  - arm64
+    - amd64
+    - arm64
   serviceAccountName: project-migration

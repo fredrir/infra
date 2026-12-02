@@ -43,7 +43,7 @@ jobs:
       - name: Build shared CLI
         if: steps.inputs.outputs.released != 'true'
         env:
-          CGO_ENABLED: '0'
+          CGO_ENABLED: "0"
         run: go build -trimpath -o "$RUNNER_TEMP/infra-cli/infra" ./cmd/infra
       - id: bundle
         env:

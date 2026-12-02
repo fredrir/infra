@@ -3,24 +3,24 @@ kind: Kustomization
 metadata:
   name: observability
 resources:
-- monitoring.yaml
-- volatile-metrics.yaml
-- loki.yaml
-- tempo.yaml
-- alloy.yaml
-- network.yaml
-- node-exporter.yaml
-- node-local-dns.yaml
-- independent-monitor.yaml
-- build-vm.yaml
-- alertmanager.secret.sops.yaml
-- grafana.secret.sops.yaml
-- tunnel.yaml
-- tunnel.secret.sops.yaml
+  - monitoring.yaml
+  - volatile-metrics.yaml
+  - loki.yaml
+  - tempo.yaml
+  - alloy.yaml
+  - network.yaml
+  - node-exporter.yaml
+  - node-local-dns.yaml
+  - independent-monitor.yaml
+  - build-vm.yaml
+  - alertmanager.secret.sops.yaml
+  - grafana.secret.sops.yaml
+  - tunnel.yaml
+  - tunnel.secret.sops.yaml
 configMapGenerator:
-- name: alloy-config
-  namespace: observability
-  files:
-  - config.alloy=alloy.alloy
+  - name: alloy-config
+    namespace: observability
+    files:
+      - config.alloy=alloy.alloy
 generatorOptions:
   disableNameSuffixHash: true

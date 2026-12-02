@@ -2,17 +2,17 @@
 
 ## Architecture
 
-| Layer                     | Owner                                 | Contract                                                          |
-| ------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| Commands                  | `cmd/infra`, `internal/cli`           | Cobra flags, environment conversion, cancellation, output         |
-| Infrastructure operations | `internal/ci`, `internal/platformops` | Typed inputs; injectable process and HTTP boundaries              |
-| Runtime artifacts         | `internal/kata`                       | Pinned sources; verified downloads; native qualification          |
-| Builds                    | Bazel                                 | Explicit dependency graph; pinned Go SDK; reusable actions        |
-| Container execution       | Dagger Go SDK                         | Compiled into `infra`; pinned engine; separate execution cache    |
-| Binary installation       | `internal/artifact`                   | Exact revision, platform and trusted SHA-256; atomic installation |
-| Process lifecycle         | `internal/process`                    | Context cancellation; process-group termination; bounded capture  |
-| Object storage            | `internal/objectstore`                | S3 request signing; bounded artifact transfer                     |
-| Resource ownership        | OpenTofu, Ansible, Flux               | Provider resources, host configuration, cluster reconciliation    |
+| Layer | Owner | Contract |
+| --- | --- | --- |
+| Commands | `cmd/infra`, `internal/cli` | Cobra flags, environment conversion, cancellation, output |
+| Infrastructure operations | `internal/ci`, `internal/platformops` | Typed inputs; injectable process and HTTP boundaries |
+| Runtime artifacts | `internal/kata` | Pinned sources; verified downloads; native qualification |
+| Builds | Bazel | Explicit dependency graph; pinned Go SDK; reusable actions |
+| Container execution | Dagger Go SDK | Compiled into `infra`; pinned engine; separate execution cache |
+| Binary installation | `internal/artifact` | Exact revision, platform and trusted SHA-256; atomic installation |
+| Process lifecycle | `internal/process` | Context cancellation; process-group termination; bounded capture |
+| Object storage | `internal/objectstore` | S3 request signing; bounded artifact transfer |
+| Resource ownership | OpenTofu, Ansible, Flux | Provider resources, host configuration, cluster reconciliation |
 
 ## Local commands
 
@@ -28,16 +28,16 @@ git diff --exit-code -- '*BUILD.bazel'
 ./bazel-bin/cmd/infra/infra_/infra pipeline check --report-dir .cache/reports
 ```
 
-| Setting                       | Source                                             |
-| ----------------------------- | -------------------------------------------------- |
-| Go dependencies               | `go.mod`, `go.sum`                                 |
-| Bazel dependencies            | `MODULE.bazel`, `MODULE.bazel.lock`                |
-| Bazel executable              | `.bazelversion`, `build/toolchain.json`            |
-| Dagger engine and build image | `build/toolchain.json`                             |
-| Command discovery             | `infra --help`; `infra <command> --help`           |
-| Human progress                | Standard error                                     |
-| Structured results            | Standard output; command-specific JSON             |
-| Build evidence                | Result JSON, Bazel build events and timing profile |
+| Setting | Source |
+| --- | --- |
+| Go dependencies | `go.mod`, `go.sum` |
+| Bazel dependencies | `MODULE.bazel`, `MODULE.bazel.lock` |
+| Bazel executable | `.bazelversion`, `build/toolchain.json` |
+| Dagger engine and build image | `build/toolchain.json` |
+| Command discovery | `infra --help`; `infra <command> --help` |
+| Human progress | Standard error |
+| Structured results | Standard output; command-specific JSON |
+| Build evidence | Result JSON, Bazel build events and timing profile |
 
 ## Local development
 
@@ -104,11 +104,11 @@ aws sts get-caller-identity
 
 ## Binary reuse
 
-| Consumer                 | Binary identity                                   | Cache                                                     |
-| ------------------------ | ------------------------------------------------- | --------------------------------------------------------- |
-| Reusable GitHub workflow | `job.workflow_sha`, Linux amd64, pinned toolchain | Exact-key binary cache; verified workflow artifact        |
-| Workstation or host      | Full revision, OS/architecture, trusted SHA-256   | Private user cache; checksum revalidated on every install |
-| Container image          | Verified precompiled Linux binary                 | Image layers; digest-pinned deployment                    |
+| Consumer | Binary identity | Cache |
+| --- | --- | --- |
+| Reusable GitHub workflow | `job.workflow_sha`, Linux amd64, pinned toolchain | Exact-key binary cache; verified workflow artifact |
+| Workstation or host | Full revision, OS/architecture, trusted SHA-256 | Private user cache; checksum revalidated on every install |
+| Container image | Verified precompiled Linux binary | Image layers; digest-pinned deployment |
 
 ```sh
 infra artifact install \
@@ -122,13 +122,13 @@ infra artifact prune --max-bytes 1073741824 --max-age 720h --keep-revision "$INF
 
 The SHA-256 and revision must come from the trusted build result; a checksum downloaded beside an untrusted binary does not establish provenance.
 
-| Host installation  | Value                                                                |
-| ------------------ | -------------------------------------------------------------------- |
-| Playbook           | `ansible/infra-cli.yml`; inventory group `infra_cli_targets`         |
-| Required variables | `infra_binary_url`, `infra_binary_revision`, `infra_binary_sha256`   |
-| Host cache         | `/var/cache/infra/<revision>/linux-<architecture>/<sha256>/infra`    |
-| Active command     | `/usr/local/bin/infra` symlink                                       |
-| Host recovery      | `control_backup` includes `infra_binary` before enabling its service |
+| Host installation | Value |
+| --- | --- |
+| Playbook | `ansible/infra-cli.yml`; inventory group `infra_cli_targets` |
+| Required variables | `infra_binary_url`, `infra_binary_revision`, `infra_binary_sha256` |
+| Host cache | `/var/cache/infra/<revision>/linux-<architecture>/<sha256>/infra` |
+| Active command | `/usr/local/bin/infra` symlink |
+| Host recovery | `control_backup` includes `infra_binary` before enabling its service |
 
 ```sh
 infra operations enrollment create-deliver --node fredrir-07 --role control --host fredrir-07
@@ -138,12 +138,12 @@ infra operations enrollment revoke-unused --node fredrir-07 --role control \
 
 Enrollment requires the verified binary on the SSH target before creating a key; non-root remote execution uses noninteractive sudo, and key material travels only through standard input.
 
-| Cache           | Stores                                     | Trust boundary                                                   |
-| --------------- | ------------------------------------------ | ---------------------------------------------------------------- |
-| Compiled binary | Executable for one revision/platform       | Trusted artifact identity; no compiler on consumers              |
-| Bazel           | Content-addressed action outputs           | Separate writable trusted builds from read-only untrusted builds |
-| Dagger          | Container execution and filesystem results | Dedicated engine per trust boundary                              |
-| Object store    | Rust compiler/target cache and SDK objects | Read-only, read-write and release credentials per project        |
+| Cache | Stores | Trust boundary |
+| --- | --- | --- |
+| Compiled binary | Executable for one revision/platform | Trusted artifact identity; no compiler on consumers |
+| Bazel | Content-addressed action outputs | Separate writable trusted builds from read-only untrusted builds |
+| Dagger | Container execution and filesystem results | Dedicated engine per trust boundary |
+| Object store | Rust compiler/target cache and SDK objects | Read-only, read-write and release credentials per project |
 
 ```sh
 infra pipeline affected --base "$BASE_REVISION"
@@ -155,14 +155,14 @@ A local run first asks the remote cache for its capabilities with a 2 s deadline
 
 ## Execution boundaries
 
-| Workload              | Execution                                                                       |
-| --------------------- | ------------------------------------------------------------------------------- |
-| Bootstrap             | GitHub-hosted runner; pinned Bazel; no dependency on an existing `infra` binary |
-| Initial Dagger builds | GitHub-hosted isolated job engine                                               |
-| Production VM pool    | Requires native qualification and verified replacement image digests            |
-| Nested Bazel actions  | Process sandbox inside the Dagger container                                     |
-| Kata guest build      | Dedicated isolated engine VM; explicit privileged-guest opt-in                  |
-| Runtime activation    | Separate Ansible operation after native qualification                           |
+| Workload | Execution |
+| --- | --- |
+| Bootstrap | GitHub-hosted runner; pinned Bazel; no dependency on an existing `infra` binary |
+| Initial Dagger builds | GitHub-hosted isolated job engine |
+| Production VM pool | Requires native qualification and verified replacement image digests |
+| Nested Bazel actions | Process sandbox inside the Dagger container |
+| Kata guest build | Dedicated isolated engine VM; explicit privileged-guest opt-in |
+| Runtime activation | Separate Ansible operation after native qualification |
 
 Production image pins, admission rules and caller commands must be promoted together; rebuilding source alone does not replace deployed images.
 
@@ -183,16 +183,16 @@ ansible-playbook -i ansible/inventory/production.yml \
   ansible/build-vms.yml --check --diff
 ```
 
-| Activation order      | Required result                                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Publish tooling       | `build/cli-release.json` identifies the verified release installed on the guest                                           |
-| Reserve host capacity | Apply reviewed K3s reservation; verify worker readiness and allocatable resources                                         |
-| Provision guest       | Apply VM playbook with `build_vm_enabled=true`; verify guest SSH host identity before adding it to known hosts            |
-| Qualify guest         | Native Linux builds, persistent cache reuse, resource ceilings and trust isolation pass                                   |
-| Register runners      | Apply runner playbook with `build_engine_qualified=true`; registration tokens obtained locally through authenticated `gh` |
-| Route trusted work    | Enable workflow qualification variables only after runner labels and protected-branch conditions match                    |
-| Verify latency        | Measure queue, setup, checks, publication and revision readiness independently                                            |
-| Roll back routing     | Disable qualification variables before stopping services; retain guest disk and cache volumes                             |
+| Activation order | Required result |
+| --- | --- |
+| Publish tooling | `build/cli-release.json` identifies the verified release installed on the guest |
+| Reserve host capacity | Apply reviewed K3s reservation; verify worker readiness and allocatable resources |
+| Provision guest | Apply VM playbook with `build_vm_enabled=true`; verify guest SSH host identity before adding it to known hosts |
+| Qualify guest | Native Linux builds, persistent cache reuse, resource ceilings and trust isolation pass |
+| Register runners | Apply runner playbook with `build_engine_qualified=true`; registration tokens obtained locally through authenticated `gh` |
+| Route trusted work | Enable workflow qualification variables only after runner labels and protected-branch conditions match |
+| Verify latency | Measure queue, setup, checks, publication and revision readiness independently |
+| Roll back routing | Disable qualification variables before stopping services; retain guest disk and cache volumes |
 
 The reservation and dedicated guest are provisioned and natively qualified; workflow routing remains separately gated by release identity and qualified-pool variables. The guest shares physical CPUs with Kubernetes; reservations constrain schedulable capacity rather than guaranteeing latency. Repository engines share the engine slice's CPU and memory but no cache or session. Cache thresholds are retention targets rather than filesystem quotas, except for the guest disk's virtual capacity.
 
@@ -220,31 +220,31 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o /tmp/infra-linux ./cmd/infra
 
 ## Code quality
 
-| Rule                | Check                                                                 |
-| ------------------- | --------------------------------------------------------------------- |
-| Thin CLI            | Operations live in internal packages                                  |
-| Deterministic tests | Temporary files, fixture HTTP servers, injected command runners       |
-| Failure coverage    | Corruption, cancellation, trust boundaries, recovery, partial outputs |
-| Dependencies        | Pinned modules; generated Bazel targets checked for drift             |
-| Native boundaries   | Bounded Linux smoke checks; explicit qualification evidence           |
-| Secret handling     | No credentials in process errors or command-line logs                 |
-| Changes             | Tested coherent commits; independent package review                   |
+| Rule | Check |
+| --- | --- |
+| Thin CLI | Operations live in internal packages |
+| Deterministic tests | Temporary files, fixture HTTP servers, injected command runners |
+| Failure coverage | Corruption, cancellation, trust boundaries, recovery, partial outputs |
+| Dependencies | Pinned modules; generated Bazel targets checked for drift |
+| Native boundaries | Bounded Linux smoke checks; explicit qualification evidence |
+| Secret handling | No credentials in process errors or command-line logs |
+| Changes | Tested coherent commits; independent package review |
 
 ## Performance budgets
 
 [CI budgets, measurement rules and qualification evidence](ci-performance.md).
 
-| Local operation                         | Command                                                                                                                 |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Complete infrastructure checks          | `infra pipeline check-deep --local`                                                                                     |
-| Prepare infrastructure test executables | `infra pipeline prepare-check --local`                                                                                  |
-| Fast checks                             | `infra pipeline check-fast --local --base HEAD~1`                                                                       |
-| Rust full validation                    | `infra ci rust prepare && infra ci rust check deep`                                                                     |
-| Rust cross-toolchain qualification      | `infra ci rust check toolchain` inside the verified Rust runner image                                                   |
-| Full package installation matrix        | `infra packages smoke --root . SITE CHANNELS full`                                                                      |
-| Measure a bounded command               | `infra ci measure --stage checks --budget 10s --report-dir /tmp/infra-performance -- COMMAND`                           |
-| Inspect deployment critical path        | `infra ci timeline REPOSITORY RUN_ID --deployment-run RUN_ID --budget 30s`                                              |
-| Prefetch verified image layers          | `infra platform prefetch --namespace llunde --node fredrir-09 --utility-image "$TOOLS_IMAGE" "$VERIFIED_IMAGE" --apply` |
+| Local operation | Command |
+| --- | --- |
+| Complete infrastructure checks | `infra pipeline check-deep --local` |
+| Prepare infrastructure test executables | `infra pipeline prepare-check --local` |
+| Fast checks | `infra pipeline check-fast --local --base HEAD~1` |
+| Rust full validation | `infra ci rust prepare && infra ci rust check deep` |
+| Rust cross-toolchain qualification | `infra ci rust check toolchain` inside the verified Rust runner image |
+| Full package installation matrix | `infra packages smoke --root . SITE CHANNELS full` |
+| Measure a bounded command | `infra ci measure --stage checks --budget 10s --report-dir /tmp/infra-performance -- COMMAND` |
+| Inspect deployment critical path | `infra ci timeline REPOSITORY RUN_ID --deployment-run RUN_ID --budget 30s` |
+| Prefetch verified image layers | `infra platform prefetch --namespace llunde --node fredrir-09 --utility-image "$TOOLS_IMAGE" "$VERIFIED_IMAGE" --apply` |
 
 Slow suites remain explicit local operations. Failed, missing or timed-out checks fail the gate. Preparation and qualification costs remain visible; the target budgets are not evidence of achieved end-to-end latency.
 
@@ -254,13 +254,13 @@ infra platform prefetch --namespace llunde --node fredrir-09 \
   "$VERIFIED_IMAGE" --apply
 ```
 
-| Timing and prefetch boundary | Behavior                                                                                                              |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Timeline start               | GitHub API workflow creation is the earliest known timestamp, not the exact push-event timestamp                      |
-| Prefetch execution           | Only the platform-tools helper executes; application images mount read-only as image volumes                          |
-| Prefetch lifetime            | At most one minute; cleanup on success, failure or cancellation; finished Job TTL 60 seconds                          |
-| Prefetch prerequisites       | Kubernetes 1.36 image volumes; compatible container runtime; namespace pull credentials; verified owned image digests |
-| Native VM evidence           | [Warm VM qualification](../build/evidence/warm-vm-linux-amd64.json)                                                   |
+| Timing and prefetch boundary | Behavior |
+| --- | --- |
+| Timeline start | GitHub API workflow creation is the earliest known timestamp, not the exact push-event timestamp |
+| Prefetch execution | Only the platform-tools helper executes; application images mount read-only as image volumes |
+| Prefetch lifetime | At most one minute; cleanup on success, failure or cancellation; finished Job TTL 60 seconds |
+| Prefetch prerequisites | Kubernetes 1.36 image volumes; compatible container runtime; namespace pull credentials; verified owned image digests |
+| Native VM evidence | [Warm VM qualification](../build/evidence/warm-vm-linux-amd64.json) |
 | Process metrics | OS-reported command CPU and peak memory; timed-out descendants and external build services may be excluded |
 | Selective GitOps | [Project artifacts and policy readiness](flux-artifacts.md) |
 

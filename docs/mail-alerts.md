@@ -1,21 +1,21 @@
 # Email alerts
 
-| Setting              | Value                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| Sender               | `alerts@fredrir.com`                                                                              |
-| Recipient            | `secrets/operator.sops.yaml` `PLATFORM_ALERT_RECIPIENT`                                                      |
-| SMTP                 | `email-smtp.eu-north-1.amazonaws.com:587`, verified STARTTLS                                      |
-| IAM                  | OpenTofu `module.platform_mail`, restricted `fredrir-platform-alerts-smtp` user                   |
-| Credentials          | `secrets/operator.sops.yaml` `PLATFORM_WATCHDOG_SMTP_USERNAME` and `PLATFORM_WATCHDOG_SMTP_PASSWORD`         |
-| Cluster alerts       | Alertmanager; `platform/components/observability/alertmanager.secret.sops.yaml`                   |
-| Independent monitor  | Gatus on Ubuntu `fredrir-06`, outside Kubernetes                                                  |
-| Monitor settings     | `ansible/roles/gatus/templates/config.yaml.j2`; `${NAME}` secrets from `ansible/roles/gatus/files/secrets.sops.yaml` |
+| Setting | Value |
+| --- | --- |
+| Sender | `alerts@fredrir.com` |
+| Recipient | `secrets/operator.sops.yaml` `PLATFORM_ALERT_RECIPIENT` |
+| SMTP | `email-smtp.eu-north-1.amazonaws.com:587`, verified STARTTLS |
+| IAM | OpenTofu `module.platform_mail`, restricted `fredrir-platform-alerts-smtp` user |
+| Credentials | `secrets/operator.sops.yaml` `PLATFORM_WATCHDOG_SMTP_USERNAME` and `PLATFORM_WATCHDOG_SMTP_PASSWORD` |
+| Cluster alerts | Alertmanager; `platform/components/observability/alertmanager.secret.sops.yaml` |
+| Independent monitor | Gatus on Ubuntu `fredrir-06`, outside Kubernetes |
+| Monitor settings | `ansible/roles/gatus/templates/config.yaml.j2`; `${NAME}` secrets from `ansible/roles/gatus/files/secrets.sops.yaml` |
 | Native configuration | Root `0600` `/etc/gatus/config.yaml` through `LoadCredential`; secrets decrypted at start with the [host key](secrets.md#host-scoped-secrets) |
-| Runtime              | `DynamicUser`, SQLite `/var/lib/gatus/gatus.db`, `MemoryMax=256M`                                 |
-| Listener             | Tailnet-only `100.86.241.75:8080`                                                                 |
-| Cross-check          | Cluster Prometheus scrapes `/metrics` each minute; `IndependentMonitorDown` after 10 minutes down |
-| HTTP checks          | Exact status codes; portfolio follows redirects; authentication boundaries checked separately     |
-| Response handling    | Status-only checks do not read response bodies; Y API checks its small GraphQL readiness response |
+| Runtime | `DynamicUser`, SQLite `/var/lib/gatus/gatus.db`, `MemoryMax=256M` |
+| Listener | Tailnet-only `100.86.241.75:8080` |
+| Cross-check | Cluster Prometheus scrapes `/metrics` each minute; `IndependentMonitorDown` after 10 minutes down |
+| HTTP checks | Exact status codes; portfolio follows redirects; authentication boundaries checked separately |
+| Response handling | Status-only checks do not read response bodies; Y API checks its small GraphQL readiness response |
 
 | Heartbeat configuration | Source |
 | --- | --- |

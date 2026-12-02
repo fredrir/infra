@@ -4,7 +4,7 @@ metadata:
   name: cert-manager
   labels:
     infra.fredrir.com/tier: platform
-    infra.fredrir.com/managed: 'true'
+    infra.fredrir.com/managed: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.36
 ---
@@ -18,4 +18,4 @@ spec:
     requests.cpu: 500m
     requests.memory: 512Mi
     limits.memory: 1536Mi
-    pods: '6'
+    pods: "6"

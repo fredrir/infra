@@ -33,46 +33,46 @@ spec:
             seccompProfile:
               type: RuntimeDefault
           containers:
-          - name: backup
-            image: ghcr.io/fredrir/platform-backup-tools@sha256:727ad304d8a6ed82505df39752dc3c9390139397ef645cdffbd72803eaf42a66
-            command: [/bin/sh, -ec]
-            args:
-            - |
-              attempts=0
-              until pg_isready -h "$PGHOST" -p 5432; do
-                attempts=$((attempts + 1))
-                [ "$attempts" -lt 12 ] || exit 1
-                sleep 5
-              done
-              pg_dump --format=custom --file=/tmp/litellm.dump
-              restic --retry-lock 10m backup /tmp/litellm.dump --host platform --tag llm --tag postgres
-            envFrom:
-            - secretRef:
-                name: backup-repository
-            - secretRef:
-                name: llm-database
-            env:
-            - {name: PGHOST, value: postgres.llm.svc.cluster.local}
-            - {name: PGUSER, value: litellm}
-            - {name: PGDATABASE, value: litellm}
-            - {name: PGCONNECT_TIMEOUT, value: '10'}
-            - {name: RESTIC_CACHE_DIR, value: /cache}
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop: [ALL]
-            resources:
-              requests: {cpu: 100m, memory: 128Mi}
-              limits: {cpu: '1', memory: 512Mi}
-            volumeMounts:
-            - {name: tmp, mountPath: /tmp}
-            - {name: cache, mountPath: /cache}
+            - name: backup
+              image: ghcr.io/fredrir/platform-backup-tools@sha256:727ad304d8a6ed82505df39752dc3c9390139397ef645cdffbd72803eaf42a66
+              command: [/bin/sh, -ec]
+              args:
+                - |
+                  attempts=0
+                  until pg_isready -h "$PGHOST" -p 5432; do
+                    attempts=$((attempts + 1))
+                    [ "$attempts" -lt 12 ] || exit 1
+                    sleep 5
+                  done
+                  pg_dump --format=custom --file=/tmp/litellm.dump
+                  restic --retry-lock 10m backup /tmp/litellm.dump --host platform --tag llm --tag postgres
+              envFrom:
+                - secretRef:
+                    name: backup-repository
+                - secretRef:
+                    name: llm-database
+              env:
+                - {name: PGHOST, value: postgres.llm.svc.cluster.local}
+                - {name: PGUSER, value: litellm}
+                - {name: PGDATABASE, value: litellm}
+                - {name: PGCONNECT_TIMEOUT, value: "10"}
+                - {name: RESTIC_CACHE_DIR, value: /cache}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+                - {name: cache, mountPath: /cache}
           volumes:
-          - name: tmp
-            emptyDir: {sizeLimit: 1Gi}
-          - name: cache
-            emptyDir: {sizeLimit: 512Mi}
+            - name: tmp
+              emptyDir: {sizeLimit: 1Gi}
+            - name: cache
+              emptyDir: {sizeLimit: 512Mi}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -84,19 +84,19 @@ spec:
       app.kubernetes.io/name: llm-database-backup
   policyTypes: [Egress]
   egress:
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: llm
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: postgres
-          app.kubernetes.io/part-of: llm
-    ports:
-    - {port: 5432, protocol: TCP}
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
-    ports:
-    - {port: 443, protocol: TCP}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+              app.kubernetes.io/part-of: llm
+      ports:
+        - {port: 5432, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {port: 443, protocol: TCP}

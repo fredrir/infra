@@ -6,11 +6,11 @@
 
 - name: Create engine socket groups
   ansible.builtin.group:
-    name: '{{ item.group }}'
+    name: "{{ item.group }}"
     system: true
-  loop: '{{ build_engine_repositories }}'
+  loop: "{{ build_engine_repositories }}"
   loop_control:
-    label: '{{ item.group }}'
+    label: "{{ item.group }}"
 
 - name: Read engine socket groups
   ansible.builtin.getent:
@@ -22,49 +22,49 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Refuse privileged executions in the engines
   ansible.builtin.copy:
     dest: /etc/infra-dagger/engine.json
     owner: root
     group: root
-    mode: '0644'
-    content: '{{ {"security": {"insecureRootCapabilities": false}} | to_nice_json }}'
+    mode: "0644"
+    content: "{{ {\"security\": {\"insecureRootCapabilities\": false}} | to_nice_json }}"
 
 - name: Install bounded engine cache retention
   ansible.builtin.template:
     src: infra-dagger.toml.j2
-    dest: '/etc/infra-dagger/{{ build_engine.slug }}.toml'
+    dest: "/etc/infra-dagger/{{ build_engine.slug }}.toml"
     owner: root
     group: root
-    mode: '0644'
-  loop: '{{ build_engine_repositories }}'
+    mode: "0644"
+  loop: "{{ build_engine_repositories }}"
   loop_control:
     loop_var: build_engine
-    label: '{{ build_engine.slug }}'
+    label: "{{ build_engine.slug }}"
 
 - name: Declare the runner environment of each engine
   ansible.builtin.copy:
-    dest: '/etc/infra-dagger/{{ item.slug }}.env'
+    dest: "/etc/infra-dagger/{{ item.slug }}.env"
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       _EXPERIMENTAL_DAGGER_RUNNER_HOST=unix:///run/infra-dagger/{{ item.slug }}/engine.sock
       INFRA_ENGINE_CPUS={{ build_engine_cpus | int }}
       INFRA_ENGINE_MEMORY_BYTES={{ build_engine_memory_bytes }}
       INFRA_ENGINE_PARALLELISM={{ build_engine_parallelism | int }}
-  loop: '{{ build_engine_repositories }}'
+  loop: "{{ build_engine_repositories }}"
   loop_control:
-    label: '{{ item.slug }}'
+    label: "{{ item.slug }}"
 
 - name: Install aggregate engine resource limits
   ansible.builtin.copy:
     dest: /etc/systemd/system/infra-engine.slice
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       [Slice]
       CPUQuota={{ build_engine_cpus | int * 100 }}%
@@ -75,27 +75,27 @@
 - name: Install engine units
   ansible.builtin.template:
     src: infra-dagger.service.j2
-    dest: '/etc/systemd/system/{{ build_engine.name }}.service'
+    dest: "/etc/systemd/system/{{ build_engine.name }}.service"
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   vars:
-    build_engine_gid: '{{ ansible_facts.getent_group[build_engine.group][1] }}'
-  loop: '{{ build_engine_repositories }}'
+    build_engine_gid: "{{ ansible_facts.getent_group[build_engine.group][1] }}"
+  loop: "{{ build_engine_repositories }}"
   loop_control:
     loop_var: build_engine
-    label: '{{ build_engine.name }}'
+    label: "{{ build_engine.name }}"
   register: build_engine_units
 
 - name: Start build engines
   ansible.builtin.systemd_service:
-    name: '{{ item.name }}'
-    daemon_reload: '{{ build_engine_units.changed or build_engine_slice.changed }}'
+    name: "{{ item.name }}"
+    daemon_reload: "{{ build_engine_units.changed or build_engine_slice.changed }}"
     enabled: true
     state: started
-  loop: '{{ build_engine_repositories }}'
+  loop: "{{ build_engine_repositories }}"
   loop_control:
-    label: '{{ item.name }}'
+    label: "{{ item.name }}"
 
 - name: Find stale build engines
   ansible.builtin.shell: |
@@ -116,10 +116,10 @@
 
 - name: Restart stale build engines
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     daemon_reload: true
     state: restarted
-  loop: '{{ build_engine_stale.stdout_lines }}'
+  loop: "{{ build_engine_stale.stdout_lines }}"
 
 - name: Wait for build engine readiness
   ansible.builtin.import_tasks: readiness.yml

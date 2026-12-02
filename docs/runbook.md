@@ -1,13 +1,13 @@
 # Runbook
 
-| Operation                   | Entry point                                              |
-| --------------------------- | -------------------------------------------------------- |
-| Provision or adopt a server | [Provider resources](platform.md#provider-resources)     |
-| Configure or update a host  | [Host operation](platform.md#host-operation)             |
-| Add a project               | [Onboarding](platform.md#onboarding)                     |
-| Deploy or roll back         | [CI and deployments](platform.md#ci-and-deployments)     |
-| Recover data                | [Backups and recovery](platform.md#backups-and-recovery) |
-| Inspect independent alerts  | [Gatus and email](mail-alerts.md)                        |
+| Operation | Entry point |
+| --- | --- |
+| Provision or adopt a server | [Provider resources](platform.md#provider-resources) |
+| Configure or update a host | [Host operation](platform.md#host-operation) |
+| Add a project | [Onboarding](platform.md#onboarding) |
+| Deploy or roll back | [CI and deployments](platform.md#ci-and-deployments) |
+| Recover data | [Backups and recovery](platform.md#backups-and-recovery) |
+| Inspect independent alerts | [Gatus and email](mail-alerts.md) |
 
 ```sh
 export KUBECONFIG=/path/to/private/kubeconfig
@@ -18,14 +18,14 @@ kubectl get pods --all-namespaces
 kubectl get cronjobs --all-namespaces
 ```
 
-| Recovery step                       | Required result                                                |
-| ----------------------------------- | -------------------------------------------------------------- |
-| Stop or fence the old writer        | No competing database or media writer                          |
-| Select a verified Restic snapshot   | Matching application, credentials and recovery timestamp       |
-| Restore into separate storage       | Existing recovery source retained                              |
-| Check native data                   | Database counts/integrity, media hashes and application access |
-| Change deployment storage and image | Reviewed Git change; Flux health checks pass                   |
-| Resume writes                       | One active writer; fresh backup succeeds                       |
+| Recovery step | Required result |
+| --- | --- |
+| Stop or fence the old writer | No competing database or media writer |
+| Select a verified Restic snapshot | Matching application, credentials and recovery timestamp |
+| Restore into separate storage | Existing recovery source retained |
+| Check native data | Database counts/integrity, media hashes and application access |
+| Change deployment storage and image | Reviewed Git change; Flux health checks pass |
+| Resume writes | One active writer; fresh backup succeeds |
 
 Etcd recovery requires the snapshot's matching K3s version and server token. Application volumes need their own restore.
 
@@ -434,16 +434,16 @@ Native signed S3 state requests retain conditional lease creation, takeover and 
 Drain active jobs before changing runner service overrides.
 A change to `build_vm_system_reserved_memory` restarts the build VM and `k3s-agent` on its host: set `INFRA_VM_POOL_QUALIFIED=false` in every repository of `build/runners.json`, wait until its runners are idle, apply, then restore the variable.
 
-| Runner upgrade   | Value                                                                                                     |
-| ---------------- | --------------------------------------------------------------------------------------------------------- |
-| Pin update       | Renovate pull request with the release's published sha256; digest-only updates disabled                   |
-| Drain            | Replaced runner's custom labels removed; waits until GitHub reports it idle and its `Runner.Worker` exits |
-| Drain deadline   | `build_runner_drain_minutes` (50), shared by all runners in one play                                      |
-| Busy at deadline | Play fails; runner keeps its job and binaries                                                             |
-| Labels restored  | After its replacement, including failed replacements                                                      |
-| Retirement       | Listener roots under `/home` other than the declared `/home/runner-<repository>/<name>` lose their labels, drain like replacements and are deregistered before any registration; their root is removed afterwards |
-| Engines          | Undeclared `infra-dagger*` units, containers, cache volumes and configuration are removed after the listeners converge |
-| Job routing      | `dagger-amd64` or `infra-trusted`; `self-hosted`, `Linux` and `X64` stay during a drain                   |
+| Runner upgrade | Value |
+| --- | --- |
+| Pin update | Renovate pull request with the release's published sha256; digest-only updates disabled |
+| Drain | Replaced runner's custom labels removed; waits until GitHub reports it idle and its `Runner.Worker` exits |
+| Drain deadline | `build_runner_drain_minutes` (50), shared by all runners in one play |
+| Busy at deadline | Play fails; runner keeps its job and binaries |
+| Labels restored | After its replacement, including failed replacements |
+| Retirement | Listener roots under `/home` other than the declared `/home/runner-<repository>/<name>` lose their labels, drain like replacements and are deregistered before any registration; their root is removed afterwards |
+| Engines | Undeclared `infra-dagger*` units, containers, cache volumes and configuration are removed after the listeners converge |
+| Job routing | `dagger-amd64` or `infra-trusted`; `self-hosted`, `Linux` and `X64` stay during a drain |
 
 A changed digest for an unchanged version is not proposed; investigate it before editing the pin.
 

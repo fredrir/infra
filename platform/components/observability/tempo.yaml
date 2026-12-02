@@ -30,7 +30,7 @@ spec:
           cpu: 25m
           memory: 224Mi
         limits:
-          cpu: '2'
+          cpu: "2"
           memory: 2Gi
       reportingEnabled: false
       retention: 168h
@@ -38,7 +38,7 @@ spec:
         allowPrivilegeEscalation: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
         runAsNonRoot: true
         seccompProfile:
@@ -47,13 +47,13 @@ spec:
         jaeger:
           protocols:
             grpc:
-              endpoint: ''
+              endpoint: ""
             thrift_http:
-              endpoint: ''
+              endpoint: ""
             thrift_compact:
-              endpoint: ''
+              endpoint: ""
             thrift_binary:
-              endpoint: ''
+              endpoint: ""
         otlp:
           protocols:
             grpc:
@@ -72,7 +72,7 @@ spec:
       storageClassName: local-retain
       size: 20Gi
     nodeSelector:
-      node-restriction.kubernetes.io/stateful: 'true'
+      node-restriction.kubernetes.io/stateful: "true"
       kubernetes.io/hostname: fredrir-09
     priorityClassName: production
     serviceAccount:
@@ -90,4 +90,4 @@ spec:
         release: monitoring
   releaseName: tempo
   dependsOn:
-  - name: monitoring
+    - name: monitoring

@@ -11,16 +11,16 @@ metadata:
   name: tailnet-state
   namespace: llm
 rules:
-- apiGroups:
-  - ''
-  resources:
-  - secrets
-  resourceNames:
-  - tailnet-state
-  verbs:
-  - get
-  - update
-  - patch
+  - apiGroups:
+      - ""
+    resources:
+      - secrets
+    resourceNames:
+      - tailnet-state
+    verbs:
+      - get
+      - update
+      - patch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -32,9 +32,9 @@ roleRef:
   kind: Role
   name: tailnet-state
 subjects:
-- kind: ServiceAccount
-  name: tailnet
-  namespace: llm
+  - kind: ServiceAccount
+    name: tailnet
+    namespace: llm
 ---
 apiVersion: v1
 kind: Secret
@@ -51,7 +51,7 @@ metadata:
   name: tailnet-serve
   namespace: llm
 data:
-  serve.json: '{"TCP":{"443":{"TCPForward":"traefik.ingress-system.svc.cluster.local:443"}}}'
+  serve.json: "{\"TCP\":{\"443\":{\"TCPForward\":\"traefik.ingress-system.svc.cluster.local:443\"}}}"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -77,8 +77,8 @@ spec:
       enableServiceLinks: false
       dnsConfig:
         options:
-        - name: ndots
-          value: '2'
+          - name: ndots
+            value: "2"
       nodeSelector:
         kubernetes.io/hostname: fredrir-04
         kubernetes.io/arch: amd64
@@ -90,77 +90,77 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-      - name: tailscale
-        image: ghcr.io/tailscale/tailscale:v1.102.5@sha256:c507f3a2a6ab1cabd8d809b98edeb41edbd5c3fb6ad9632ffd098b4c7d0b4065
-        imagePullPolicy: IfNotPresent
-        env:
-        - name: TS_KUBE_SECRET
-          value: tailnet-state
-        - name: TS_AUTHKEY
-          valueFrom:
-            secretKeyRef:
-              name: tailnet-auth
-              key: TS_AUTHKEY
-        - name: TS_AUTH_ONCE
-          value: 'true'
-        - name: TS_HOSTNAME
-          value: llm
-        - name: TS_EXTRA_ARGS
-          value: --advertise-tags=tag:llm-gateway
-        - name: TS_USERSPACE
-          value: 'true'
-        - name: TS_ACCEPT_DNS
-          value: 'false'
-        - name: TS_SOCKET
-          value: /tmp/tailscaled.sock
-        - name: TS_SERVE_CONFIG
-          value: /etc/tailscale/serve.json
-        - name: TS_ENABLE_HEALTH_CHECK
-          value: 'true'
-        - name: TS_LOCAL_ADDR_PORT
-          value: '[::]:9002'
-        - name: HOME
-          value: /tmp
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-          seccompProfile:
-            type: RuntimeDefault
-        resources:
-          requests:
-            cpu: 10m
-            memory: 64Mi
-          limits:
-            cpu: 500m
-            memory: 256Mi
-        ports:
-        - name: health
-          containerPort: 9002
-        readinessProbe:
-          httpGet:
-            path: /healthz
-            port: health
-          periodSeconds: 10
-        livenessProbe:
-          httpGet:
-            path: /healthz
-            port: health
-          initialDelaySeconds: 60
-          periodSeconds: 30
-          failureThreshold: 4
-        volumeMounts:
-        - name: tmp
-          mountPath: /tmp
-        - name: serve
-          mountPath: /etc/tailscale
-          readOnly: true
+        - name: tailscale
+          image: ghcr.io/tailscale/tailscale:v1.102.5@sha256:c507f3a2a6ab1cabd8d809b98edeb41edbd5c3fb6ad9632ffd098b4c7d0b4065
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TS_KUBE_SECRET
+              value: tailnet-state
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: tailnet-auth
+                  key: TS_AUTHKEY
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_HOSTNAME
+              value: llm
+            - name: TS_EXTRA_ARGS
+              value: --advertise-tags=tag:llm-gateway
+            - name: TS_USERSPACE
+              value: "true"
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            - name: TS_SOCKET
+              value: /tmp/tailscaled.sock
+            - name: TS_SERVE_CONFIG
+              value: /etc/tailscale/serve.json
+            - name: TS_ENABLE_HEALTH_CHECK
+              value: "true"
+            - name: TS_LOCAL_ADDR_PORT
+              value: "[::]:9002"
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          ports:
+            - name: health
+              containerPort: 9002
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 4
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: serve
+              mountPath: /etc/tailscale
+              readOnly: true
       volumes:
-      - name: tmp
-        emptyDir:
-          sizeLimit: 64Mi
-      - name: serve
-        configMap:
-          name: tailnet-serve
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: serve
+          configMap:
+            name: tailnet-serve

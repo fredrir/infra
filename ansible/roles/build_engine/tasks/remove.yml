@@ -3,14 +3,14 @@
 
 - name: Stop undeclared build engines
   ansible.builtin.systemd_service:
-    name: '{{ item.split()[1] }}'
+    name: "{{ item.split()[1] }}"
     state: stopped
     enabled: false
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^unit ') | list }}"
 
 - name: Remove undeclared build engine units
   ansible.builtin.file:
-    path: '/etc/systemd/system/{{ item.split()[1] }}.service'
+    path: "/etc/systemd/system/{{ item.split()[1] }}.service"
     state: absent
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^unit ') | list }}"
   register: build_engine_removed_units
@@ -22,23 +22,23 @@
 
 - name: Forget undeclared build engine units
   ansible.builtin.command:
-    argv: [systemctl, reset-failed, '{{ item.split()[1] }}.service']
+    argv: [systemctl, reset-failed, "{{ item.split()[1] }}.service"]
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^(unit|loaded) ') | list }}"
   register: build_engine_forgotten
   failed_when: build_engine_forgotten.rc != 0 and 'not loaded' not in build_engine_forgotten.stderr
 
 - name: Remove undeclared build engine containers
   ansible.builtin.command:
-    argv: [docker, rm, --force, '{{ item.split()[1] }}']
+    argv: [docker, rm, --force, "{{ item.split()[1] }}"]
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^container ') | list }}"
 
 - name: Remove undeclared build engine caches
   ansible.builtin.command:
-    argv: [docker, volume, rm, '{{ item.split()[1] }}']
+    argv: [docker, volume, rm, "{{ item.split()[1] }}"]
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^volume ') | list }}"
 
 - name: Remove undeclared build engine configuration
   ansible.builtin.file:
-    path: '{{ item.split()[1] }}'
+    path: "{{ item.split()[1] }}"
     state: absent
   loop: "{{ build_engine_undeclared.stdout_lines | select('match', '^file ') | list }}"

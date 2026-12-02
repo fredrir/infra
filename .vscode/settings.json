@@ -1,15 +1,15 @@
 {
   "nix.enableLanguageServer": true,
   "nix.serverPath": "nixd",
-
   "nix.serverSettings": {
     "nixd": {
       "formatting": {
-        "command": ["alejandra"]
+        "command": [
+          "alejandra"
+        ]
       }
     }
   },
-
   "[nix]": {
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "jnoortheen.nix-ide"

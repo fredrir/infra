@@ -34,7 +34,7 @@ spec:
                   - llunde-pyparser
                   - portfolio
                   - rif
-                  - 'y'
+                  - "y"
           podSelector:
             matchExpressions:
               - key: app.kubernetes.io/name

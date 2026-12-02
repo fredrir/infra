@@ -1,10 +1,10 @@
 - name: Create repository runner directory
   ansible.builtin.file:
-    path: '{{ item.root }}'
+    path: "{{ item.root }}"
     state: directory
-    owner: '{{ item.account }}'
-    group: '{{ item.account }}'
-    mode: '0700'
-  loop: '{{ build_runner_state_repositories }}'
+    owner: "{{ item.account }}"
+    group: "{{ item.account }}"
+    mode: "0700"
+  loop: "{{ build_runner_state_repositories }}"
   loop_control:
-    label: '{{ item.root }}'
+    label: "{{ item.root }}"

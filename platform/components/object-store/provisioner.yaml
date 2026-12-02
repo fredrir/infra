@@ -4,7 +4,7 @@ metadata:
   name: object-store-provisioner
   namespace: object-store
 spec:
-  schedule: '7 * * * *'
+  schedule: "7 * * * *"
   timeZone: Etc/UTC
   suspend: false
   concurrencyPolicy: Forbid

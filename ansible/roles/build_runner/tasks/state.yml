@@ -10,32 +10,32 @@
 
 - name: Create repository runner accounts
   ansible.builtin.user:
-    name: '{{ item.account }}'
-    home: '{{ item.home }}'
-    groups: ['{{ item.engine_group }}']
+    name: "{{ item.account }}"
+    home: "{{ item.home }}"
+    groups: ["{{ item.engine_group }}"]
     shell: /bin/bash
     create_home: true
-  loop: '{{ build_runner_accounts }}'
+  loop: "{{ build_runner_accounts }}"
   loop_control:
-    label: '{{ item.account }}'
+    label: "{{ item.account }}"
 
 - name: Keep repository runner homes private
   ansible.builtin.file:
-    path: '{{ item.home }}'
+    path: "{{ item.home }}"
     state: directory
-    owner: '{{ item.account }}'
-    group: '{{ item.account }}'
-    mode: '0700'
-  loop: '{{ build_runner_accounts }}'
+    owner: "{{ item.account }}"
+    group: "{{ item.account }}"
+    mode: "0700"
+  loop: "{{ build_runner_accounts }}"
   loop_control:
-    label: '{{ item.home }}'
+    label: "{{ item.home }}"
 
 - name: Install aggregate runner resource limits
   ansible.builtin.copy:
     dest: /etc/systemd/system/infra-runners.slice
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       [Slice]
       CPUQuota={{ build_runner_cpus_percent }}%
@@ -69,7 +69,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Install runner admission runtime directories
   ansible.builtin.copy:
@@ -82,7 +82,7 @@
       {% endfor %}
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
 
 - name: Create runner admission socket root
   ansible.builtin.file:
@@ -90,18 +90,18 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Create runner admission socket directories
   ansible.builtin.file:
-    path: '/run/infra-runner-admission.d/{{ item.slug }}'
+    path: "/run/infra-runner-admission.d/{{ item.slug }}"
     state: directory
     owner: root
-    group: '{{ item.account }}'
-    mode: '0750'
-  loop: '{{ build_runner_accounts }}'
+    group: "{{ item.account }}"
+    mode: "0750"
+  loop: "{{ build_runner_accounts }}"
   loop_control:
-    label: '{{ item.slug }}'
+    label: "{{ item.slug }}"
 
 - name: Create runner admission runtime directory
   ansible.builtin.file:
@@ -109,7 +109,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0700'
+    mode: "0700"
 
 - name: Give the admission broker its leases
   ansible.builtin.file:
@@ -121,50 +121,50 @@
 
 - name: Install runner admission broker
   ansible.builtin.copy:
-    dest: '/etc/systemd/system/{{ item.name }}'
+    dest: "/etc/systemd/system/{{ item.name }}"
     owner: root
     group: root
-    mode: '0644'
-    content: '{{ item.content }}'
+    mode: "0644"
+    content: "{{ item.content }}"
   loop:
-  - name: infra-runner-admission.socket
-    content: |
-      [Socket]
-      {% for account in build_runner_accounts %}
-      ListenStream=/run/infra-runner-admission.d/{{ account.slug }}/admission.sock
-      {% endfor %}
-      SocketMode=0666
+    - name: infra-runner-admission.socket
+      content: |
+        [Socket]
+        {% for account in build_runner_accounts %}
+        ListenStream=/run/infra-runner-admission.d/{{ account.slug }}/admission.sock
+        {% endfor %}
+        SocketMode=0666
 
-      [Install]
-      WantedBy=sockets.target
-  - name: infra-runner-admission.service
-    content: |
-      [Unit]
-      Requires=infra-runner-admission.socket
-      After=infra-runner-admission.socket
+        [Install]
+        WantedBy=sockets.target
+    - name: infra-runner-admission.service
+      content: |
+        [Unit]
+        Requires=infra-runner-admission.socket
+        After=infra-runner-admission.socket
 
-      [Service]
-      ExecStart=/usr/local/bin/infra platform runner-admission serve --capacity={{ build_runner_job_slots | int }} --directory=/run/infra-runner-admission
-      Restart=always
-      RestartSec=1
-      CapabilityBoundingSet=
-      NoNewPrivileges=true
-      PrivateNetwork=true
-      PrivateTmp=true
-      ProtectHome=true
-      ProtectSystem=strict
-      ReadWritePaths=/run/infra-runner-admission
-      MemoryMax=128M
-      TasksMax=256
+        [Service]
+        ExecStart=/usr/local/bin/infra platform runner-admission serve --capacity={{ build_runner_job_slots | int }} --directory=/run/infra-runner-admission
+        Restart=always
+        RestartSec=1
+        CapabilityBoundingSet=
+        NoNewPrivileges=true
+        PrivateNetwork=true
+        PrivateTmp=true
+        ProtectHome=true
+        ProtectSystem=strict
+        ReadWritePaths=/run/infra-runner-admission
+        MemoryMax=128M
+        TasksMax=256
   loop_control:
-    label: '{{ item.name }}'
+    label: "{{ item.name }}"
   register: build_runner_admission_units
 
 - name: Listen for runner admission
   ansible.builtin.systemd_service:
     name: infra-runner-admission.socket
     enabled: true
-    daemon_reload: '{{ build_runner_admission_units.changed }}'
+    daemon_reload: "{{ build_runner_admission_units.changed }}"
     state: started
 
 - name: Find stale runner admission units
@@ -187,17 +187,17 @@
 - name: Restart stale runner admission units
   tags: [infra_binary]
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     daemon_reload: true
     state: restarted
-  loop: '{{ build_runner_stale_admission.stdout_lines }}'
+  loop: "{{ build_runner_stale_admission.stdout_lines }}"
 
 - name: Install immutable trusted-job hook adapter
   ansible.builtin.copy:
     dest: /usr/local/libexec/infra-runner-hook.sh
     owner: root
     group: root
-    mode: '0555'
+    mode: "0555"
     content: |
       #!/bin/sh
       set -eu
@@ -211,7 +211,7 @@
     dest: /usr/local/libexec/infra-runner-completed.sh
     owner: root
     group: root
-    mode: '0555'
+    mode: "0555"
     content: |
       #!/bin/sh
       exec /usr/local/bin/infra platform runner-admission release --timeout=30s
@@ -226,63 +226,63 @@
 
 - name: Install scanner database refresh
   ansible.builtin.copy:
-    dest: '/etc/systemd/system/{{ item.name }}'
+    dest: "/etc/systemd/system/{{ item.name }}"
     owner: root
     group: root
-    mode: '0644'
-    content: '{{ item.content }}'
+    mode: "0644"
+    content: "{{ item.content }}"
   loop:
-  - name: infra-scanner-refresh.service
-    content: |
-      [Unit]
-      After=network-online.target
-      Wants=network-online.target
+    - name: infra-scanner-refresh.service
+      content: |
+        [Unit]
+        After=network-online.target
+        Wants=network-online.target
 
-      [Service]
-      Type=oneshot
-      User=infra-scanner
-      Group=infra-scanner
-      StateDirectory=infra-scanner
-      StateDirectoryMode=0755
-      UMask=0022
-      Environment=HOME=/var/lib/infra-scanner
-      Environment=INFRA_TOOL_CACHE=/var/lib/infra-scanner/tools
-      Environment=PATH=/var/lib/infra-scanner/tools:/usr/local/bin:/usr/bin:/bin
-      ExecStart=/usr/local/bin/infra ci install-tools --temporary /tmp trivy
-      ExecStart=/usr/local/bin/infra ci scanner refresh --shared {{ build_runner_scanner_databases }} --java
-      NoNewPrivileges=true
-      PrivateTmp=true
-      PrivateDevices=true
-      ProtectHome=true
-      ProtectSystem=strict
-      CapabilityBoundingSet=
-      RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-      CPUQuota=200%
-      MemoryMax=2G
-      TimeoutStartSec=15min
-  - name: infra-scanner-refresh.timer
-    content: |
-      [Timer]
-      OnActiveSec=0
-      OnCalendar=hourly
-      Persistent=true
+        [Service]
+        Type=oneshot
+        User=infra-scanner
+        Group=infra-scanner
+        StateDirectory=infra-scanner
+        StateDirectoryMode=0755
+        UMask=0022
+        Environment=HOME=/var/lib/infra-scanner
+        Environment=INFRA_TOOL_CACHE=/var/lib/infra-scanner/tools
+        Environment=PATH=/var/lib/infra-scanner/tools:/usr/local/bin:/usr/bin:/bin
+        ExecStart=/usr/local/bin/infra ci install-tools --temporary /tmp trivy
+        ExecStart=/usr/local/bin/infra ci scanner refresh --shared {{ build_runner_scanner_databases }} --java
+        NoNewPrivileges=true
+        PrivateTmp=true
+        PrivateDevices=true
+        ProtectHome=true
+        ProtectSystem=strict
+        CapabilityBoundingSet=
+        RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+        CPUQuota=200%
+        MemoryMax=2G
+        TimeoutStartSec=15min
+    - name: infra-scanner-refresh.timer
+      content: |
+        [Timer]
+        OnActiveSec=0
+        OnCalendar=hourly
+        Persistent=true
 
-      [Install]
-      WantedBy=timers.target
+        [Install]
+        WantedBy=timers.target
   loop_control:
-    label: '{{ item.name }}'
+    label: "{{ item.name }}"
   register: build_runner_scanner_units
 
 - name: Schedule scanner database refresh
   ansible.builtin.systemd_service:
     name: infra-scanner-refresh.timer
     enabled: true
-    daemon_reload: '{{ build_runner_scanner_units.changed }}'
+    daemon_reload: "{{ build_runner_scanner_units.changed }}"
     state: started
 
 - name: Wait for a published scanner database
   ansible.builtin.find:
-    paths: '{{ build_runner_scanner_databases }}'
+    paths: "{{ build_runner_scanner_databases }}"
     patterns: metadata.json
     recurse: true
     follow: true
@@ -298,7 +298,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Install cgroup metric writer
   ansible.builtin.copy:
@@ -306,61 +306,61 @@
     dest: /usr/local/libexec/infra-cgroup-metrics
     owner: root
     group: root
-    mode: '0555'
+    mode: "0555"
 
 - name: Install guest metric units
   ansible.builtin.copy:
-    dest: '/etc/systemd/system/{{ item.name }}.service'
+    dest: "/etc/systemd/system/{{ item.name }}.service"
     owner: root
     group: root
-    mode: '0644'
-    content: '{{ item.content }}'
+    mode: "0644"
+    content: "{{ item.content }}"
   loop:
-  - name: infra-node-exporter
-    content: |
-      [Unit]
-      After=network-online.target
-      Wants=network-online.target
+    - name: infra-node-exporter
+      content: |
+        [Unit]
+        After=network-online.target
+        Wants=network-online.target
 
-      [Service]
-      ExecStart=/opt/{{ build_runner_node_exporter_release }}/node_exporter --web.listen-address=:9100 --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
-      DynamicUser=true
-      Restart=on-failure
-      RestartSec=5
-      MemoryMax=128M
-      CPUQuota=25%
+        [Service]
+        ExecStart=/opt/{{ build_runner_node_exporter_release }}/node_exporter --web.listen-address=:9100 --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+        DynamicUser=true
+        Restart=on-failure
+        RestartSec=5
+        MemoryMax=128M
+        CPUQuota=25%
 
-      [Install]
-      WantedBy=multi-user.target
-  - name: infra-cgroup-metrics
-    content: |
-      [Service]
-      ExecStart=/usr/local/libexec/infra-cgroup-metrics
-      Restart=always
-      RestartSec=5
-      CapabilityBoundingSet=
-      NoNewPrivileges=true
-      PrivateNetwork=true
-      PrivateTmp=true
-      ProtectSystem=strict
-      ProtectHome=true
-      ProtectControlGroups=true
-      ReadWritePaths=/var/lib/node_exporter/textfile_collector
-      UMask=0022
-      MemoryMax=32M
-      CPUQuota=10%
+        [Install]
+        WantedBy=multi-user.target
+    - name: infra-cgroup-metrics
+      content: |
+        [Service]
+        ExecStart=/usr/local/libexec/infra-cgroup-metrics
+        Restart=always
+        RestartSec=5
+        CapabilityBoundingSet=
+        NoNewPrivileges=true
+        PrivateNetwork=true
+        PrivateTmp=true
+        ProtectSystem=strict
+        ProtectHome=true
+        ProtectControlGroups=true
+        ReadWritePaths=/var/lib/node_exporter/textfile_collector
+        UMask=0022
+        MemoryMax=32M
+        CPUQuota=10%
 
-      [Install]
-      WantedBy=multi-user.target
+        [Install]
+        WantedBy=multi-user.target
   loop_control:
-    label: '{{ item.name }}'
+    label: "{{ item.name }}"
   register: build_runner_metric_units
 
 - name: Start guest metric services
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     enabled: true
-    daemon_reload: '{{ build_runner_metric_units.changed }}'
+    daemon_reload: "{{ build_runner_metric_units.changed }}"
     state: started
   loop: [infra-node-exporter, infra-cgroup-metrics]
 
@@ -380,7 +380,7 @@
 
 - name: Restart stale guest metric services
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: "{{ item }}"
     daemon_reload: true
     state: restarted
-  loop: '{{ build_runner_stale_metric_services.stdout_lines }}'
+  loop: "{{ build_runner_stale_metric_services.stdout_lines }}"

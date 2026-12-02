@@ -5,21 +5,21 @@ metadata:
   namespace: llm
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: 'true'
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
   ingressClassName: platform
   tls:
-  - hosts:
-    - llm.fredrir.com
-    secretName: llm-fredrir-com-tls
+    - hosts:
+        - llm.fredrir.com
+      secretName: llm-fredrir-com-tls
   rules:
-  - host: llm.fredrir.com
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: litellm
-            port:
-              number: 4000
+    - host: llm.fredrir.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litellm
+                port:
+                  number: 4000

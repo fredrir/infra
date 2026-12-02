@@ -56,13 +56,13 @@ spec:
         storageClassName: ${STORAGE_CLASS}
         size: 2Gi
       nodeSelector:
-        node-restriction.kubernetes.io/critical: 'true'
+        node-restriction.kubernetes.io/critical: "true"
       resources:
         requests:
           cpu: 100m
           memory: 864Mi
         limits:
-          cpu: '1'
+          cpu: "1"
           memory: 1536Mi
       grafana.ini:
         server:
@@ -79,28 +79,28 @@ spec:
         analytics:
           reporting_enabled: false
       additionalDataSources:
-      - name: Loki
-        uid: loki
-        type: loki
-        access: proxy
-        url: http://loki:3100
-        jsonData:
-          derivedFields:
-          - name: TraceID
-            matcherRegex: trace[_]?id[=:]\s*([a-f0-9]{32})
-            datasourceUid: tempo
-            url: $${__value.raw}
-      - name: Tempo
-        uid: tempo
-        type: tempo
-        access: proxy
-        url: http://tempo:3200
-        jsonData:
-          tracesToLogsV2:
-            datasourceUid: loki
-            spanStartTimeShift: -1m
-            spanEndTimeShift: 1m
-            filterByTraceID: true
+        - name: Loki
+          uid: loki
+          type: loki
+          access: proxy
+          url: http://loki:3100
+          jsonData:
+            derivedFields:
+              - name: TraceID
+                matcherRegex: trace[_]?id[=:]\s*([a-f0-9]{32})
+                datasourceUid: tempo
+                url: $${__value.raw}
+        - name: Tempo
+          uid: tempo
+          type: tempo
+          access: proxy
+          url: http://tempo:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki
+              spanStartTimeShift: -1m
+              spanEndTimeShift: 1m
+              filterByTraceID: true
       sidecar:
         resources:
           requests:
@@ -133,17 +133,17 @@ spec:
             cpu: 300m
             memory: 3584Mi
           limits:
-            cpu: '2'
+            cpu: "2"
             memory: 6Gi
         nodeSelector:
-          node-restriction.kubernetes.io/critical: 'true'
+          node-restriction.kubernetes.io/critical: "true"
           kubernetes.io/hostname: fredrir-09
         storageSpec:
           volumeClaimTemplate:
             spec:
               storageClassName: ${STORAGE_CLASS}
               accessModes:
-              - ReadWriteOnce
+                - ReadWriteOnce
               resources:
                 requests:
                   storage: 25Gi
@@ -154,33 +154,33 @@ spec:
         serviceMonitorSelector: {}
         serviceMonitorNamespaceSelector: {}
         volumes:
-        - name: kubelet-scrape-token
-          projected:
-            sources:
-            - serviceAccountToken:
-                path: token
-                expirationSeconds: 3600
+          - name: kubelet-scrape-token
+            projected:
+              sources:
+                - serviceAccountToken:
+                    path: token
+                    expirationSeconds: 3600
         volumeMounts:
-        - name: kubelet-scrape-token
-          mountPath: /var/run/secrets/kubelet-scrape
-          readOnly: true
+          - name: kubelet-scrape-token
+            mountPath: /var/run/secrets/kubelet-scrape
+            readOnly: true
     alertmanager:
       alertmanagerSpec:
         nodeSelector:
-          node-restriction.kubernetes.io/critical: 'true'
+          node-restriction.kubernetes.io/critical: "true"
         resources:
           requests:
             cpu: 25m
             memory: 64Mi
           limits:
-            cpu: '1'
+            cpu: "1"
             memory: 512Mi
         storage:
           volumeClaimTemplate:
             spec:
               storageClassName: local-retain
               accessModes:
-              - ReadWriteOnce
+                - ReadWriteOnce
               resources:
                 requests:
                   storage: 1Gi
@@ -192,7 +192,7 @@ spec:
           cpu: 25m
           memory: 128Mi
         limits:
-          cpu: '1'
+          cpu: "1"
           memory: 512Mi
       prometheusConfigReloader:
         resources:
@@ -209,59 +209,59 @@ spec:
               cpu: 100m
               memory: 128Mi
             limits:
-              cpu: '1'
+              cpu: "1"
               memory: 512Mi
         enabled: false
       tls:
         enabled: false
     kube-state-metrics:
       metricLabelsAllowlist:
-      - nodes=[infra.fredrir.com/ci-slots]
+        - nodes=[infra.fredrir.com/ci-slots]
       resources:
         requests:
           cpu: 25m
           memory: 128Mi
         limits:
-          cpu: '1'
+          cpu: "1"
           memory: 512Mi
     additionalPrometheusRulesMap:
       platform:
         groups:
-        - name: platform-backups
-          rules:
-          - alert: BackupNeverSucceeded
-            expr: restic_expected_job unless on(backup_job, instance) restic_last_success_timestamp
-            for: 30m
-            labels:
-              severity: critical
-            annotations:
-              summary: Expected backup has no successful snapshot
-          - alert: BackupOverdue
-            expr: (time() - restic_last_success_timestamp) > on(backup_job, instance)
-              restic_max_age_seconds
-            for: 15m
-            labels:
-              severity: critical
-            annotations:
-              summary: Backup exceeded its recovery window
-          - alert: CollectorMissing
-            expr: up{job=~".*alloy.*"} == 0
-            for: 10m
-            labels:
-              severity: warning
-            annotations:
-              summary: Alloy collector unreachable
-        - name: platform-ci
-          rules:
-          - alert: CiWorkerWithoutSlots
-            expr: kube_node_info unless on(node) kube_node_spec_taint{key="node-role.kubernetes.io/control-plane"}
-              unless on(node) kube_node_labels{label_infra_fredrir_com_ci_slots="0"}
-              unless on(node) kube_node_status_allocatable{resource="infra_fredrir_com_ci_slot"} > 0
-            for: 15m
-            labels:
-              severity: warning
-            annotations:
-              summary: Worker advertises no CI job slots
+          - name: platform-backups
+            rules:
+              - alert: BackupNeverSucceeded
+                expr: restic_expected_job unless on(backup_job, instance) restic_last_success_timestamp
+                for: 30m
+                labels:
+                  severity: critical
+                annotations:
+                  summary: Expected backup has no successful snapshot
+              - alert: BackupOverdue
+                expr: (time() - restic_last_success_timestamp) > on(backup_job, instance)
+                  restic_max_age_seconds
+                for: 15m
+                labels:
+                  severity: critical
+                annotations:
+                  summary: Backup exceeded its recovery window
+              - alert: CollectorMissing
+                expr: up{job=~".*alloy.*"} == 0
+                for: 10m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: Alloy collector unreachable
+          - name: platform-ci
+            rules:
+              - alert: CiWorkerWithoutSlots
+                expr: kube_node_info unless on(node) kube_node_spec_taint{key="node-role.kubernetes.io/control-plane"}
+                  unless on(node) kube_node_labels{label_infra_fredrir_com_ci_slots="0"}
+                  unless on(node) kube_node_status_allocatable{resource="infra_fredrir_com_ci_slot"} > 0
+                for: 15m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: Worker advertises no CI job slots
     nodeExporter:
       enabled: true
     kubelet:
@@ -272,47 +272,47 @@ spec:
         labelNameLengthLimit: 63
         labelValueLengthLimit: 1024
         relabelings:
-        - sourceLabels:
-          - __metrics_path__
-          targetLabel: metrics_path
-          action: replace
-        - sourceLabels:
-          - __meta_kubernetes_endpoint_node_name
-          regex: fredrir-10
-          action: drop
+          - sourceLabels:
+              - __metrics_path__
+            targetLabel: metrics_path
+            action: replace
+          - sourceLabels:
+              - __meta_kubernetes_endpoint_node_name
+            regex: fredrir-10
+            action: drop
         cAdvisorRelabelings:
-        - sourceLabels:
-          - __metrics_path__
-          targetLabel: metrics_path
-          action: replace
-        - sourceLabels:
-          - __meta_kubernetes_endpoint_node_name
-          regex: fredrir-10
-          action: drop
+          - sourceLabels:
+              - __metrics_path__
+            targetLabel: metrics_path
+            action: replace
+          - sourceLabels:
+              - __meta_kubernetes_endpoint_node_name
+            regex: fredrir-10
+            action: drop
         probesRelabelings:
-        - sourceLabels:
-          - __metrics_path__
-          targetLabel: metrics_path
-          action: replace
-        - sourceLabels:
-          - __meta_kubernetes_endpoint_node_name
-          regex: fredrir-10
-          action: drop
+          - sourceLabels:
+              - __metrics_path__
+            targetLabel: metrics_path
+            action: replace
+          - sourceLabels:
+              - __meta_kubernetes_endpoint_node_name
+            regex: fredrir-10
+            action: drop
     prometheus-node-exporter:
       namespaceOverride: node-exporter
       serviceAccount:
         automountServiceAccountToken: false
       tolerations:
-      - operator: Exists
-        effect: NoSchedule
+        - operator: Exists
+          effect: NoSchedule
       extraArgs:
-      - --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+        - --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
       extraHostVolumeMounts:
-      - name: textfile-collector
-        hostPath: /var/lib/node_exporter/textfile_collector
-        type: DirectoryOrCreate
-        mountPath: /var/lib/node_exporter/textfile_collector
-        readOnly: true
+        - name: textfile-collector
+          hostPath: /var/lib/node_exporter/textfile_collector
+          type: DirectoryOrCreate
+          mountPath: /var/lib/node_exporter/textfile_collector
+          readOnly: true
       hostNetwork: false
       hostPID: false
       resources:
@@ -326,7 +326,7 @@ spec:
         allowPrivilegeEscalation: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
         runAsNonRoot: true
         seccompProfile:
@@ -338,14 +338,14 @@ spec:
           labelNameLengthLimit: 63
           labelValueLengthLimit: 1024
           relabelings:
-          - sourceLabels:
-            - __meta_kubernetes_pod_node_name
-            regex: fredrir-10
-            action: drop
-          - sourceLabels:
-            - __meta_kubernetes_pod_node_name
-            targetLabel: node
-          - sourceLabels:
-            - __meta_kubernetes_pod_node_name
-            targetLabel: instance
+            - sourceLabels:
+                - __meta_kubernetes_pod_node_name
+              regex: fredrir-10
+              action: drop
+            - sourceLabels:
+                - __meta_kubernetes_pod_node_name
+              targetLabel: node
+            - sourceLabels:
+                - __meta_kubernetes_pod_node_name
+              targetLabel: instance
   releaseName: monitoring

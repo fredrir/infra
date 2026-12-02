@@ -26,7 +26,7 @@
   become: true
   gather_facts: false
   tasks:
-  - name: Remove devices of other flannel backends
-    ansible.builtin.import_role:
-      name: k3s
-      tasks_from: flannel-cleanup.yml
+    - name: Remove devices of other flannel backends
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: flannel-cleanup.yml

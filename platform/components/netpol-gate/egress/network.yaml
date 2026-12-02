@@ -5,15 +5,15 @@ metadata:
 spec:
   podSelector: {}
   policyTypes:
-  - Egress
+    - Egress
   egress:
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: netpol-canary
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: netpol-canary
-    ports:
-    - protocol: TCP
-      port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: netpol-canary
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: netpol-canary
+      ports:
+        - protocol: TCP
+          port: 8080

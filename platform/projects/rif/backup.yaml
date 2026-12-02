@@ -59,9 +59,9 @@ spec:
                 - name: BACKUP_KIND
                   value: postgres
                 - name: BACKUP_WRITERS
-                  value: ''
+                  value: ""
                 - name: BACKUP_LOCAL_FILES
-                  value: 'false'
+                  value: "false"
                 - name: RESTIC_CACHE_DIR
                   value: /cache
                 - name: TMPDIR
@@ -73,7 +73,7 @@ spec:
                 - name: PGDATABASE
                   value: rif
                 - name: PGCONNECT_TIMEOUT
-                  value: '10'
+                  value: "10"
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
@@ -85,7 +85,7 @@ spec:
                   memory: 128Mi
                   ephemeral-storage: 1Gi
                 limits:
-                  cpu: '1'
+                  cpu: "1"
                   memory: 512Mi
                   ephemeral-storage: 5Gi
               securityContext:

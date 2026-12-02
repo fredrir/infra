@@ -6,7 +6,7 @@ metadata:
 spec:
   storageClassName: local-retain
   accessModes:
-  - ReadWriteOnce
+    - ReadWriteOnce
   resources:
     requests:
       storage: 40Gi
@@ -19,7 +19,7 @@ metadata:
 spec:
   storageClassName: local-ci
   accessModes:
-  - ReadWriteOnce
+    - ReadWriteOnce
   resources:
     requests:
       storage: 2Gi

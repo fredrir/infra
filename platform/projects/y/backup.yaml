@@ -2,14 +2,14 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: data-backup
-  namespace: 'y'
+  namespace: "y"
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: data-backup
-  namespace: 'y'
+  namespace: "y"
 rules:
   - apiGroups:
       - apps
@@ -29,7 +29,7 @@ rules:
       - patch
       - update
   - apiGroups:
-      - ''
+      - ""
     resources:
       - pods
     verbs:
@@ -41,7 +41,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: data-backup
-  namespace: 'y'
+  namespace: "y"
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -49,13 +49,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: data-backup
-    namespace: 'y'
+    namespace: "y"
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: backup-control-egress
-  namespace: 'y'
+  namespace: "y"
 spec:
   podSelector:
     matchLabels:
@@ -84,7 +84,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: data-backup
-  namespace: 'y'
+  namespace: "y"
 spec:
   schedule: 35 3 * * *
   timeZone: Etc/UTC
@@ -137,15 +137,15 @@ spec:
                       name: backup-repository
                       key: BACKUP_HEARTBEAT_TOKEN
                 - name: BACKUP_PROJECT
-                  value: 'y'
+                  value: "y"
                 - name: BACKUP_KIND
                   value: mongodb
                 - name: BACKUP_WRITERS
                   value: api
                 - name: BACKUP_LOCAL_FILES
-                  value: 'true'
+                  value: "true"
                 - name: BACKUP_LOCAL_FILES_MAX_BYTES
-                  value: '5368709120'
+                  value: "5368709120"
                 - name: RESTIC_CACHE_DIR
                   value: /cache
                 - name: TMPDIR
@@ -161,7 +161,7 @@ spec:
                   memory: 128Mi
                   ephemeral-storage: 1Gi
                 limits:
-                  cpu: '1'
+                  cpu: "1"
                   memory: 512Mi
                   ephemeral-storage: 12Gi
               securityContext:
@@ -222,12 +222,12 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: backup-database-ingress
-  namespace: 'y'
+  namespace: "y"
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: mongodb
-      app.kubernetes.io/part-of: 'y'
+      app.kubernetes.io/part-of: "y"
   policyTypes:
     - Ingress
   ingress:
@@ -243,7 +243,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: backup-egress
-  namespace: 'y'
+  namespace: "y"
 spec:
   podSelector:
     matchLabels:
@@ -268,7 +268,7 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: mongodb
-              app.kubernetes.io/part-of: 'y'
+              app.kubernetes.io/part-of: "y"
       ports:
         - port: 27017
           protocol: TCP

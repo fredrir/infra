@@ -23,7 +23,16 @@
 
     - name: Require all cluster nodes ready before maintenance
       ansible.builtin.command:
-        argv: [/usr/local/bin/k3s, kubectl, wait, --for=condition=Ready, node, --selector=!node-restriction.kubernetes.io/volatile, --timeout=60s]
+        argv:
+          [
+            /usr/local/bin/k3s,
+            kubectl,
+            wait,
+            --for=condition=Ready,
+            node,
+            --selector=!node-restriction.kubernetes.io/volatile,
+            --timeout=60s
+          ]
       delegate_to: "{{ maintenance_control }}"
       changed_when: false
   tasks:
@@ -65,7 +74,16 @@
 
     - name: Wait for Kubernetes to observe the actual boot
       ansible.builtin.command:
-        argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ inventory_hostname }}", "-o=jsonpath={.status.nodeInfo.bootID}", --request-timeout=10s]
+        argv:
+          [
+            /usr/local/bin/k3s,
+            kubectl,
+            get,
+            node,
+            "{{ inventory_hostname }}",
+            "-o=jsonpath={.status.nodeInfo.bootID}",
+            --request-timeout=10s
+          ]
       delegate_to: "{{ maintenance_control }}"
       register: maintenance_observed_boot
       changed_when: false
@@ -75,7 +93,16 @@
 
     - name: Wait for the node to rejoin
       ansible.builtin.command:
-        argv: [/usr/local/bin/k3s, kubectl, wait, --for=condition=Ready, node, "{{ inventory_hostname }}", --timeout=120s]
+        argv:
+          [
+            /usr/local/bin/k3s,
+            kubectl,
+            wait,
+            --for=condition=Ready,
+            node,
+            "{{ inventory_hostname }}",
+            --timeout=120s
+          ]
       delegate_to: "{{ maintenance_control }}"
       changed_when: false
 

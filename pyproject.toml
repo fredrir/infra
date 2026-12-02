@@ -1,8 +1,8 @@
 [project]
-name = "fredrir-infra"
-version = "0.1.0"
+name            = "fredrir-infra"
+version         = "0.1.0"
 requires-python = ">=3.12,<3.15"
-dependencies = []
+dependencies    = []
 
 [dependency-groups]
 ci = ["ansible-core==2.21.4", "mitogen==0.3.53"]

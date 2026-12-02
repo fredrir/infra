@@ -3,6 +3,6 @@ kind: Kustomization
 metadata:
   name: sources
 resources:
-- repositories.yaml
-- receiver.yaml
-- deploy-receiver.secret.sops.yaml
+  - repositories.yaml
+  - receiver.yaml
+  - deploy-receiver.secret.sops.yaml

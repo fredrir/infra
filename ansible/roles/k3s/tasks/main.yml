@@ -372,7 +372,7 @@
       - get
       - node
       - "{{ inventory_hostname }}"
-      - '-o=jsonpath={range .spec.taints[*]}{.key}={.value}:{.effect}{"\n"}{end}'
+      - "-o=jsonpath={range .spec.taints[*]}{.key}={.value}:{.effect}{\"\\n\"}{end}"
       - --request-timeout=10s
   delegate_to: "{{ k3s_registration_server }}"
   check_mode: false

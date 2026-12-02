@@ -6,7 +6,7 @@ metadata:
 spec:
   secretName: llm-fredrir-com-tls
   dnsNames:
-  - llm.fredrir.com
+    - llm.fredrir.com
   issuerRef:
     kind: ClusterIssuer
     name: letsencrypt

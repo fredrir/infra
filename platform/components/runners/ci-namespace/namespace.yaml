@@ -4,7 +4,7 @@ metadata:
   name: ci-runner
   labels:
     infra.fredrir.com/tier: ci
-    infra.fredrir.com/managed: 'true'
+    infra.fredrir.com/managed: "true"
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/enforce-version: v1.36
 ---

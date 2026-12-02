@@ -16,12 +16,12 @@ options:
     timeout: 3m
   k3s:
     extraArgs:
-    - arg: --disable=traefik
-      nodeFilters:
-      - server:*
-    - arg: --disable=servicelb
-      nodeFilters:
-      - server:*
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*
+      - arg: --disable=servicelb
+        nodeFilters:
+          - server:*
   kubeconfig:
     updateDefaultKubeconfig: false
     switchCurrentContext: false

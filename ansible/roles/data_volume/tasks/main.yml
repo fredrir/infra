@@ -42,7 +42,20 @@
 
 - name: Partition the empty data volume
   ansible.builtin.command:
-    argv: [parted, --script, --align=optimal, "{{ data_volume_device }}", mklabel, gpt, mkpart, data, "{{ data_volume_filesystem }}", 1MiB, 100%]
+    argv:
+      [
+        parted,
+        --script,
+        --align=optimal,
+        "{{ data_volume_device }}",
+        mklabel,
+        gpt,
+        mkpart,
+        data,
+        "{{ data_volume_filesystem }}",
+        1MiB,
+        100%
+      ]
   when: data_volume_table.changed
 
 - name: Wait for the data volume partition

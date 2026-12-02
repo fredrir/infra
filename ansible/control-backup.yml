@@ -5,5 +5,5 @@
   vars:
     backup_timer_enabled: true
   roles:
-  - host_secrets
-  - control_backup
+    - host_secrets
+    - control_backup

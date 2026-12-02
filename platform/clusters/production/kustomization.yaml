@@ -3,16 +3,16 @@ kind: Kustomization
 metadata:
   name: production
 resources:
-- flux-system
-- settings.yaml
-- artifacts
-- source-watcher
+  - flux-system
+  - settings.yaml
+  - artifacts
+  - source-watcher
 patches:
-- target:
-    kind: Deployment
-    name: kustomize-controller
-    namespace: flux-system
-  patch: |
-    - op: add
-      path: /spec/template/spec/containers/0/args/-
-      value: --feature-gates=ExternalArtifact=true,AdditiveCELDependencyCheck=true
+  - target:
+      kind: Deployment
+      name: kustomize-controller
+      namespace: flux-system
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --feature-gates=ExternalArtifact=true,AdditiveCELDependencyCheck=true

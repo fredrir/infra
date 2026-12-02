@@ -1,11 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
-- pr
-- main
-- release
-- tag
-- network.yaml
-- hooks.yaml
+  - pr
+  - main
+  - release
+  - tag
+  - network.yaml
+  - hooks.yaml
 patches:
-- path: quota.yaml
+  - path: quota.yaml

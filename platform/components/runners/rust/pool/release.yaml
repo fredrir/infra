@@ -31,37 +31,37 @@ spec:
           nodeAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:
               nodeSelectorTerms:
-              - matchExpressions:
-                - key: node-restriction.kubernetes.io/critical
-                  operator: In
-                  values:
-                  - 'true'
+                - matchExpressions:
+                    - key: node-restriction.kubernetes.io/critical
+                      operator: In
+                      values:
+                        - "true"
         securityContext:
           runAsNonRoot: true
           seccompProfile:
             type: RuntimeDefault
         containers:
-        - name: listener
-          resources:
-            requests:
-              cpu: 10m
-              memory: 64Mi
-            limits:
-              cpu: 500m
-              memory: 256Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-              - ALL
-            readOnlyRootFilesystem: true
+          - name: listener
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
     template:
       spec:
         serviceAccountName: ci-job
         automountServiceAccountToken: false
         runtimeClassName: gvisor
         nodeSelector:
-          node-restriction.kubernetes.io/gvisor: 'true'
+          node-restriction.kubernetes.io/gvisor: "true"
           kubernetes.io/arch: amd64
         priorityClassName: ci
         restartPolicy: Never
@@ -73,83 +73,83 @@ spec:
           seccompProfile:
             type: RuntimeDefault
         containers:
-        - name: runner
-          image: ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267
-          imagePullPolicy: IfNotPresent
-          command:
-          - /home/runner/run.sh
-          env:
-          - name: CI_POOL
-            value: unset
-          - name: CI_NAMESPACE
-            valueFrom:
-              fieldRef:
-                fieldPath: metadata.namespace
-          - name: SCCACHE_BUCKET
-            value: $(CI_NAMESPACE)-main
-          - name: SCCACHE_S3_RW_MODE
-            value: READ_ONLY
-          - name: AWS_ACCESS_KEY_ID
-            valueFrom:
-              secretKeyRef:
-                name: sccache-ro
-                key: AWS_ACCESS_KEY_ID
-          - name: AWS_SECRET_ACCESS_KEY
-            valueFrom:
-              secretKeyRef:
-                name: sccache-ro
-                key: AWS_SECRET_ACCESS_KEY
-          - name: SCCACHE_ENDPOINT
-            value: https://seaweedfs-hel1.object-store.svc.cluster.local:8333
-          - name: SCCACHE_REGION
-            value: hel1
-          - name: RUSTC_WRAPPER
-            value: sccache
-          - name: CARGO_BUILD_JOBS
-            valueFrom:
-              resourceFieldRef:
-                containerName: runner
-                resource: limits.cpu
-          - name: NEXTEST_TEST_THREADS
-            valueFrom:
-              resourceFieldRef:
-                containerName: runner
-                resource: limits.cpu
-          - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
-            value: /opt/infra/hooks/job-started.sh
-          - name: RUNNER_ALLOW_RUNASROOT
-            value: '1'
-          volumeMounts:
-          - name: runner-hooks
-            mountPath: /opt/infra/hooks
-            readOnly: true
-          securityContext:
-            privileged: false
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-              - ALL
-              add:
-              - CHOWN
-              - DAC_OVERRIDE
-              - FOWNER
-              - FSETID
-              - KILL
-              - SETGID
-              - SETUID
-          resources:
-            requests:
-              cpu: 750m
-              memory: 6Gi
-              ephemeral-storage: 20Gi
-              infra.fredrir.com/ci-slot: '1'
-            limits:
-              cpu: '3'
-              memory: 10Gi
-              ephemeral-storage: 80Gi
-              infra.fredrir.com/ci-slot: '1'
+          - name: runner
+            image: ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267
+            imagePullPolicy: IfNotPresent
+            command:
+              - /home/runner/run.sh
+            env:
+              - name: CI_POOL
+                value: unset
+              - name: CI_NAMESPACE
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.namespace
+              - name: SCCACHE_BUCKET
+                value: $(CI_NAMESPACE)-main
+              - name: SCCACHE_S3_RW_MODE
+                value: READ_ONLY
+              - name: AWS_ACCESS_KEY_ID
+                valueFrom:
+                  secretKeyRef:
+                    name: sccache-ro
+                    key: AWS_ACCESS_KEY_ID
+              - name: AWS_SECRET_ACCESS_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: sccache-ro
+                    key: AWS_SECRET_ACCESS_KEY
+              - name: SCCACHE_ENDPOINT
+                value: https://seaweedfs-hel1.object-store.svc.cluster.local:8333
+              - name: SCCACHE_REGION
+                value: hel1
+              - name: RUSTC_WRAPPER
+                value: sccache
+              - name: CARGO_BUILD_JOBS
+                valueFrom:
+                  resourceFieldRef:
+                    containerName: runner
+                    resource: limits.cpu
+              - name: NEXTEST_TEST_THREADS
+                valueFrom:
+                  resourceFieldRef:
+                    containerName: runner
+                    resource: limits.cpu
+              - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                value: /opt/infra/hooks/job-started.sh
+              - name: RUNNER_ALLOW_RUNASROOT
+                value: "1"
+            volumeMounts:
+              - name: runner-hooks
+                mountPath: /opt/infra/hooks
+                readOnly: true
+            securityContext:
+              privileged: false
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+                add:
+                  - CHOWN
+                  - DAC_OVERRIDE
+                  - FOWNER
+                  - FSETID
+                  - KILL
+                  - SETGID
+                  - SETUID
+            resources:
+              requests:
+                cpu: 750m
+                memory: 6Gi
+                ephemeral-storage: 20Gi
+                infra.fredrir.com/ci-slot: "1"
+              limits:
+                cpu: "3"
+                memory: 10Gi
+                ephemeral-storage: 80Gi
+                infra.fredrir.com/ci-slot: "1"
         volumes:
-        - name: runner-hooks
-          configMap:
-            name: rust-runner-hooks
-            defaultMode: 365
+          - name: runner-hooks
+            configMap:
+              name: rust-runner-hooks
+              defaultMode: 365

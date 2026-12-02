@@ -5,9 +5,9 @@ metadata:
   namespace: ingress-system
 spec:
   hard:
-    requests.cpu: '4'
+    requests.cpu: "4"
     requests.memory: 2Gi
-    pods: '12'
+    pods: "12"
     requests.storage: 200Gi
 ---
 apiVersion: v1
@@ -17,13 +17,13 @@ metadata:
   namespace: ingress-system
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -32,9 +32,9 @@ metadata:
   namespace: observability
 spec:
   hard:
-    requests.cpu: '12'
+    requests.cpu: "12"
     requests.memory: 16Gi
-    pods: '60'
+    pods: "60"
     requests.storage: 200Gi
 ---
 apiVersion: v1
@@ -44,13 +44,13 @@ metadata:
   namespace: observability
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -59,9 +59,9 @@ metadata:
   namespace: arc-system
 spec:
   hard:
-    requests.cpu: '3'
+    requests.cpu: "3"
     requests.memory: 3Gi
-    pods: '30'
+    pods: "30"
     requests.storage: 200Gi
 ---
 apiVersion: v1
@@ -71,13 +71,13 @@ metadata:
   namespace: arc-system
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -86,9 +86,9 @@ metadata:
   namespace: platform-backups
 spec:
   hard:
-    requests.cpu: '4'
+    requests.cpu: "4"
     requests.memory: 4Gi
-    pods: '8'
+    pods: "8"
     requests.storage: 200Gi
 ---
 apiVersion: v1
@@ -98,13 +98,13 @@ metadata:
   namespace: platform-backups
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -113,9 +113,9 @@ metadata:
   namespace: object-store
 spec:
   hard:
-    requests.cpu: '1'
+    requests.cpu: "1"
     requests.memory: 1536Mi
-    pods: '8'
+    pods: "8"
     requests.storage: 400Gi
 ---
 apiVersion: v1
@@ -125,13 +125,13 @@ metadata:
   namespace: object-store
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi
 ---
 apiVersion: v1
 kind: ResourceQuota
@@ -142,7 +142,7 @@ spec:
   hard:
     requests.cpu: 200m
     requests.memory: 384Mi
-    pods: '1'
+    pods: "1"
     requests.storage: 80Gi
 ---
 apiVersion: v1
@@ -152,10 +152,10 @@ metadata:
   namespace: bazel-cache
 spec:
   limits:
-  - type: Container
-    defaultRequest:
-      cpu: 50m
-      memory: 64Mi
-    default:
-      cpu: '1'
-      memory: 512Mi
+    - type: Container
+      defaultRequest:
+        cpu: 50m
+        memory: 64Mi
+      default:
+        cpu: "1"
+        memory: 512Mi

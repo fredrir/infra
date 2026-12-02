@@ -1,35 +1,35 @@
 include:
-- ntnu-models.yaml
-- deepseek-models.yaml
-- codex-models.yaml
+  - ntnu-models.yaml
+  - deepseek-models.yaml
+  - codex-models.yaml
 model_list:
-- model_name: ibm-granite/granite-docling-258M
-  litellm_params:
-    model: openai/ibm-granite/granite-docling-258M
-    api_base: http://granite:8080/v1
-    api_key: os.environ/GRANITE_API_KEY
-    max_parallel_requests: 2
-  model_info:
-    mode: chat
-    supports_vision: true
-    input_cost_per_token: 0
-    output_cost_per_token: 0
-    max_input_tokens: 8192
-    max_output_tokens: 4096
-- model_name: vertex_ai/*
-  litellm_params:
-    model: vertex_ai/*
-    vertex_project: llunde
-    vertex_location: global
-    vertex_credentials: os.environ/AGENT_PLATFORM_CREDENTIALS
-- model_name: qwencloud/*
-  litellm_params:
-    model: qwencloud/*
-    api_key: os.environ/QWENCLOUD_API_KEY
-- model_name: mistral/*
-  litellm_params:
-    model: mistral/*
-    api_key: os.environ/MISTRAL_API_KEY
+  - model_name: ibm-granite/granite-docling-258M
+    litellm_params:
+      model: openai/ibm-granite/granite-docling-258M
+      api_base: http://granite:8080/v1
+      api_key: os.environ/GRANITE_API_KEY
+      max_parallel_requests: 2
+    model_info:
+      mode: chat
+      supports_vision: true
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      max_input_tokens: 8192
+      max_output_tokens: 4096
+  - model_name: vertex_ai/*
+    litellm_params:
+      model: vertex_ai/*
+      vertex_project: llunde
+      vertex_location: global
+      vertex_credentials: os.environ/AGENT_PLATFORM_CREDENTIALS
+  - model_name: qwencloud/*
+    litellm_params:
+      model: qwencloud/*
+      api_key: os.environ/QWENCLOUD_API_KEY
+  - model_name: mistral/*
+    litellm_params:
+      model: mistral/*
+      api_key: os.environ/MISTRAL_API_KEY
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   disable_env_credential_login: true
@@ -42,17 +42,17 @@ general_settings:
   health_check_details: false
   trusted_proxy_ranges: []
   pass_through_endpoints:
-  - path: /ntnu/v1/systemone
-    target: https://llm.hpc.ntnu.no/v1/systemone
-    headers:
-      Authorization: Bearer os.environ/NTNU_API_KEY
-    auth: true
-    methods:
-    - POST
-    timeout: 120
+    - path: /ntnu/v1/systemone
+      target: https://llm.hpc.ntnu.no/v1/systemone
+      headers:
+        Authorization: Bearer os.environ/NTNU_API_KEY
+      auth: true
+      methods:
+        - POST
+      timeout: 120
 litellm_settings:
   callbacks:
-  - continuation.continuation
+    - continuation.continuation
   request_timeout: 600
   num_retries: 0
   set_verbose: false

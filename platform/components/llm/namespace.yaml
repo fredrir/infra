@@ -4,7 +4,7 @@ metadata:
   name: llm
   labels:
     infra.fredrir.com/tier: platform
-    infra.fredrir.com/managed: 'true'
+    infra.fredrir.com/managed: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: v1.36
 ---
@@ -15,8 +15,8 @@ metadata:
   namespace: llm
 spec:
   hard:
-    requests.cpu: '6'
+    requests.cpu: "6"
     requests.memory: 10Gi
     limits.memory: 18Gi
-    pods: '10'
+    pods: "10"
     requests.storage: 35Gi

@@ -8,11 +8,11 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-account
     solvers:
-    - selector:
-        dnsZones:
-        - fredrir.com
-      dns01:
-        cloudflare:
-          apiTokenSecretRef:
-            name: cloudflare-dns
-            key: CLOUDFLARE_API_TOKEN
+      - selector:
+          dnsZones:
+            - fredrir.com
+        dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-dns
+              key: CLOUDFLARE_API_TOKEN

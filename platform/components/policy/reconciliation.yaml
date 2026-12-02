@@ -24,9 +24,9 @@ kind: ClusterRole
 metadata:
   name: infrastructure-plan
 rules:
-- apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
-  resources: [gitrepositories, kustomizations, helmreleases]
-  verbs: [get, list, watch]
+  - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
+    resources: [gitrepositories, kustomizations, helmreleases]
+    verbs: [get, list, watch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -37,15 +37,15 @@ roleRef:
   kind: ClusterRole
   name: infrastructure-plan
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-plan
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-verify
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-plan
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-verify
+    namespace: flux-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -53,10 +53,10 @@ metadata:
   name: infrastructure-plan-settings
   namespace: flux-system
 rules:
-- apiGroups: ['']
-  resources: [configmaps]
-  resourceNames: [platform-settings]
-  verbs: [get]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [platform-settings]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -68,30 +68,30 @@ roleRef:
   kind: Role
   name: infrastructure-plan-settings
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-plan
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-verify
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-plan
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-verify
+    namespace: flux-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: infrastructure-verify
 rules:
-- apiGroups: [apps]
-  resources: [deployments, statefulsets, daemonsets]
-  verbs: [get, list]
-- apiGroups: [batch]
-  resources: [jobs]
-  verbs: [get, list]
-- apiGroups: [actions.github.com]
-  resources: [autoscalingrunnersets, ephemeralrunners]
-  verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list]
+  - apiGroups: [actions.github.com]
+    resources: [autoscalingrunnersets, ephemeralrunners]
+    verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -102,25 +102,25 @@ roleRef:
   kind: ClusterRole
   name: infrastructure-verify
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-verify
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-verify
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: infrastructure-apply
 rules:
-- apiGroups: [source.toolkit.fluxcd.io]
-  resources: [gitrepositories]
-  resourceNames: [flux-system]
-  verbs: [patch]
-- apiGroups: [kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
-  resources: [kustomizations, helmreleases]
-  verbs: [patch]
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [gitrepositories]
+    resourceNames: [flux-system]
+    verbs: [patch]
+  - apiGroups: [kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
+    resources: [kustomizations, helmreleases]
+    verbs: [patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -131,9 +131,9 @@ roleRef:
   kind: ClusterRole
   name: infrastructure-apply
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -141,9 +141,9 @@ metadata:
   name: infrastructure-runner-listeners
   namespace: arc-system
 rules:
-- apiGroups: ['']
-  resources: [pods]
-  verbs: [list]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -155,12 +155,12 @@ roleRef:
   kind: Role
   name: infrastructure-runner-listeners
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-verify
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-verify
+    namespace: flux-system
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -168,13 +168,13 @@ metadata:
   name: infrastructure-artifacts
   namespace: flux-system
 rules:
-- apiGroups: [source.toolkit.fluxcd.io]
-  resources: [externalartifacts]
-  verbs: [get, list, watch]
-- apiGroups: [source.extensions.fluxcd.io]
-  resources: [artifactgenerators]
-  resourceNames: [platform-artifacts]
-  verbs: [get]
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [externalartifacts]
+    verbs: [get, list, watch]
+  - apiGroups: [source.extensions.fluxcd.io]
+    resources: [artifactgenerators]
+    resourceNames: [platform-artifacts]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -186,12 +186,12 @@ roleRef:
   kind: Role
   name: infrastructure-artifacts
 subjects:
-- kind: ServiceAccount
-  name: infrastructure-apply
-  namespace: flux-system
-- kind: ServiceAccount
-  name: infrastructure-verify
-  namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-apply
+    namespace: flux-system
+  - kind: ServiceAccount
+    name: infrastructure-verify
+    namespace: flux-system
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -201,16 +201,16 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
-      apiVersions: ['*']
-      operations: [UPDATE]
-      resources: [gitrepositories, kustomizations, helmreleases]
+      - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: [gitrepositories, kustomizations, helmreleases]
   matchConditions:
-  - name: coordinator
-    expression: request.userInfo.username == 'system:serviceaccount:flux-system:infrastructure-apply'
+    - name: coordinator
+      expression: request.userInfo.username == 'system:serviceaccount:flux-system:infrastructure-apply'
   validations:
-  - expression: object.spec == oldObject.spec
-    message: Reconciliation may request controller work without changing desired configuration.
+    - expression: object.spec == oldObject.spec
+      message: Reconciliation may request controller work without changing desired configuration.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

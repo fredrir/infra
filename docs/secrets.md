@@ -1,28 +1,28 @@
 # Secrets
 
-| Scope                                 | Location                                                                                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Operator infrastructure APIs, runner App, mail | `secrets/operator.sops.yaml`, Macie and Archie only                                                                                                                                                           |
-| CI reconciliation                    | Pull request plans: `infrastructure-plan` environment secrets; applies and verification: reconciler SOPS maps |
-| Package signing and AUR keys          | `secrets/operator.sops.yaml`, Macie and Archie only (`PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY`); `fredrir/packages` environment `publish`                                                                |
+| Scope | Location |
+| --- | --- |
+| Operator infrastructure APIs, runner App, mail | `secrets/operator.sops.yaml`, Macie and Archie only |
+| CI reconciliation | Pull request plans: `infrastructure-plan` environment secrets; applies and verification: reconciler SOPS maps |
+| Package signing and AUR keys | `secrets/operator.sops.yaml`, Macie and Archie only (`PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY`); `fredrir/packages` environment `publish` |
 | Private image preflight | `GHCR_READ_PACKAGES_TOKEN` in `secrets/operator.sops.yaml`; dedicated classic `read:packages` token |
-| Build cache keys                      | `platform/components/runners/<project>/sccache-*.secret.sops.yaml`, `platform/components/object-store/ci/<project>.secret.sops.yaml` |
-| Object store                          | `platform/components/object-store/<cell>.secret.sops.yaml` (JWT, SSE KEK, TLS keys), `<cell>-identities.secret.sops.yaml` (S3 credentials), `restic.secret.sops.yaml` (primary backup repository credentials, consumer copies `platform/projects/<namespace>/backup-primary.secret.sops.yaml`), `parser-dataset-aws.secret.sops.yaml` (AWS `platform-dataset-parser` for the parser dataset copy); CA key `pki/ca.sops.yaml`, Macie and Archie only |
-| Flux deploy receiver                  | `platform/components/sources/deploy-receiver.secret.sops.yaml`                                                                                                                         |
-| Release tokens                        | None; crates.io trusted publishing and Octo STS                                                                                                                                        |
-| Application source environments       | Each project's existing Doppler configuration                                                                                                                                          |
-| Cluster runtime secrets               | `platform/**/*.secret.sops.yaml`                                                                                                                                                       |
+| Build cache keys | `platform/components/runners/<project>/sccache-*.secret.sops.yaml`, `platform/components/object-store/ci/<project>.secret.sops.yaml` |
+| Object store | `platform/components/object-store/<cell>.secret.sops.yaml` (JWT, SSE KEK, TLS keys), `<cell>-identities.secret.sops.yaml` (S3 credentials), `restic.secret.sops.yaml` (primary backup repository credentials, consumer copies `platform/projects/<namespace>/backup-primary.secret.sops.yaml`), `parser-dataset-aws.secret.sops.yaml` (AWS `platform-dataset-parser` for the parser dataset copy); CA key `pki/ca.sops.yaml`, Macie and Archie only |
+| Flux deploy receiver | `platform/components/sources/deploy-receiver.secret.sops.yaml` |
+| Release tokens | None; crates.io trusted publishing and Octo STS |
+| Application source environments | Each project's existing Doppler configuration |
+| Cluster runtime secrets | `platform/**/*.secret.sops.yaml` |
 | Certificate DNS token | `platform/components/cert-manager/cloudflare.secret.sops.yaml`; hand-made account token `cert-manager-dns01`: `DNS Write` and `Zone Read` on `fredrir.com` only |
-| AWS workload access keys              | Created outside OpenTofu per `/platform/` IAM user; the consuming project's `*.secret.sops.yaml`                                                                                       |
-| Independent monitoring                | Settings `ansible/roles/gatus/templates/config.yaml.j2`; secrets `ansible/roles/gatus/files/secrets.sops.yaml`; Macie, Archie and `fredrir-06` |
-| Publisher App key                     | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["publisher-app-key"]`; the fredrir-11 apply engine, as a consumed `0600` file, and administrators only; [publishing](runbook.md#publishing) |
+| AWS workload access keys | Created outside OpenTofu per `/platform/` IAM user; the consuming project's `*.secret.sops.yaml` |
+| Independent monitoring | Settings `ansible/roles/gatus/templates/config.yaml.j2`; secrets `ansible/roles/gatus/files/secrets.sops.yaml`; Macie, Archie and `fredrir-06` |
+| Publisher App key | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["publisher-app-key"]`; the fredrir-11 apply engine, as a consumed `0600` file, and administrators only; [publishing](runbook.md#publishing) |
 | Reconciler credentials | `ansible/roles/reconciler/files/credentials.sops.yaml`, maps `verify` and `apply`; Macie, Archie and `fredrir-11`; [reconciler host](runbook.md#reconciler-host) |
-| Control-plane backup credentials      | `ansible/roles/control_backup/files/control.sops.yaml`; Macie, Archie and `fredrir-07`; cluster maintenance copy `platform/components/backups/backup.secret.sops.yaml` |
-| Decryption                            | Macie, Archie `~/.config/age/keys.txt`; Flux `flux-system/sops-age`; hosts `/etc/age/host.key` |
-| Host tokens                           | Private `/etc/rancher/k3s/server-token` and `agent-token`                                                                                                                              |
-| Host age keys                         | Root `0600` `/etc/age/host.key` on `fredrir-06`, `fredrir-07` and `fredrir-11`; generated on the host by `ansible/roles/host_secrets`, never copied; [host-scoped secrets](#host-scoped-secrets) |
-| Recovery archives                     | Private `.infra/` on Macie and independent Archie copies                                                                                                                               |
-| Git                                   | Encrypted values only; private keys and decrypted files stay outside tracked paths                                                                                                     |
+| Control-plane backup credentials | `ansible/roles/control_backup/files/control.sops.yaml`; Macie, Archie and `fredrir-07`; cluster maintenance copy `platform/components/backups/backup.secret.sops.yaml` |
+| Decryption | Macie, Archie `~/.config/age/keys.txt`; Flux `flux-system/sops-age`; hosts `/etc/age/host.key` |
+| Host tokens | Private `/etc/rancher/k3s/server-token` and `agent-token` |
+| Host age keys | Root `0600` `/etc/age/host.key` on `fredrir-06`, `fredrir-07` and `fredrir-11`; generated on the host by `ansible/roles/host_secrets`, never copied; [host-scoped secrets](#host-scoped-secrets) |
+| Recovery archives | Private `.infra/` on Macie and independent Archie copies |
+| Git | Encrypted values only; private keys and decrypted files stay outside tracked paths |
 
 | Recipient | Public key |
 | --- | --- |

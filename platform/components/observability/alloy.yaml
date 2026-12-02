@@ -30,71 +30,71 @@ spec:
         create: false
         name: alloy-config
       extraEnv:
-      - name: NODE_NAME
-        valueFrom:
-          fieldRef:
-            fieldPath: spec.nodeName
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
       resources:
         requests:
           cpu: 40m
           memory: 320Mi
         limits:
-          cpu: '1'
+          cpu: "1"
           memory: 512Mi
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
       extraPorts:
-      - name: otlp-grpc
-        port: 4317
-        targetPort: 4317
-        protocol: TCP
-      - name: otlp-http
-        port: 4318
-        targetPort: 4318
-        protocol: TCP
+        - name: otlp-grpc
+          port: 4317
+          targetPort: 4317
+          protocol: TCP
+        - name: otlp-http
+          port: 4318
+          targetPort: 4318
+          protocol: TCP
       mounts:
         extra:
-        - name: alloy-state
-          mountPath: /tmp/alloy
+          - name: alloy-state
+            mountPath: /tmp/alloy
     controller:
       type: daemonset
       priorityClassName: production
       tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       volumes:
         extra:
-        - name: alloy-state
-          emptyDir:
-            sizeLimit: 512Mi
+          - name: alloy-state
+            emptyDir:
+              sizeLimit: 512Mi
     rbac:
       rules:
-      - apiGroups:
-        - ''
-        resources:
-        - pods
-        - namespaces
-        verbs:
-        - get
-        - list
-        - watch
+        - apiGroups:
+            - ""
+          resources:
+            - pods
+            - namespaces
+          verbs:
+            - get
+            - list
+            - watch
       clusterRules:
-      - apiGroups:
-        - ''
-        resources:
-        - pods/log
-        verbs:
-        - get
-        - list
-        - watch
+        - apiGroups:
+            - ""
+          resources:
+            - pods/log
+          verbs:
+            - get
+            - list
+            - watch
     serviceMonitor:
       enabled: true
       additionalLabels:
@@ -123,5 +123,5 @@ spec:
     crds:
       create: false
   dependsOn:
-  - name: monitoring
+    - name: monitoring
   releaseName: alloy

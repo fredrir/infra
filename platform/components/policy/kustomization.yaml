@@ -3,15 +3,15 @@ kind: Kustomization
 metadata:
   name: policy
 resources:
-- namespaces.yaml
-- priorities.yaml
-- runtime.yaml
-- storage.yaml
-- network.yaml
-- quotas.yaml
-- reconciler.yaml
-- admission.yaml
-- netpol-gate.yaml
-- nodes.yaml
-- dns.yaml
-- reconciliation.yaml
+  - namespaces.yaml
+  - priorities.yaml
+  - runtime.yaml
+  - storage.yaml
+  - network.yaml
+  - quotas.yaml
+  - reconciler.yaml
+  - admission.yaml
+  - netpol-gate.yaml
+  - nodes.yaml
+  - dns.yaml
+  - reconciliation.yaml

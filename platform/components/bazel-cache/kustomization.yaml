@@ -4,11 +4,11 @@ metadata:
   name: bazel-cache
 namespace: bazel-cache
 resources:
-- bazel-cache.yaml
+  - bazel-cache.yaml
 configMapGenerator:
-- name: bazel-cache-filter
-  files:
-  - nginx.conf
+  - name: bazel-cache-filter
+    files:
+      - nginx.conf
 generatorOptions:
   annotations:
     kustomize.toolkit.fluxcd.io/substitute: disabled

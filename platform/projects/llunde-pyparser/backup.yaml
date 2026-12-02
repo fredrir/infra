@@ -31,7 +31,7 @@ rules:
       - patch
       - update
   - apiGroups:
-      - ''
+      - ""
     resources:
       - pods
     verbs:
@@ -134,11 +134,11 @@ spec:
                 - name: BACKUP_DATASET
                   value: dataset:parser-dataset
                 - name: BACKUP_DATASET_MAX_BYTES
-                  value: '107374182400'
+                  value: "107374182400"
                 - name: BACKUP_EXPORT_TIMEOUT
-                  value: '1800'
+                  value: "1800"
                 - name: BACKUP_UPLOAD_TIMEOUT
-                  value: '4800'
+                  value: "4800"
                 - name: GOMEMLIMIT
                   value: 384MiB
                 - name: RCLONE_CONFIG_DATASET_TYPE
@@ -150,7 +150,7 @@ spec:
                 - name: RCLONE_CONFIG_DATASET_REGION
                   value: nl
                 - name: RCLONE_CONFIG_DATASET_NO_CHECK_BUCKET
-                  value: 'true'
+                  value: "true"
                 - name: RCLONE_CA_CERT
                   value: /usr/local/share/object-store/ca.crt
                 - name: RCLONE_CONFIG_DATASET_ACCESS_KEY_ID
@@ -177,9 +177,9 @@ spec:
                 - name: BACKUP_WRITERS
                   value: review worker-extract worker-light
                 - name: BACKUP_LOCAL_FILES
-                  value: 'true'
+                  value: "true"
                 - name: BACKUP_LOCAL_FILES_MAX_BYTES
-                  value: '42949672960'
+                  value: "42949672960"
                 - name: RESTIC_CACHE_DIR
                   value: /cache
                 - name: TMPDIR
@@ -191,7 +191,7 @@ spec:
                 - name: PGDATABASE
                   value: pyparser_llunde
                 - name: PGCONNECT_TIMEOUT
-                  value: '10'
+                  value: "10"
                 - name: PGPASSWORD
                   valueFrom:
                     secretKeyRef:
@@ -203,7 +203,7 @@ spec:
                   memory: 128Mi
                   ephemeral-storage: 1Gi
                 limits:
-                  cpu: '1'
+                  cpu: "1"
                   memory: 512Mi
                   ephemeral-storage: 160Gi
               securityContext:

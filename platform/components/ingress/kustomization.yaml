@@ -3,10 +3,10 @@ kind: Kustomization
 metadata:
   name: ingress
 resources:
-- traefik.yaml
-- cloudflared.yaml
-- network.yaml
-- shortcuts.yaml
-- keys.yaml
-- tunnel.secret.sops.yaml
-- ../../../keys
+  - traefik.yaml
+  - cloudflared.yaml
+  - network.yaml
+  - shortcuts.yaml
+  - keys.yaml
+  - tunnel.secret.sops.yaml
+  - ../../../keys

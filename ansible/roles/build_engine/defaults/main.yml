@@ -11,7 +11,7 @@ build_engine_gc_free_gib: 8
 build_engine_gc_emergency_free_gib: 4
 build_engine_parallelism: 4
 build_engine_toolchain: "{{ lookup('ansible.builtin.file', playbook_dir + '/../build/toolchain.json') | from_json }}"
-build_engine_image: '{{ build_engine_toolchain.engine_image }}'
+build_engine_image: "{{ build_engine_toolchain.engine_image }}"
 build_engine_repositories: >-
   {%- set engines = [] -%}
   {%- for repository in (build_runner_repositories | default(build_runner_fleet.repositories)).keys() | sort -%}
@@ -20,4 +20,4 @@ build_engine_repositories: >-
     'cache_gib': build_engine_cache_gib.get(slug, build_engine_default_cache_gib) | int}) -%}
   {%- endfor -%}
   {{ engines }}
-build_engine_memory_bytes: '{{ build_engine_memory[:-1] | int * 1024 * 1024 * 1024 }}'
+build_engine_memory_bytes: "{{ build_engine_memory[:-1] | int * 1024 * 1024 * 1024 }}"

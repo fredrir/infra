@@ -16,13 +16,13 @@ metadata:
   namespace: ingress-system
 spec:
   entryPoints:
-  - web
+    - web
   routes:
-  - kind: Rule
-    match: (Host(`fredrir.com`) || Host(`parser.llunde.no`)) && (Path(`/logs`) ||
-      PathPrefix(`/logs/`))
-    middlewares:
-    - name: logs-redirect
-    services:
-    - name: noop@internal
-      kind: TraefikService
+    - kind: Rule
+      match: (Host(`fredrir.com`) || Host(`parser.llunde.no`)) && (Path(`/logs`) ||
+        PathPrefix(`/logs/`))
+      middlewares:
+        - name: logs-redirect
+      services:
+        - name: noop@internal
+          kind: TraefikService

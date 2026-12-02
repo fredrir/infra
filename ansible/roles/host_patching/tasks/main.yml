@@ -3,7 +3,7 @@
     dest: /etc/apt/apt.conf.d/20auto-upgrades
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
@@ -14,7 +14,7 @@
     dest: /etc/apt/apt.conf.d/52infra-unattended-upgrades
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       #clear Unattended-Upgrade::Allowed-Origins;
       Unattended-Upgrade::Allowed-Origins {
@@ -29,14 +29,14 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Keep platform services out of automatic restarts
   ansible.builtin.copy:
     dest: /etc/needrestart/conf.d/infra.conf
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     content: |
       $nrconf{override_rc}{qr(^(k3s|k3s-agent|tailscaled|docker|containerd|infra-build-vm)\.service$)} = 0;
       $nrconf{override_rc}{qr(^actions\.runner\..+\.service$)} = 0;

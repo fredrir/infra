@@ -7,11 +7,11 @@ spec:
     matchLabels:
       actions.github.com/scale-set-name: publish-amd64
   policyTypes:
-  - Egress
+    - Egress
   egress:
-  - to:
-    - ipBlock:
-        cidr: 209.126.35.78/32
-    ports:
-    - protocol: TCP
-      port: 22
+    - to:
+        - ipBlock:
+            cidr: 209.126.35.78/32
+      ports:
+        - protocol: TCP
+          port: 22

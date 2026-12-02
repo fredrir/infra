@@ -1,7 +1,7 @@
 name: Remove expired Bazel cache writers
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       apply:
@@ -22,7 +22,7 @@ concurrency:
   group: cache-writer-cleanup-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: false
 env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 jobs:
   test:
     runs-on: ubuntu-24.04

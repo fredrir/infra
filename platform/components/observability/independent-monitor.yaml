@@ -8,14 +8,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: prometheus
   policyTypes:
-  - Egress
+    - Egress
   egress:
-  - to:
-    - ipBlock:
-        cidr: 100.86.241.75/32
-    ports:
-    - protocol: TCP
-      port: 8080
+    - to:
+        - ipBlock:
+            cidr: 100.86.241.75/32
+      ports:
+        - protocol: TCP
+          port: 8080
 ---
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: ScrapeConfig
@@ -31,10 +31,10 @@ spec:
   scrapeInterval: 1m
   scrapeTimeout: 10s
   staticConfigs:
-  - targets:
-    - 100.86.241.75:8080
-    labels:
-      node: fredrir-06
+    - targets:
+        - 100.86.241.75:8080
+      labels:
+        node: fredrir-06
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -43,14 +43,14 @@ metadata:
   namespace: observability
 spec:
   groups:
-  - name: independent-monitor
-    rules:
-    - alert: IndependentMonitorDown
-      expr: |
-        up{job="independent-monitor"} == 0
-        or absent(up{job="independent-monitor"})
-      for: 10m
-      labels:
-        severity: critical
-      annotations:
-        summary: Gatus on fredrir-06 is unreachable; independent checks, heartbeats and hourly verification requests are unobserved
+    - name: independent-monitor
+      rules:
+        - alert: IndependentMonitorDown
+          expr: |
+            up{job="independent-monitor"} == 0
+            or absent(up{job="independent-monitor"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Gatus on fredrir-06 is unreachable; independent checks, heartbeats and hourly verification requests are unobserved

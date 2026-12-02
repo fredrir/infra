@@ -3,6 +3,6 @@ kind: Kustomization
 metadata:
   name: netpol-gate
 resources:
-- namespace.yaml
-- canary.yaml
-- network.yaml
+  - namespace.yaml
+  - canary.yaml
+  - network.yaml

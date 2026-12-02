@@ -19,7 +19,7 @@ spec:
       dnsPolicy: Default
       nodeSelector:
         kubernetes.io/hostname: fredrir-09
-        node-restriction.kubernetes.io/stateful: 'true'
+        node-restriction.kubernetes.io/stateful: "true"
       priorityClassName: batch
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -51,7 +51,7 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
-              cpu: '2'
+              cpu: "2"
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false

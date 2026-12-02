@@ -3,4 +3,4 @@ kind: Kustomization
 metadata:
   name: dns
 resources:
-- node-local-dns.yaml
+  - node-local-dns.yaml

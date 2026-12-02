@@ -24,57 +24,57 @@ jobs:
       name: ${{ steps.render.outputs.name }}
       prerelease: ${{ steps.render.outputs.prerelease }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        path: src
-        fetch-depth: 0
-        persist-credentials: false
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        repository: ${{ job.workflow_repository }}
-        ref: ${{ job.workflow_sha }}
-        path: .infra
-        persist-credentials: false
-        sparse-checkout: build/release
-    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-      with:
-        name: ${{ needs.cli.outputs.artifact }}
-        path: ${{ runner.temp }}/infra-cli
-    - name: Verify infrastructure CLI
-      env:
-        CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
-        CLI_REVISION: ${{ needs.cli.outputs.revision }}
-        WORKFLOW_REVISION: ${{ job.workflow_sha }}
-      run: |
-        test "$CLI_REVISION" = "$WORKFLOW_REVISION"
-        printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
-        chmod 755 "$RUNNER_TEMP/infra-cli/infra"
-        printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
-    - name: Install release tools
-      run: infra ci install-tools goreleaser git-cliff
-    - name: Fetch the macOS SDK
-      run: infra ci fetch-macos-sdk
-    - name: Render the release configuration
-      id: render
-      working-directory: src
-      run: infra release prepare --cliff-config ../.infra/build/release/cliff.toml
-    - name: Build every target
-      working-directory: src
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-        SNAPSHOT: ${{ github.ref_type != 'tag' }}
-      run: infra release build
-    - name: Verify and bundle the artifacts
-      run: infra release bundle "$RUNNER_TEMP/dist" "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/bundle"
-    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-      with:
-        name: release-bundle
-        path: ${{ runner.temp }}/bundle
-        if-no-files-found: error
-        retention-days: 7
-    - name: Cache report
-      if: always()
-      run: sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infra
+          persist-credentials: false
+          sparse-checkout: build/release
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ${{ needs.cli.outputs.artifact }}
+          path: ${{ runner.temp }}/infra-cli
+      - name: Verify infrastructure CLI
+        env:
+          CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
+          CLI_REVISION: ${{ needs.cli.outputs.revision }}
+          WORKFLOW_REVISION: ${{ job.workflow_sha }}
+        run: |
+          test "$CLI_REVISION" = "$WORKFLOW_REVISION"
+          printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
+          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
+          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
+      - name: Install release tools
+        run: infra ci install-tools goreleaser git-cliff
+      - name: Fetch the macOS SDK
+        run: infra ci fetch-macos-sdk
+      - name: Render the release configuration
+        id: render
+        working-directory: src
+        run: infra release prepare --cliff-config ../.infra/build/release/cliff.toml
+      - name: Build every target
+        working-directory: src
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ github.ref_type != 'tag' }}
+        run: infra release build
+      - name: Verify and bundle the artifacts
+        run: infra release bundle "$RUNNER_TEMP/dist" "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/bundle"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/bundle
+          if-no-files-found: error
+          retention-days: 7
+      - name: Cache report
+        if: always()
+        run: sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true
   publish:
     needs: [cli, build]
     if: github.repository_owner_id == '114402558' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
@@ -87,66 +87,66 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
-    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-      with:
-        name: release-bundle
-        path: ${{ runner.temp }}/bundle
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        repository: ${{ job.workflow_repository }}
-        ref: ${{ job.workflow_sha }}
-        path: .infra
-        persist-credentials: false
-        sparse-checkout: build/release
-    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-      with:
-        name: ${{ needs.cli.outputs.artifact }}
-        path: ${{ runner.temp }}/infra-cli
-    - name: Verify infrastructure CLI
-      env:
-        CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
-        CLI_REVISION: ${{ needs.cli.outputs.revision }}
-        WORKFLOW_REVISION: ${{ job.workflow_sha }}
-      run: |
-        test "$CLI_REVISION" = "$WORKFLOW_REVISION"
-        printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
-        chmod 755 "$RUNNER_TEMP/infra-cli/infra"
-        printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
-    - name: Install release tools
-      run: infra ci install-tools gh
-    - name: Draft the release
-      env:
-        GH_TOKEN: ${{ github.token }}
-        PRERELEASE: ${{ needs.build.outputs.prerelease }}
-      run: infra release draft --bundle "$RUNNER_TEMP/bundle"
-    - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
-      with:
-        subject-checksums: ${{ runner.temp }}/bundle/assets/checksums.txt
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      if: needs.build.outputs.prerelease != 'true'
-      with:
-        path: src
-        persist-credentials: false
-    - uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18
-      if: needs.build.outputs.prerelease != 'true'
-      id: crates
-    - name: Publish the crate
-      if: needs.build.outputs.prerelease != 'true'
-      working-directory: src
-      env:
-        CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
-        PACKAGE: ${{ needs.build.outputs.name }}
-      run: cargo publish --locked --no-verify --package "$PACKAGE"
-    - name: Publish the release
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
-    - uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05
-      id: packages
-      with:
-        scope: fredrir/packages
-        identity: dispatch-${{ github.repository_id }}
-    - name: Refresh the package repositories
-      env:
-        GH_TOKEN: ${{ steps.packages.outputs.token }}
-      run: gh workflow run publish.yml --repo fredrir/packages --ref main
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/bundle
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .infra
+          persist-credentials: false
+          sparse-checkout: build/release
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ${{ needs.cli.outputs.artifact }}
+          path: ${{ runner.temp }}/infra-cli
+      - name: Verify infrastructure CLI
+        env:
+          CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
+          CLI_REVISION: ${{ needs.cli.outputs.revision }}
+          WORKFLOW_REVISION: ${{ job.workflow_sha }}
+        run: |
+          test "$CLI_REVISION" = "$WORKFLOW_REVISION"
+          printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
+          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
+          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
+      - name: Install release tools
+        run: infra ci install-tools gh
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: infra release draft --bundle "$RUNNER_TEMP/bundle"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-checksums: ${{ runner.temp }}/bundle/assets/checksums.txt
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: needs.build.outputs.prerelease != 'true'
+        with:
+          path: src
+          persist-credentials: false
+      - uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18
+        if: needs.build.outputs.prerelease != 'true'
+        id: crates
+      - name: Publish the crate
+        if: needs.build.outputs.prerelease != 'true'
+        working-directory: src
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
+          PACKAGE: ${{ needs.build.outputs.name }}
+        run: cargo publish --locked --no-verify --package "$PACKAGE"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+      - uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05
+        id: packages
+        with:
+          scope: fredrir/packages
+          identity: dispatch-${{ github.repository_id }}
+      - name: Refresh the package repositories
+        env:
+          GH_TOKEN: ${{ steps.packages.outputs.token }}
+        run: gh workflow run publish.yml --repo fredrir/packages --ref main

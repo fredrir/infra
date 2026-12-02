@@ -1,30 +1,30 @@
 - name: Require bounded dedicated guest resources
   ansible.builtin.assert:
     that:
-    - build_vm_enabled | bool
-    - inventory_hostname in groups.get('agent', [])
-    - ansible_facts.architecture == 'x86_64'
-    - build_vm_name is match('^[a-z][a-z0-9-]+$')
-    - build_vm_cpus | int == 8
-    - build_vm_cpu_overhead_millicores | int >= 0
-    - build_vm_cpu_overhead_millicores | int <= 250
-    - build_vm_system_reserved_cpu is match('^[1-9][0-9]*m$')
-    - (build_vm_cpus | int * 1000 + build_vm_cpu_overhead_millicores | int) <= (build_vm_system_reserved_cpu | regex_replace('m$', '') | int)
-    - build_vm_memory_mib | int == 16384
-    - build_vm_system_reserved_memory is match('^[1-9][0-9]*Mi$')
-    - build_vm_memory_overhead_mib | int >= 1024
-    - build_vm_memory_mib | int + build_vm_memory_overhead_mib | int <= build_vm_system_reserved_memory | regex_replace('Mi$', '') | int
-    - build_vm_disk_gib | int == 80
-    - build_vm_ssh_port | int > 1024
-    - build_vm_ssh_port | int < 65536
-    - build_vm_metrics_port | int > 1024
-    - build_vm_metrics_port | int < 65536
-    - build_vm_metrics_port | int != build_vm_ssh_port | int
-    - tailscale_ip is match('^100[.]')
-    - build_vm_ssh_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+( .*)?$')
-    - build_vm_image_url is match('^https://cloud-images[.]ubuntu[.]com/[-a-zA-Z0-9/_.]+$')
-    - build_vm_image_sha256 is match('^[a-f0-9]{64}$')
-    - build_vm_directory == '/var/lib/infra-build-vm'
+      - build_vm_enabled | bool
+      - inventory_hostname in groups.get('agent', [])
+      - ansible_facts.architecture == 'x86_64'
+      - build_vm_name is match('^[a-z][a-z0-9-]+$')
+      - build_vm_cpus | int == 8
+      - build_vm_cpu_overhead_millicores | int >= 0
+      - build_vm_cpu_overhead_millicores | int <= 250
+      - build_vm_system_reserved_cpu is match('^[1-9][0-9]*m$')
+      - (build_vm_cpus | int * 1000 + build_vm_cpu_overhead_millicores | int) <= (build_vm_system_reserved_cpu | regex_replace('m$', '') | int)
+      - build_vm_memory_mib | int == 16384
+      - build_vm_system_reserved_memory is match('^[1-9][0-9]*Mi$')
+      - build_vm_memory_overhead_mib | int >= 1024
+      - build_vm_memory_mib | int + build_vm_memory_overhead_mib | int <= build_vm_system_reserved_memory | regex_replace('Mi$', '') | int
+      - build_vm_disk_gib | int == 80
+      - build_vm_ssh_port | int > 1024
+      - build_vm_ssh_port | int < 65536
+      - build_vm_metrics_port | int > 1024
+      - build_vm_metrics_port | int < 65536
+      - build_vm_metrics_port | int != build_vm_ssh_port | int
+      - tailscale_ip is match('^100[.]')
+      - build_vm_ssh_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+( .*)?$')
+      - build_vm_image_url is match('^https://cloud-images[.]ubuntu[.]com/[-a-zA-Z0-9/_.]+$')
+      - build_vm_image_sha256 is match('^[a-f0-9]{64}$')
+      - build_vm_directory == '/var/lib/infra-build-vm'
 
 - name: Read host capacity reservation
   ansible.builtin.slurp:
@@ -34,7 +34,7 @@
 - name: Require Kubernetes capacity reservation before boot
   ansible.builtin.assert:
     that:
-    - "('system-reserved=cpu=' + build_vm_system_reserved_cpu + ',memory=' + build_vm_system_reserved_memory + ',ephemeral-storage=1Gi') in (build_vm_host_config.content | b64decode)"
+      - "('system-reserved=cpu=' + build_vm_system_reserved_cpu + ',memory=' + build_vm_system_reserved_memory + ',ephemeral-storage=1Gi') in (build_vm_host_config.content | b64decode)"
 
 - name: Check KVM device
   ansible.builtin.stat:
@@ -44,7 +44,7 @@
 - name: Require native virtualization
   ansible.builtin.assert:
     that:
-    - build_vm_kvm.stat.ischr | default(false)
+      - build_vm_kvm.stat.ischr | default(false)
 
 - name: Install VM tools
   ansible.builtin.import_role:
@@ -66,7 +66,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Install guest egress filter
   ansible.builtin.copy:
@@ -74,7 +74,7 @@
     dest: /etc/nftables.d/infra-build-vm-egress.nft
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
     validate: /usr/sbin/nft -c -f %s
   register: build_vm_egress_rules
 
@@ -84,13 +84,13 @@
     dest: /etc/systemd/system/infra-build-vm-egress.service
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   register: build_vm_egress_unit
 
 - name: Start guest egress filter before the guest
   ansible.builtin.systemd_service:
     name: infra-build-vm-egress
-    daemon_reload: '{{ build_vm_egress_unit.changed }}'
+    daemon_reload: "{{ build_vm_egress_unit.changed }}"
     enabled: true
     state: started
   register: build_vm_egress_service
@@ -111,52 +111,58 @@
 
 - name: Create VM storage
   ansible.builtin.file:
-    path: '{{ build_vm_directory }}'
+    path: "{{ build_vm_directory }}"
     state: directory
     owner: infra-build-vm
     group: infra-build-vm
-    mode: '0750'
+    mode: "0750"
 
 - name: Download verified guest base
   ansible.builtin.get_url:
-    url: '{{ build_vm_image_url }}'
-    dest: '{{ build_vm_directory }}/base-{{ build_vm_image_sha256 }}.qcow2'
-    checksum: 'sha256:{{ build_vm_image_sha256 }}'
+    url: "{{ build_vm_image_url }}"
+    dest: "{{ build_vm_directory }}/base-{{ build_vm_image_sha256 }}.qcow2"
+    checksum: "sha256:{{ build_vm_image_sha256 }}"
     owner: infra-build-vm
     group: infra-build-vm
-    mode: '0440'
+    mode: "0440"
     timeout: 60
 
 - name: Create bounded persistent guest disk
   become_user: infra-build-vm
   ansible.builtin.command:
     argv:
-    - qemu-img
-    - create
-    - -f
-    - qcow2
-    - -F
-    - qcow2
-    - -b
-    - '{{ build_vm_directory }}/base-{{ build_vm_image_sha256 }}.qcow2'
-    - '{{ build_vm_directory }}/disk.qcow2'
-    - '{{ build_vm_disk_gib }}G'
-    creates: '{{ build_vm_directory }}/disk.qcow2'
+      - qemu-img
+      - create
+      - -f
+      - qcow2
+      - -F
+      - qcow2
+      - -b
+      - "{{ build_vm_directory }}/base-{{ build_vm_image_sha256 }}.qcow2"
+      - "{{ build_vm_directory }}/disk.qcow2"
+      - "{{ build_vm_disk_gib }}G"
+    creates: "{{ build_vm_directory }}/disk.qcow2"
 
 - name: Render guest initialization
   ansible.builtin.template:
-    src: '{{ item }}.j2'
-    dest: '{{ build_vm_directory }}/{{ item }}'
+    src: "{{ item }}.j2"
+    dest: "{{ build_vm_directory }}/{{ item }}"
     owner: infra-build-vm
     group: infra-build-vm
-    mode: '0640'
+    mode: "0640"
   loop: [user-data, meta-data]
   register: build_vm_seed
 
 - name: Build guest initialization disk
   become_user: infra-build-vm
   ansible.builtin.command:
-    argv: [cloud-localds, '{{ build_vm_directory }}/seed.img', '{{ build_vm_directory }}/user-data', '{{ build_vm_directory }}/meta-data']
+    argv:
+      [
+        cloud-localds,
+        "{{ build_vm_directory }}/seed.img",
+        "{{ build_vm_directory }}/user-data",
+        "{{ build_vm_directory }}/meta-data"
+      ]
   when: build_vm_seed.changed
 
 - name: Install bounded guest service
@@ -165,7 +171,7 @@
     dest: /etc/systemd/system/infra-build-vm.service
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   notify: Restart build VM
 
 - name: Reconcile guest service before readiness
@@ -181,7 +187,7 @@
 - name: Wait for guest SSH
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: '{{ build_vm_ssh_port }}'
+    port: "{{ build_vm_ssh_port }}"
     search_regex: OpenSSH
     timeout: 300
   check_mode: false

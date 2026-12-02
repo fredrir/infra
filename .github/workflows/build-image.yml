@@ -13,25 +13,25 @@ on:
         default: Dockerfile
       target:
         type: string
-        default: ''
+        default: ""
       check-target:
         type: string
-        default: ''
+        default: ""
       dependency-image:
         type: string
-        default: ''
+        default: ""
       build-args:
         type: string
-        default: ''
+        default: ""
       recipe:
         type: string
-        default: ''
+        default: ""
       test-command:
         type: string
-        default: ''
+        default: ""
       image-test-command:
         type: string
-        default: ''
+        default: ""
       image-test-shell:
         type: string
         default: bash
@@ -43,13 +43,13 @@ on:
         default: false
       cli-artifact:
         type: string
-        default: ''
+        default: ""
       cli-sha256:
         type: string
-        default: ''
+        default: ""
       cli-revision:
         type: string
-        default: ''
+        default: ""
       deploy:
         type: boolean
         default: true
@@ -58,10 +58,10 @@ on:
         default: false
       scan-skip-dirs:
         type: string
-        default: ''
+        default: ""
       verified-tag:
         type: string
-        default: ''
+        default: ""
       timeout-minutes:
         type: number
         default: 45

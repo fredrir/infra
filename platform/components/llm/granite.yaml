@@ -6,7 +6,7 @@ metadata:
 spec:
   storageClassName: local-ci
   accessModes:
-  - ReadWriteOnce
+    - ReadWriteOnce
   resources:
     requests:
       storage: 5Gi
@@ -24,9 +24,9 @@ spec:
     app.kubernetes.io/name: granite
     app.kubernetes.io/part-of: llm
   ports:
-  - name: http
-    port: 8080
-    targetPort: http
+    - name: http
+      port: 8080
+      targetPort: http
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -51,8 +51,8 @@ spec:
       enableServiceLinks: false
       dnsConfig:
         options:
-        - name: ndots
-          value: '2'
+          - name: ndots
+            value: "2"
       nodeSelector:
         kubernetes.io/hostname: fredrir-09
         kubernetes.io/arch: amd64
@@ -67,92 +67,92 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-      - name: llama-server
-        image: ghcr.io/ggml-org/llama.cpp:server@sha256:559ac229adefe0f7e2d4e32f5222f26927b6bb8ba44b9db08e2544afebf41984
-        imagePullPolicy: IfNotPresent
-        securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-            - ALL
-          seccompProfile:
-            type: RuntimeDefault
-        args:
-        - --model
-        - /var/cache/llama/model.gguf
-        - --mmproj
-        - /var/cache/llama/mmproj.gguf
-        - --host
-        - 0.0.0.0
-        - --port
-        - '8080'
-        - --model-url
-        - https://huggingface.co/ggml-org/granite-docling-258M-GGUF/resolve/684c1800c5fbd614e29b4d1a82177e6c122af1f3/granite-docling-258M-f16.gguf
-        - --mmproj-url
-        - https://huggingface.co/ggml-org/granite-docling-258M-GGUF/resolve/684c1800c5fbd614e29b4d1a82177e6c122af1f3/mmproj-granite-docling-258M-f16.gguf
-        - --alias
-        - ibm-granite/granite-docling-258M
-        - --ctx-size
-        - '16384'
-        - --parallel
-        - '2'
-        - --threads
-        - '8'
-        - --threads-batch
-        - '8'
-        - --temp
-        - '0'
-        - --no-webui
-        - --metrics
-        - --api-key-file
-        - /etc/llama/api-key
-        env:
-        - name: HOME
-          value: /tmp
-        - name: LLAMA_CACHE
-          value: /var/cache/llama
-        resources:
-          requests:
-            cpu: 100m
-            memory: 512Mi
-          limits:
-            cpu: '8'
-            memory: 3Gi
-        volumeMounts:
-        - name: model-cache
-          mountPath: /var/cache/llama
-        - name: tmp
-          mountPath: /tmp
-        - name: credentials
-          mountPath: /etc/llama
-          readOnly: true
-        ports:
-        - name: http
-          containerPort: 8080
-        readinessProbe:
-          httpGet:
-            path: /health
-            port: http
-          periodSeconds: 10
-          timeoutSeconds: 5
-        startupProbe:
-          httpGet:
-            path: /health
-            port: http
-          periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 120
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server@sha256:559ac229adefe0f7e2d4e32f5222f26927b6bb8ba44b9db08e2544afebf41984
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          args:
+            - --model
+            - /var/cache/llama/model.gguf
+            - --mmproj
+            - /var/cache/llama/mmproj.gguf
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --model-url
+            - https://huggingface.co/ggml-org/granite-docling-258M-GGUF/resolve/684c1800c5fbd614e29b4d1a82177e6c122af1f3/granite-docling-258M-f16.gguf
+            - --mmproj-url
+            - https://huggingface.co/ggml-org/granite-docling-258M-GGUF/resolve/684c1800c5fbd614e29b4d1a82177e6c122af1f3/mmproj-granite-docling-258M-f16.gguf
+            - --alias
+            - ibm-granite/granite-docling-258M
+            - --ctx-size
+            - "16384"
+            - --parallel
+            - "2"
+            - --threads
+            - "8"
+            - --threads-batch
+            - "8"
+            - --temp
+            - "0"
+            - --no-webui
+            - --metrics
+            - --api-key-file
+            - /etc/llama/api-key
+          env:
+            - name: HOME
+              value: /tmp
+            - name: LLAMA_CACHE
+              value: /var/cache/llama
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "8"
+              memory: 3Gi
+          volumeMounts:
+            - name: model-cache
+              mountPath: /var/cache/llama
+            - name: tmp
+              mountPath: /tmp
+            - name: credentials
+              mountPath: /etc/llama
+              readOnly: true
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120
       volumes:
-      - name: model-cache
-        persistentVolumeClaim:
-          claimName: granite-cache
-      - name: tmp
-        emptyDir:
-          sizeLimit: 128Mi
-      - name: credentials
-        secret:
-          secretName: model-credentials
-          items:
-          - key: GRANITE_API_KEY
-            path: api-key
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: granite-cache
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: credentials
+          secret:
+            secretName: model-credentials
+            items:
+              - key: GRANITE_API_KEY
+                path: api-key

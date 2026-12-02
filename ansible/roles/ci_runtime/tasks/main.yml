@@ -16,7 +16,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Download the pinned runtime
   ansible.builtin.get_url:
@@ -25,7 +25,7 @@
     checksum: "sha256:{{ ci_gvisor_sha256 }}"
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
 
 - name: Compare the extracted runtime and sidecar binaries
   ansible.builtin.command:
@@ -71,7 +71,7 @@
     state: directory
     owner: root
     group: root
-    mode: '0755'
+    mode: "0755"
 
 - name: Configure the sandbox runtime
   ansible.builtin.copy:
@@ -84,7 +84,7 @@
       systemd-cgroup = "true"
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   notify: Restart the K3s worker
 
 - name: Configure the additional containerd runtime
@@ -93,7 +93,7 @@
     dest: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl
     owner: root
     group: root
-    mode: '0644'
+    mode: "0644"
   notify: Restart the K3s worker
 
 - name: Install the verified Kata package
@@ -117,7 +117,7 @@
         dest: /var/tmp/kata-runtime.tar
         owner: root
         group: root
-        mode: '0600'
+        mode: "0600"
 
     - name: Download the verified package
       when: ci_kata_archive | length == 0
@@ -127,7 +127,7 @@
         checksum: "sha256:{{ ci_kata_sha256 }}"
         owner: root
         group: root
-        mode: '0600'
+        mode: "0600"
 
     - name: Hash the delivered package
       ansible.builtin.stat:
@@ -161,7 +161,7 @@
         state: directory
         owner: root
         group: root
-        mode: '0755'
+        mode: "0755"
 
     - name: Install the Nix guest seccomp profile
       ansible.builtin.copy:
@@ -169,4 +169,4 @@
         dest: /var/lib/kubelet/seccomp/kata-nix.json
         owner: root
         group: root
-        mode: '0644'
+        mode: "0644"

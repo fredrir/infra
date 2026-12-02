@@ -10,9 +10,9 @@ spec:
     app.kubernetes.io/part-of: llunde-pyparser
     app.kubernetes.io/component: database
   ports:
-  - name: postgres
-    port: 5432
-    targetPort: postgres
+    - name: postgres
+      port: 5432
+      targetPort: postgres
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -42,85 +42,85 @@ spec:
         kubernetes.io/arch: amd64
       terminationGracePeriodSeconds: 60
       imagePullSecrets:
-      - name: ghcr
+        - name: ghcr
       containers:
-      - name: postgres
-        image: docker.io/library/postgres@sha256:af194ccf3e2d7fe367012c7b88ce8b816c5c889b18a5b316799a1f0d7eac746a
-        imagePullPolicy: IfNotPresent
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-          seccompProfile:
-            type: RuntimeDefault
-          runAsUser: 70
-          runAsGroup: 70
-          runAsNonRoot: true
-        envFrom:
-        - secretRef:
-            name: database
-        env:
-        - name: POSTGRES_USER
-          value: pyparser
-        - name: POSTGRES_DB
-          value: pyparser_llunde
-        - name: PGDATA
-          value: /var/lib/postgresql/data/pgdata
-        ports:
         - name: postgres
-          containerPort: 5432
-        resources:
-          requests:
-            cpu: 100m
-            memory: 192Mi
-          limits:
-            cpu: '2'
-            memory: 1Gi
-        volumeMounts:
-        - name: database
-          mountPath: /var/lib/postgresql/data
-        - name: shm
-          mountPath: /dev/shm
-        readinessProbe:
-          exec:
-            command:
-            - pg_isready
-            - -U
-            - pyparser
-            - -d
-            - pyparser_llunde
-          periodSeconds: 5
-          timeoutSeconds: 5
-        startupProbe:
-          exec:
-            command:
-            - pg_isready
-            - -U
-            - pyparser
-            - -d
-            - pyparser_llunde
-          periodSeconds: 5
-          failureThreshold: 30
-          timeoutSeconds: 5
+          image: docker.io/library/postgres@sha256:af194ccf3e2d7fe367012c7b88ce8b816c5c889b18a5b316799a1f0d7eac746a
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+            runAsUser: 70
+            runAsGroup: 70
+            runAsNonRoot: true
+          envFrom:
+            - secretRef:
+                name: database
+          env:
+            - name: POSTGRES_USER
+              value: pyparser
+            - name: POSTGRES_DB
+              value: pyparser_llunde
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          volumeMounts:
+            - name: database
+              mountPath: /var/lib/postgresql/data
+            - name: shm
+              mountPath: /dev/shm
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - pyparser
+                - -d
+                - pyparser_llunde
+            periodSeconds: 5
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - pyparser
+                - -d
+                - pyparser_llunde
+            periodSeconds: 5
+            failureThreshold: 30
+            timeoutSeconds: 5
       securityContext:
         fsGroup: 70
         fsGroupChangePolicy: OnRootMismatch
       volumes:
-      - name: shm
-        emptyDir:
-          medium: Memory
-          sizeLimit: 256Mi
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain
   volumeClaimTemplates:
-  - metadata:
-      name: database
-    spec:
-      storageClassName: local-retain
-      accessModes:
-      - ReadWriteOnce
-      resources:
-        requests:
-          storage: 20Gi
+    - metadata:
+        name: database
+      spec:
+        storageClassName: local-retain
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 20Gi
