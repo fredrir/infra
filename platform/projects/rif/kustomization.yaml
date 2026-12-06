@@ -31,7 +31,7 @@ patches:
           path: /spec/jobTemplate/spec/template/spec/nodeSelector/kubernetes.io~1hostname
           value: fredrir-04
 images:
-    - digest: sha256:5e5ff896e95acb32c245b3ce7926ef8fef85ad13eb535714cfddc6ca14e121b5
+    - digest: sha256:bde8da2afa15514aca8d7faa65afcc09382d6fa160b7c0019f5282fbc58ced2a
       name: ghcr.io/fredrir/rif-mirror
       newName: ghcr.io/fredrir/rif-mirror
     - digest: sha256:017a8b33a06914a720a6bf523e923ae0cdcc47fa6d908376d27716020d581552
