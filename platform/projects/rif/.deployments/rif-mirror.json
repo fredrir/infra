@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "image": "ghcr.io/fredrir/rif-mirror",
-  "revision": "92d132baabeaa3efb785136ad4ca978c43ae441b",
-  "digest": "sha256:3703777443ec0ad33829e08c998ac52bbd1461807b8ec0fd11ca8b370e4c4122",
-  "run_id": 47636687115,
+  "revision": "1ce6245ae08b8a46fff8a94c6dea180e7d5f3cec",
+  "digest": "sha256:5e5ff896e95acb32c245b3ce7926ef8fef85ad13eb535714cfddc6ca14e121b5",
+  "run_id": 47639935907,
   "attempt": 1
 }
