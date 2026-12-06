@@ -34,6 +34,6 @@ images:
     - digest: sha256:3703777443ec0ad33829e08c998ac52bbd1461807b8ec0fd11ca8b370e4c4122
       name: ghcr.io/fredrir/rif-mirror
       newName: ghcr.io/fredrir/rif-mirror
-    - digest: sha256:36e3b1f13530d661502886c217e2469cab059f43a5e21e61793e4f701a98fc9e
+    - digest: sha256:bde3eafc4b74f327b73681403ed8f4a21349adc24bf4cbbda40212e8ea19c9cf
       name: ghcr.io/fredrir/rif-mirror-engine
       newName: ghcr.io/fredrir/rif-mirror-engine
