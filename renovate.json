@@ -1,46 +1,75 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "config:recommended"
   ],
   "enabledManagers": [
-    "github-actions",
-    "dockerfile",
-    "flux",
-    "terraform",
     "pep621",
     "nix",
     "custom.regex"
+  ],
+  "gitIgnoredAuthors": [
+    "157150467+octo-sts[bot]@users.noreply.github.com"
   ],
   "customManagers": [
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/(^|/)Containerfile$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?\\nARG \\S+_VERSION=(?<currentValue>\\S+)\\nARG \\S+_SHA256=(?<currentDigest>[a-f0-9]{64})\\n"
-      ]
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^platform/components/dns/node-local-dns\\.yaml$/",
-        "/^platform/versions\\.yaml$/"
-      ],
-      "matchStrings": [
-        "(?<depName>registry\\.k8s\\.io/dns/k8s-dns-node-cache):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "\"name\": \"(?<depName>[^\"]+)\",\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"digest\": \"(?<currentDigest>sha256:[a-f0-9]{64})\""
       ],
       "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^build/runners\\.json$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "\"version\": \"(?<currentValue>[^\"]+)\",\\n\\s*\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
+        "\"(?<depName>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\": \\{\\s+\"version\": \"(?<currentValue>v[^\"]+)\",\\s+\"revision\": \"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9-]+)\": \\{\\s+\"repository\": \"(?<registryUrl>https://[^\"]+)\",\\s+\"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"(?<chart>[a-z0-9-]+)\": \\{\\s+\"repository\": \"oci://(?<registry>[^\"]+)\",\\s+\"version\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "{{{registry}}}/{{{chart}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9-]+/[a-z0-9-]+)\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\"\\s+\\}"
+      ],
+      "datasourceTemplate": "terraform-provider"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"actions-runner\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
       "depNameTemplate": "actions/runner",
       "datasourceTemplate": "custom.actions-runner"
@@ -48,10 +77,10 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^ansible/roles/build_runner/defaults/main\\.yml$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "build_runner_node_exporter_version: (?<currentValue>\\S+)\\nbuild_runner_node_exporter_sha256: (?<currentDigest>[a-f0-9]{64})\\n"
+        "\"node-exporter\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
       "depNameTemplate": "prometheus/node_exporter",
       "datasourceTemplate": "custom.node-exporter"
@@ -59,37 +88,58 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^platform/versions\\.yaml$/",
-        "/^platform/components/object-store/[^/]+\\.yaml$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "(?<depName>docker\\.io/chrislusf/seaweedfs):(?<currentValue>[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "\"cargo-zigbuild\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
-      "datasourceTemplate": "docker"
+      "depNameTemplate": "rust-cross/cargo-zigbuild",
+      "datasourceTemplate": "custom.cargo-zigbuild"
     },
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^platform/versions\\.yaml$/",
-        "/^platform/components/bazel-cache/[^/]+\\.yaml$/",
-        "/^platform/components/policy/admission\\.yaml$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "(?<depName>docker\\.io/buchgr/bazel-remote-cache):(?<currentValue>v[0-9][0-9.]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "\"sccache\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
-      "datasourceTemplate": "docker"
+      "depNameTemplate": "mozilla/sccache",
+      "datasourceTemplate": "custom.sccache"
     },
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^platform/versions\\.yaml$/",
-        "/^platform/components/bazel-cache/[^/]+\\.yaml$/",
-        "/^platform/components/policy/admission\\.yaml$/"
+        "/^dependencies\\.json$/"
       ],
       "matchStrings": [
-        "(?<depName>docker\\.io/library/nginx):(?<currentValue>[0-9][0-9.]*-alpine-slim)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "\"cargo-nextest\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
       ],
-      "datasourceTemplate": "docker"
+      "depNameTemplate": "nextest-rs/nextest",
+      "datasourceTemplate": "custom.cargo-nextest"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"cargo-audit\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "rustsec/rustsec",
+      "datasourceTemplate": "custom.cargo-audit"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^dependencies\\.json$/"
+      ],
+      "matchStrings": [
+        "\"zig\": \\{\\s+\"version\": \"(?<currentValue>[^\"]+)\",\\s+\"sha256\": \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "ziglang",
+      "datasourceTemplate": "custom.ziglang",
+      "versioningTemplate": "pep440"
     }
   ],
   "customDatasources": {
@@ -185,42 +235,31 @@
       "dependencyDashboardApproval": true
     },
     {
-      "matchManagers": [
-        "github-actions"
+      "matchDatasources": [
+        "github-tags"
       ],
       "groupName": "github actions"
     },
     {
-      "matchManagers": [
-        "flux"
-      ],
       "matchPackageNames": [
-        "gha-runner-scale-set",
-        "gha-runner-scale-set-controller"
+        "ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set",
+        "ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller"
       ],
       "groupName": "actions runner controller"
     },
     {
-      "matchManagers": [
-        "terraform"
+      "matchDatasources": [
+        "terraform-provider"
       ],
       "groupName": "tofu providers"
     },
     {
-      "matchManagers": [
-        "terraform"
-      ],
-      "matchDepTypes": [
-        "required_version"
-      ],
-      "enabled": false
-    },
-    {
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchFileNames": [
-        "images/**/Containerfile"
+      "matchDatasources": [
+        "custom.cargo-zigbuild",
+        "custom.sccache",
+        "custom.cargo-nextest",
+        "custom.cargo-audit",
+        "custom.ziglang"
       ],
       "groupName": "runner tools"
     },

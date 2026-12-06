@@ -15,6 +15,7 @@ gazelle_test(
 )
 
 exports_files([
+    "dependencies.json",
     "go.mod",
     "go.sum",
 ])
@@ -113,8 +114,7 @@ filegroup(
     srcs = [
         "ansible/inventory/production.yml",
         "ansible/roles/k3s/templates/config.yaml.j2",
-        "renovate.json",
-        "//platform:versions.yaml",
+        "dependencies.json",
     ],
     visibility = ["//internal/contracts:__pkg__"],
 )
@@ -149,10 +149,9 @@ filegroup(
 
 filegroup(
     name = "renovate_pin_data",
-    srcs = glob(["images/*/Containerfile"]) + [
+    srcs = [
+        "dependencies.json",
         "renovate.json",
-        "//build:runners.json",
-        "//platform:renovate_pin_data",
     ],
     visibility = ["//internal/contracts:__pkg__"],
 )

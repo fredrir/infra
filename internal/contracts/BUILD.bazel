@@ -60,6 +60,7 @@ go_test(
     ],
     deps = [
         "//internal/ci",
+        "//internal/dependencies",
         "//internal/deployment",
         "//internal/images",
         "//internal/kustomize",

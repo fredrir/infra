@@ -256,7 +256,7 @@ jobs:
             base=$(git merge-base "$PR_BASE" HEAD)
           fi
           run=true
-          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null && git diff --quiet "$base" HEAD -- platform/components/object-store/ platform/versions.yaml internal/policy/objectstore_alerts_test.go internal/policy/testdata/object-store-alerts.yaml .github/workflows/check.yml; then
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null && git diff --quiet "$base" HEAD -- platform/components/object-store/ platform/components/observability/monitoring.yaml internal/policy/objectstore_alerts_test.go internal/policy/testdata/object-store-alerts.yaml .github/workflows/check.yml; then
             run=false
           fi
           printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
@@ -273,7 +273,7 @@ jobs:
       - name: Take promtool from the pinned Prometheus image
         if: steps.affected.outputs.run == 'true'
         run: |
-          image=$(sed -n 's/^  prometheus: //p' platform/versions.yaml)
+          image=$(jq -er '.images.prometheus | "\(.name):\(.version)@\(.digest)"' dependencies.json)
           [[ "$image" =~ ^docker\.io/prom/prometheus:v[0-9.]+@sha256:[a-f0-9]{64}$ ]]
           container=$(docker create "$image")
           mkdir -p "$RUNNER_TEMP/promtool"

@@ -1,0 +1,25 @@
+package ci
+
+var ToolAssets = map[string]ToolAsset{
+	"actionlint": {URL: "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz", Digest: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8", Member: "actionlint"},
+	"age":        {URL: "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz", Digest: "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10", Member: "age/age"},
+	"age-keygen": {URL: "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz", Digest: "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10", Member: "age/age-keygen"},
+	"cosign":     {URL: "https://github.com/fredrir/infra/releases/download/cosign-v3.1.4-infra.1/cosign-linux-amd64", Digest: "cc1d16eed1413d7ccd6518ba2eaa1a9bd66966630f21f58bfcf0a3a31cb9a175", Member: ""},
+	"flux":       {URL: "https://github.com/fluxcd/flux2/releases/download/v2.9.5/flux_2.9.5_linux_amd64.tar.gz", Digest: "b853df82adfd7736f580692f9f734473d571606307139f8fd20c2a80dd1ff473", Member: "flux"},
+	"gh":         {URL: "https://github.com/fredrir/infra/releases/download/gh-v2.103.3-infra.1/gh-linux-amd64", Digest: "a003e397a8679d61f97fe6fda8c7766cbc1787966d6f186f3c9774177d7a08fc", Member: ""},
+	"git-cliff":  {URL: "https://github.com/orhun/git-cliff/releases/download/v2.14.1/git-cliff-2.14.1-x86_64-unknown-linux-musl.tar.gz", Digest: "cba6ae86f0a4205784eed8ef049fe53c904138806e33a1bda2e25026b17198eb", Member: "git-cliff-2.14.1/git-cliff"},
+	"goreleaser": {URL: "https://github.com/goreleaser/goreleaser/releases/download/v2.18.2/goreleaser_Linux_x86_64.tar.gz", Digest: "0a96edc9d9bc594e4a41cc4d59467c182062910ab24d9d1f6dd7b667d32606d3", Member: "goreleaser"},
+	"helm":       {URL: "https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz", Digest: "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb", Member: "linux-amd64/helm"},
+	"hyperfine":  {URL: "https://github.com/sharkdp/hyperfine/releases/download/v1.20.0/hyperfine-v1.20.0-x86_64-unknown-linux-musl.tar.gz", Digest: "3285ec7959285288137043dd81dce0dde056227018a8277532d9a364b4f03c2b", Member: "hyperfine-v1.20.0-x86_64-unknown-linux-musl/hyperfine"},
+	"k3d":        {URL: "https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64", Digest: "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0", Member: ""},
+	"kubectl":    {URL: "https://dl.k8s.io/release/v1.36.3/bin/linux/amd64/kubectl", Digest: "ebbd080e7c2e275093b55915722043257eb24004363e20acb3c4d71919f88336", Member: ""},
+	"kustomize":  {URL: "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz", Digest: "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d", Member: "kustomize"},
+	"nfpm":       {URL: "https://github.com/goreleaser/nfpm/releases/download/v2.47.0/nfpm_2.47.0_Linux_x86_64.tar.gz", Digest: "0660ca602b2d2d2ae4781a06c692b3eeb9d437ffea05b831d76e41f4a3188783", Member: "nfpm"},
+	"sops":       {URL: "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64", Digest: "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b", Member: ""},
+	"tailscale":  {URL: "https://pkgs.tailscale.com/stable/tailscale_1.102.4_amd64.tgz", Digest: "50748df1045e60b5b695f19f4c56b0da36c019948b440fb456b6584a50f0d8b9", Member: "tailscale_1.102.4_amd64/tailscale"},
+	"tailscaled": {URL: "https://pkgs.tailscale.com/stable/tailscale_1.102.4_amd64.tgz", Digest: "50748df1045e60b5b695f19f4c56b0da36c019948b440fb456b6584a50f0d8b9", Member: "tailscale_1.102.4_amd64/tailscaled"},
+	"tofu":       {URL: "https://github.com/opentofu/opentofu/releases/download/v1.12.6/tofu_1.12.6_linux_amd64.tar.gz", Digest: "50a6106fa4de523d09c87af85f3db1dd47535fc005727fdca6852146476b88ec", Member: "tofu"},
+	"trivy":      {URL: "https://github.com/aquasecurity/trivy/releases/download/v0.74.0/trivy_0.74.0_Linux-64bit.tar.gz", Digest: "2ae6fe3ee734b7fdf11335663e18c75ea12dccc76062f09f164a3b0f8be4371a", Member: "trivy"},
+	"uv":         {URL: "https://github.com/astral-sh/uv/releases/download/0.12.17/uv-x86_64-unknown-linux-gnu.tar.gz", Digest: "fa82fd8dde8e8eefdecada6aa0889666556cfceb690d06e0c3bca49eb3070a63", Member: "uv-x86_64-unknown-linux-gnu/uv"},
+	"yq":         {URL: "https://github.com/mikefarah/yq/releases/download/v4.53.6/yq_linux_amd64", Digest: "c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385", Member: ""},
+}

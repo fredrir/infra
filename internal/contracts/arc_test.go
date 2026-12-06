@@ -69,7 +69,11 @@ func TestRunnerScaleSetsUseTheControllerChartVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(config.PackageRules, func(rule packageGroup) bool {
-		return rule.GroupName != "" && slices.Equal(slices.Sorted(slices.Values(rule.MatchPackageNames)), arcCharts)
+		charts := slices.Sorted(slices.Values(rule.MatchPackageNames))
+		for index, name := range charts {
+			charts[index] = strings.TrimPrefix(name, "ghcr.io/actions/actions-runner-controller-charts/")
+		}
+		return rule.GroupName != "" && slices.Equal(charts, arcCharts)
 	}) {
 		t.Error("Renovate may bump the ARC controller and scale set charts in separate pull requests")
 	}

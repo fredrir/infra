@@ -7,6 +7,7 @@ go_library(
         "automation.go",
         "channel.go",
         "cli.go",
+        "dependencies.go",
         "dev.go",
         "enrollment.go",
         "groupbudget.go",
@@ -28,6 +29,7 @@ go_library(
     deps = [
         "//internal/artifact",
         "//internal/ci",
+        "//internal/dependencies",
         "//internal/deployment",
         "//internal/dev",
         "//internal/enrollment",

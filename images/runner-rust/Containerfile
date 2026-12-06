@@ -15,19 +15,14 @@ RUN rm -rf /usr/bin/containerd /usr/bin/containerd-shim-runc-v2 /usr/bin/ctr \
         /usr/local/lib/docker \
         /home/runner/externals/node20/lib/node_modules/npm /home/runner/externals/node20/bin/npm /home/runner/externals/node20/bin/npx \
         /home/runner/externals/node24/lib/node_modules/npm /home/runner/externals/node24/bin/npm /home/runner/externals/node24/bin/npx
-# renovate: datasource=custom.cargo-zigbuild depName=rust-cross/cargo-zigbuild
 ARG CARGO_ZIGBUILD_VERSION=0.23.4
 ARG CARGO_ZIGBUILD_SHA256=9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b
-# renovate: datasource=custom.sccache depName=mozilla/sccache
 ARG SCCACHE_VERSION=0.18.0
 ARG SCCACHE_SHA256=45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89
-# renovate: datasource=custom.cargo-nextest depName=nextest-rs/nextest
 ARG NEXTEST_VERSION=0.9.145
 ARG NEXTEST_SHA256=cd3c85194e8b28ad26676d287f41f0d6b4d456cef5bd94700def5dea8e328883
-# renovate: datasource=custom.cargo-audit depName=rustsec/rustsec
 ARG CARGO_AUDIT_VERSION=0.22.2
 ARG CARGO_AUDIT_SHA256=7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428
-# renovate: datasource=custom.ziglang depName=ziglang versioning=pep440
 ARG ZIG_VERSION=0.16.0
 ARG ZIG_SHA256=9fcda73f62b851dd72a54b710ad40a209896db14cfb13649e62191243556342b
 RUN cd /tmp \

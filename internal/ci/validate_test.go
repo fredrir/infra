@@ -13,8 +13,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/process"
 )
+
+func catalogRoot(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, dependencies.File), []byte("{}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
 
 func writeDeclarations(t *testing.T, root string, files map[string]string) {
 	t.Helper()
@@ -39,7 +49,7 @@ func changedFiles(t *testing.T, changed string) func(context.Context, process.Op
 }
 
 func TestKustomizationsCoverAggregatesAndChildren(t *testing.T) {
-	root := t.TempDir()
+	root := catalogRoot(t)
 	files := map[string]string{"platform/components/policy.yaml": "", "platform/projects/settings.yaml": ""}
 	for _, directory := range []string{
 		"platform/clusters/production",
@@ -68,7 +78,7 @@ func TestKustomizationsCoverAggregatesAndChildren(t *testing.T) {
 }
 
 func TestValidateRendersEveryChangedKustomizationInProcess(t *testing.T) {
-	root := t.TempDir()
+	root := catalogRoot(t)
 	configMap := "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: settings\n"
 	writeDeclarations(t, root, map[string]string{
 		"platform/components/kustomization.yaml":         "resources:\n- common\n",
@@ -99,7 +109,7 @@ func TestValidateRendersEveryChangedKustomizationInProcess(t *testing.T) {
 }
 
 func TestKustomizationsRenderOnlyForInputsKustomizeReads(t *testing.T) {
-	root := t.TempDir()
+	root := catalogRoot(t)
 	writeDeclarations(t, root, map[string]string{"platform/components/broken/kustomization.yaml": "resources:\n- missing.yaml\n"})
 	for _, test := range []struct {
 		changed  string
@@ -225,7 +235,7 @@ func TestTofuPreparationIsSeparateFromDeclarationChecks(t *testing.T) {
 	changed := "tofu/main.tf\n"
 	failure := errors.New("invalid tofu declaration")
 	var validationFailure error
-	runner := process.Runner{Dir: t.TempDir(), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
+	runner := process.Runner{Dir: catalogRoot(t), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
 		switch options.Name {
 		case "git":
 			return process.Result{Stdout: []byte(changed)}, nil
@@ -276,7 +286,7 @@ var (
 func recordTofu(t *testing.T, changed string) (process.Runner, func() [][]string) {
 	var lock sync.Mutex
 	var calls [][]string
-	runner := process.Runner{Dir: t.TempDir(), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
+	runner := process.Runner{Dir: catalogRoot(t), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
 		switch options.Name {
 		case "git":
 			return process.Result{Stdout: []byte(changed + "\n")}, nil
@@ -350,7 +360,7 @@ func TestProductionSettingsReadByTheRootModuleValidateIt(t *testing.T) {
 func TestOpenTofuPreparationFailureStopsPreparation(t *testing.T) {
 	failure := errors.New("provider lock mismatch")
 	var calls [][]string
-	runner := process.Runner{Dir: t.TempDir(), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
+	runner := process.Runner{Dir: catalogRoot(t), Execute: func(_ context.Context, options process.Options) (process.Result, error) {
 		if options.Name == "git" {
 			return process.Result{Stdout: []byte("tofu/main.tf\n")}, nil
 		}

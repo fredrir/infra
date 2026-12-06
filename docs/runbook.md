@@ -78,8 +78,8 @@ Etcd recovery requires the snapshot's matching K3s version and server token. App
 | Reviewed merge | A pull request merged into `main` whose head was approved before the merge by a person other than its author who is a `@user` owner of every landed path in `.github/CODEOWNERS` at the applied revision |
 | Reviewed merge commits | Merge or squash commit: signed by `keys/github-web-flow.asc` at the applied revision; a merge commit also covers the pull request's commits. Rebase merge: unsigned; the linear chain ending at its merge commit is as long as the pull request's non-merge, non-empty commits |
 | Reviewed merge content | The landed tree equals `merge-tree` of the approved head onto the commit below the merge, squash or rebased chain; the head is fetched by SHA when absent |
-| Automated merge | A pull request by `renovate[bot]` or `octo-sts[bot]` merged without an owner approval is admitted when every check run on its head completed before the merge without failure, `reconcile / plan` succeeded, and its content is one of: Renovate commits whose diff changes only 64-hex digests of tagged image references in existing files; the `ci channel prepare` rewrite reproduced byte for byte for a release tag that points at the promoted revision on `main` |
-| Bot pull requests | Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else still need an owner approval before merging, or a `Provenance-Acknowledged` trailer afterwards |
+| Automated merge | A pull request by `renovate[bot]` or `octo-sts[bot]` merged without an owner approval is admitted when every check run on its head completed before the merge without failure, `reconcile / plan` succeeded, and its content is one of: commits by Renovate and the `dependencies.yml` synchronization whose diff changes only 64-hex digests of tagged image references in existing files; the `ci channel prepare` rewrite reproduced byte for byte for a release tag that points at the promoted revision on `main` |
+| Bot pull requests | Renovate edits only `dependencies.json`; `dependencies.yml` runs `infra deps sync` from `main` on the pull request and commits the consumers as `octo-sts[bot]`. Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else still need an owner approval before merging, or a `Provenance-Acknowledged` trailer afterwards |
 | Reviewed merge failures | Any API, fetch or merge failure leaves the commit unverified; outages are reported as `unavailable`; owner-authored pull requests have no approval and need an acknowledgement or an owner-signed push |
 | Attestation tools | `gh attestation verify` for public repositories, `cosign verify` for private ones; both on `PATH` |
 | Attestation credentials | `PROVENANCE_TOKEN`, a GitHub token with `packages: read` and `pull-requests: read`; unset uses the ambient `gh` login and Docker configuration; removed from the environment before any child process; also reads pull requests and, during verification, rulesets, anonymously when unset |
@@ -629,7 +629,7 @@ kubectl -n "$NAMESPACE" logs "job/$JOB"
 Restore the filer store of `seaweedfs-hel1` from its metadata replica:
 
 ```sh
-image=$(yq '.images.seaweedfs' platform/versions.yaml)
+image=$(jq -r '.images.seaweedfs | "\(.name):\(.version)@\(.digest)"' dependencies.json)
 kubectl -n object-store scale statefulset/seaweedfs-hel1 --replicas=0
 kubectl -n object-store wait --for=delete pod/seaweedfs-hel1-0 --timeout=180s
 kubectl -n object-store apply -f - <<EOF

@@ -18,4 +18,4 @@ bazel build //cmd/infra:infra
 uv sync --frozen --group ci
 ```
 
-[Development](development.md) · [Toolchain](../build/toolchain.json) · [Version pins](../platform/versions.yaml) · [Operation](platform.md)
+[Development](development.md) · [Toolchain](../build/toolchain.json) · [Version pins](../dependencies.json) · [Operation](platform.md)

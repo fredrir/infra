@@ -638,6 +638,14 @@ func reviewedMergeCases(base string) []reviewedMergeCase {
 			f.api.authors[24] = "outsider[bot]"
 			return merge
 		}, unverified: []string{"is not authored by renovate\\[bot\\]"}},
+		{name: "digest update synchronized into its consumers", build: func(f *provenanceFixture) string {
+			f.commit(f.owner, "Pin the web image", map[string]string{"images/web/Containerfile": "FROM docker.io/library/alpine:3.20@sha256:" + strings.Repeat("a", 64) + "\n"})
+			head, _ := f.pullRequest(49, map[string]string{"images/web/Containerfile": "FROM docker.io/library/alpine:3.20@sha256:" + strings.Repeat("b", 64) + "\n"})
+			merge := f.sign(f.mergeCommit(49, head), f.webFlow)
+			f.automated(49, renovate, head, merge, passingChecks()...)
+			f.api.authors[49] = promotionBot
+			return merge
+		}},
 		{name: "promotion merged by the release workflow", build: func(f *provenanceFixture) string {
 			channel := ci.CIChannel{Schema: 1, Tag: "ci-v1", Release: "ci-v1.0.5", Revision: base}
 			head := f.promotion(25, channel, nil)

@@ -9,7 +9,7 @@ filegroup(
         "components/object-store/**",
         "components/object-store-trust/**",
         "projects/**/*.yaml",
-    ]) + ["versions.yaml"],
+    ]),
     visibility = ["//internal/policy:__pkg__"],
 )
 
@@ -17,7 +17,6 @@ exports_files([
     "components/backups/tools.Dockerfile",
     "components/object-store-trust/ca.crt",
     "components/observability/build-vm.yaml",
-    "versions.yaml",
 ])
 
 exports_files(
@@ -52,12 +51,6 @@ filegroup(
         "components/object-store/filtertest/go.mod",
     ],
     visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "renovate_pin_data",
-    srcs = ["versions.yaml"] + glob(["components/object-store/*.yaml"]),
-    visibility = ["//:__pkg__"],
 )
 
 filegroup(

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/fluxartifacts"
 	"github.com/fredrir/infra/internal/kustomize"
 	"github.com/fredrir/infra/internal/process"
@@ -94,7 +95,7 @@ func declarationChecks(root string, changed func(func(string) bool) bool) ([]con
 	command := func(name string, arguments ...string) concurrentCheck {
 		return func(ctx context.Context, runner process.Runner) error { return runner.Run(ctx, name, arguments...) }
 	}
-	var checks []concurrentCheck
+	checks := []concurrentCheck{func(context.Context, process.Runner) error { return dependencies.Check(root) }}
 	if changed(rootTofuInputs) {
 		checks = append(checks, command("tofu", "-chdir=tofu", "validate", "-no-tests"))
 	}

@@ -13,6 +13,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
+	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/kustomize"
 	"go.yaml.in/yaml/v3"
 	"sigs.k8s.io/kustomize/kyaml/filesys"
@@ -78,6 +79,19 @@ func load(t *testing.T, path string) object {
 	}
 	return docs[0]
 }
+func pinnedImage(t *testing.T, id string) string {
+	t.Helper()
+	catalog, err := dependencies.Load(repoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	image, err := catalog.Image(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return image
+}
+
 func rendered(t *testing.T, path string) []object {
 	t.Helper()
 	return renderedWith(t, path, nil)

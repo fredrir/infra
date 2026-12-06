@@ -46,11 +46,13 @@ go_test(
     ],
     data = [
         "//:build_engine_data",
+        "//:dependencies.json",
         "//:dev_hosts_data",
     ],
     embed = [":dev"],
     deps = [
         "//internal/ci",
+        "//internal/dependencies",
         "//internal/pipeline",
         "//internal/process",
         "@com_github_kdomanski_iso9660//:iso9660",

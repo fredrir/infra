@@ -296,8 +296,8 @@ func (r *reviewGate) digestsOnly(ctx context.Context, pull *github.PullRequest, 
 		return fmt.Errorf("lists %d of %d commits", len(listed), pull.GetCommits())
 	}
 	for _, commit := range listed {
-		if !strings.EqualFold(commit.GetAuthor().GetLogin(), renovateBot) {
-			return fmt.Errorf("commit %.12s is not authored by %s", commit.GetSHA(), renovateBot)
+		if author := commit.GetAuthor().GetLogin(); !strings.EqualFold(author, renovateBot) && !strings.EqualFold(author, promotionBot) {
+			return fmt.Errorf("commit %.12s is not authored by %s or %s", commit.GetSHA(), renovateBot, promotionBot)
 		}
 	}
 	changed, err := r.verifier.changedFiles(ctx, before, merge)

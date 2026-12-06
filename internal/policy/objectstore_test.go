@@ -91,7 +91,7 @@ func checkS3Filter(t *testing.T, cell string, container object, caddy string) {
 
 func TestObjectStoreCellsRunHardenedOnTheirDataNode(t *testing.T) {
 	t.Parallel()
-	image := at(load(t, "platform/versions.yaml"), "images", "seaweedfs")
+	image := pinnedImage(t, "seaweedfs")
 	caddy := platformCaddy(t)
 	resources := objectStoreResources(t)
 	literals := map[string]map[string]string{}

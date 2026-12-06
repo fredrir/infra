@@ -18,7 +18,7 @@
   dockerfile: images/caddy/Containerfile
   inputs:
     - images/caddy
-  check: caddy version | grep -E '^v2\.11\.4 '; caddy list-modules | grep -x http.handlers.file_server
+  check: caddy version | grep -F 'v2.11.4 '; caddy list-modules | grep -x http.handlers.file_server
   shell: "[\"/bin/sh\", \"-euc\"]"
 - image: ghcr.io/fredrir/platform-backup-tools
   dockerfile: platform/components/backups/tools.Dockerfile

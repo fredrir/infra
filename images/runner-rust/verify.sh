@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 /home/runner/run.sh --version | grep -x 2.338.2
-rustc --version | grep '^rustc 1\.98\.1 '
-cargo +1.95.0 --version | grep '^cargo 1\.95\.0 '
+rustc --version | grep -F 'rustc 1.98.1 '
+cargo +1.95.0 --version | grep -F 'cargo 1.95.0 '
 zig version | grep -x 0.16.0
 cargo-zigbuild -V | grep -F 0.23.4
 sccache --version | grep -F 0.18.0

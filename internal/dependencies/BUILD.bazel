@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "dependencies",
+    srcs = [
+        "catalog.go",
+        "pins.go",
+        "references.go",
+        "sync.go",
+        "tools.go",
+    ],
+    importpath = "github.com/fredrir/infra/internal/dependencies",
+    visibility = ["//:__subpackages__"],
+)
+
+go_test(
+    name = "dependencies_test",
+    srcs = ["sync_test.go"],
+    embed = [":dependencies"],
+)

@@ -126,7 +126,7 @@ func TestToolDownloadsAreVerifiedOnEveryInstall(t *testing.T) {
 
 func TestToolDownloadsKeepOnlyPinnedAssets(t *testing.T) {
 	downloads := t.TempDir()
-	pinned := checkToolAssets["tofu"].Digest
+	pinned := ToolAssets["tofu"].Digest
 	for _, name := range []string{pinned, strings.Repeat("0", 64), ".download-123"} {
 		if err := os.WriteFile(filepath.Join(downloads, name), nil, 0o600); err != nil {
 			t.Fatal(err)

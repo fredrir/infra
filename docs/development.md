@@ -30,6 +30,7 @@ git diff --exit-code -- '*BUILD.bazel'
 
 | Setting | Source |
 | --- | --- |
+| Pinned versions | [`dependencies.json`](../dependencies.json); `infra deps sync` writes them into their consumers; `infra deps sync --check` rejects a consumer that differs, a pin that is not declared and a declared entry nothing uses |
 | Go dependencies | `go.mod`, `go.sum` |
 | Bazel dependencies | `MODULE.bazel`, `MODULE.bazel.lock` |
 | Bazel executable | `.bazelversion`, `build/toolchain.json` |
@@ -63,7 +64,7 @@ Command flags and defaults: `infra dev --help` and `infra dev <command> --help`.
 
 | Setting | Value |
 | --- | --- |
-| Tool pins | `internal/ci/toolchain.go`, `internal/ci/tools.go` |
+| Tool pins | `tools` in `dependencies.json`; `internal/ci/toolassets.go` is written by `infra deps sync` |
 | Tool lookup | `.cache/dev/tools`, then `PATH` |
 | `PATH`, `KUBECONFIG`, `INFRA_TOOL_CACHE`, `_EXPERIMENTAL_DAGGER_RUNNER_HOST` | `.envrc`; `direnv reload` after `engine start` |
 | Local state | `.cache/dev`; ignored by Git |

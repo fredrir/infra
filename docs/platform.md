@@ -14,7 +14,7 @@
 | Runtime secrets | SOPS + age; separate Macie, Archie and Flux recipients |
 | Scheduling | Kubernetes requests, limits, quotas, priorities, protected runtime capability labels and per-worker CI slots |
 | Images | GHCR, immutable digests |
-| Version pins | [Platform versions](../platform/versions.yaml), role defaults, image Dockerfiles, `MODULE.bazel.lock`; runner image digests in the runner sets and the [admission policy](../platform/components/policy/admission.yaml) |
+| Version pins | [`dependencies.json`](../dependencies.json), written into role defaults, manifests, image Dockerfiles, workflows and OpenTofu by `infra deps sync`; Go modules in `go.mod`, Python packages in `pyproject.toml`; runner image digests in the runner sets and the [admission policy](../platform/components/policy/admission.yaml) |
 
 ## Ownership
 
@@ -62,7 +62,7 @@ Provider APIs provision machines; an existing SSH-accessible machine enters thro
 | Build egress | Hosted build network; cluster Rust pools retain DNS, HTTPS and object store TCP 8333 |
 | Repository checks | [`check.yml`](../.github/workflows/check.yml): verified release reuse with hosted Bazel fallback, native Go tests, generated BUILD drift checks and a real SSH hop for reconciler host access |
 | S3 filter test | [`s3-filter.yml`](../.github/workflows/s3-filter.yml) on changes to the filter, its test or `images/caddy`: the shipped `s3-filter.caddyfile` against allowed and bypass requests, from its own Go module `platform/components/object-store/filtertest` on the `images/caddy` pins; no cache or deploy credentials |
-| Alert rule test | `check.yml` job `alerts` on changes to the object store component, `platform/versions.yaml` or the cases: `promtool` from the pinned Prometheus image runs `internal/policy/testdata/object-store-alerts.yaml` against the object store rules |
+| Alert rule test | `check.yml` job `alerts` on changes to the object store component, the monitoring release or the cases: `promtool` from the pinned Prometheus image runs `internal/policy/testdata/object-store-alerts.yaml` against the object store rules |
 | Job timeout | 45 minutes; callers with long native test suites pass `timeout-minutes` |
 | Runner scratch | Retained cluster pools enforce scratch storage limits; dedicated VM cache collection and resource ceilings are declared in the build-engine role |
 | Shared images | [`images/catalog.yaml`](../images/catalog.yaml): Rust and check runner images, backup tools and Caddy; [`images.yml`](../.github/workflows/images.yml) selects changed declared inputs and injected `infra` binary digests, scans and attests before setting content tags; Monday schedule and manual dispatch rebuild all |

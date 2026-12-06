@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/fredrir/infra/internal/ci"
+	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/pipeline"
 	"github.com/fredrir/infra/internal/process"
 )
@@ -168,13 +169,27 @@ func TestDoctorRejectsDirectoriesAndMissingKubeconfigs(t *testing.T) {
 }
 
 func TestPinnedVersionsFollowAssetURLs(t *testing.T) {
-	for name, expected := range map[string]string{"kubectl": "1.36.3", "helm": "4.3.0", "sops": "3.13.3", "uv": "0.12.17", "kustomize": "5.8.1", "cosign": "3.1.4", "k3d": "5.9.0", "hyperfine": "1.20.0", "age-keygen": "1.3.2"} {
-		asset, ok := ci.Tool(name)
-		if !ok {
-			t.Fatalf("%s is not pinned", name)
+	catalog, err := dependencies.Load(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"kubectl", "helm", "sops", "uv", "kustomize", "cosign", "k3d", "hyperfine", "age"} {
+		entry, err := catalog.Entry(dependencies.Tools, name)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got := PinnedVersion(asset); got != expected {
-			t.Errorf("%s: pinned %q, expected %q", name, got, expected)
+		expected, err := entry.Value("upstream")
+		if err != nil {
+			expected, _ = entry.Value("version")
+		}
+		for binary := range entry.Binaries {
+			asset, ok := ci.Tool(binary)
+			if !ok {
+				t.Fatalf("%s is not pinned", binary)
+			}
+			if got := PinnedVersion(asset); got != expected {
+				t.Errorf("%s: pinned %q, expected %q", binary, got, expected)
+			}
 		}
 	}
 	for _, tool := range Tools {

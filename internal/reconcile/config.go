@@ -142,7 +142,7 @@ func deploymentIndependent(path string) bool {
 		return false
 	}
 	switch path {
-	case ".github/workflows/performance.yml", ".github/workflows/check.yml", ".github/workflows/infra-cli.yml", ".github/workflows/images.yml", ".github/workflows/build-image.yml", ".github/workflows/cli-release.yml", ".github/workflows/rust-ci.yml", ".github/workflows/rust-release.yml", ".github/workflows/rust-auto-tag.yml", ".github/workflows/packages-publish.yml", ".github/actionlint.yaml", ".github/CODEOWNERS", ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dotfmt.dotfile", "renovate.json", "ruff.toml":
+	case ".github/workflows/performance.yml", ".github/workflows/check.yml", ".github/workflows/dependencies.yml", ".github/workflows/infra-cli.yml", ".github/workflows/images.yml", ".github/workflows/build-image.yml", ".github/workflows/cli-release.yml", ".github/workflows/rust-ci.yml", ".github/workflows/rust-release.yml", ".github/workflows/rust-auto-tag.yml", ".github/workflows/packages-publish.yml", ".github/actionlint.yaml", ".github/CODEOWNERS", ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dependencies.json", "dotfmt.dotfile", "renovate.json", "ruff.toml":
 		return true
 	}
 	return strings.HasPrefix(path, "docs/") || strings.HasPrefix(path, "build/evidence/") ||

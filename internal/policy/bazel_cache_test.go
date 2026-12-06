@@ -50,7 +50,7 @@ func TestBazelCacheListensOnlyThroughItsFilterOnTheTailnet(t *testing.T) {
 		t.Fatalf("bazel cache placement %v", at(pod, "spec"))
 	}
 	server := bazelCacheContainer(t, pod, "bazel-remote")
-	if at(server, "image") != at(load(t, "platform/versions.yaml"), "images", "bazel-remote") {
+	if at(server, "image") != pinnedImage(t, "bazel-remote") {
 		t.Errorf("bazel-remote image %v is not the pinned release", at(server, "image"))
 	}
 	if !slices.Equal(at(server, "command").([]any), []any{"/bazel-remote-linux-amd64"}) {
@@ -68,7 +68,7 @@ func TestBazelCacheListensOnlyThroughItsFilterOnTheTailnet(t *testing.T) {
 		t.Errorf("bazel-remote listens on %v, want only its gRPC and HTTP sockets", listeners)
 	}
 	filterContainer := bazelCacheContainer(t, pod, "filter")
-	if at(filterContainer, "image") != at(load(t, "platform/versions.yaml"), "images", "nginx") {
+	if at(filterContainer, "image") != pinnedImage(t, "nginx") {
 		t.Errorf("filter image %v is not the pinned nginx release", at(filterContainer, "image"))
 	}
 	servers := strings.Split(filter, "\n\tserver {\n")[1:]
