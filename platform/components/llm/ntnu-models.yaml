@@ -141,9 +141,9 @@ model_list:
       top_p: 0.95
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: ntnu/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  - model_name: ntnu/deepseek-ai/DeepSeek-V4.1-Flash-1214
     litellm_params:
-      model: litellm_proxy/deepseek-ai/DeepSeek-V4.1-Flash-1017
+      model: litellm_proxy/deepseek-ai/DeepSeek-V4.1-Flash-1214
       api_base: https://llm.hpc.ntnu.no/v1
       api_key: os.environ/NTNU_API_KEY
       chat_template_kwargs:
@@ -170,9 +170,9 @@ model_list:
       top_p: 0.95
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: ntnu/deepseek-ai/DeepSeek-V4.1-Flash-1017-instant
+  - model_name: ntnu/deepseek-ai/DeepSeek-V4.1-Flash-1214-instant
     litellm_params:
-      model: litellm_proxy/deepseek-ai/DeepSeek-V4.1-Flash-1017-instant
+      model: litellm_proxy/deepseek-ai/DeepSeek-V4.1-Flash-1214-instant
       api_base: https://llm.hpc.ntnu.no/v1
       api_key: os.environ/NTNU_API_KEY
       chat_template_kwargs:
