@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "image": "ghcr.io/fredrir/rif-mirror-engine",
-  "revision": "290736628520557fa833d5f80dd2a92c1911f704",
-  "digest": "sha256:017a8b33a06914a720a6bf523e923ae0cdcc47fa6d908376d27716020d581552",
-  "run_id": 47641710585,
+  "revision": "b0e6b922ad9aaf0b2ce296e0775f0bd181cda8ad",
+  "digest": "sha256:db81968e3de0c3007299ca0b1f0e42b0cdafcf38c57764f50bec5943cc9a921b",
+  "run_id": 50542858977,
   "attempt": 1
 }
