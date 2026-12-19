@@ -8,13 +8,6 @@ spec:
     - host: rif-mirror.fredrir.com
       http:
         paths:
-          - path: /files/by-name/
-            pathType: Prefix
-            backend:
-              service:
-                name: mirror
-                port:
-                  name: http
           - path: /webhook
             pathType: Exact
             backend:

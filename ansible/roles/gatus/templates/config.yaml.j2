@@ -90,7 +90,8 @@ endpoints:
         - type: email
     - name: rif-mirror-auth
       group: applications
-      url: https://rif-mirror.fredrir.com/files/by-name/gatus
+      url: https://rif-mirror.fredrir.com/webhook
+      method: POST
       interval: 1m
       client:
         timeout: 10s
