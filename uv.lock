@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <3.15"
 resolution-markers = [
     "python_full_version == '3.13.*'",
@@ -149,7 +149,7 @@ ci = [
 [package.metadata.requires-dev]
 ci = [
     { name = "ansible-core", specifier = "==2.21.4" },
-    { name = "mitogen", specifier = "==0.3.53" },
+    { name = "mitogen", specifier = "==0.3.55" },
 ]
 
 [[package]]
@@ -229,11 +229,11 @@ wheels = [
 
 [[package]]
 name = "mitogen"
-version = "0.3.53"
+version = "0.3.55"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/31/ba/be0220925fd882cda1538285a090f8e7eb7e9bd01ca6e2611c47dcd1f60a/mitogen-0.3.53.tar.gz", hash = "sha256:435036128dd2715945c3c26f390439ecc3ae9d873ea2e69ac1f7982c88a02b87", size = 243913, upload-time = "2026-09-01T23:31:20.693Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/6a/45d8813392d99f76e4ce4863c8c63f9db78ad36f05e2a8c006461845ac24/mitogen-0.3.55.tar.gz", hash = "sha256:f205981707854c657c6173ffd87cf62b049c51533cd4b145e9adfa8b81e308dc", size = 244201, upload-time = "2026-11-17T11:31:22.824Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/b7/1b8de5a654f87634229a29d5b0cdd12b476a9ec2a4fa47749f912d07c4bf/mitogen-0.3.53-py2.py3-none-any.whl", hash = "sha256:8858bbff6b8bd5f8cccac4ef08190fde7113dbc36bc320425aefffd56b052f03", size = 294495, upload-time = "2026-09-01T23:31:19.423Z" },
+    { url = "https://files.pythonhosted.org/packages/61/9a/781678113fbf2f42dbaaf30ca4210c3e34ae68a2c80e5ed7380c27515c00/mitogen-0.3.55-py2.py3-none-any.whl", hash = "sha256:4286fa9e6a360503ed79c6207ac0584cd38b07db7e65a192e772cda9f3e22cc5", size = 294767, upload-time = "2026-11-17T11:31:21.533Z" },
 ]
 
 [[package]]
