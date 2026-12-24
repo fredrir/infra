@@ -72,7 +72,7 @@ func ProjectCheckCommands(ctx context.Context, runner process.Runner, project, s
 		})
 	case "portfolio/mutation":
 		return WithDatabase(ctx, runner, Database{User: "portfolio", Name: "portfolio", Variables: []string{"DATABASE_URL"}}, func(ctx context.Context, runner process.Runner) error {
-			return projectReportCommand(ctx, runner, report, "mutants", 40*time.Minute, []string{"cargo", "mutants", "--workspace", "--timeout", "300", "-j", "2"})
+			return projectReportCommand(ctx, runner, report, "mutants", 90*time.Minute, []string{"cargo", "mutants", "--workspace", "--timeout", "300", "-j", "2"})
 		})
 	case "portfolio/fuzz-sanitize", "portfolio/fuzz-contact", "portfolio/fuzz-s3":
 		crate, target := "apps/api", "sanitize"

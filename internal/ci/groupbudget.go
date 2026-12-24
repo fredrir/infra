@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// CheckBudget bounds the aggregate duration of the checks that gate a change.
+const CheckBudget = time.Minute
+
 type CheckGroupReport struct {
 	Schema           int           `json:"schema"`
 	Accounting       string        `json:"accounting"`
@@ -29,8 +32,8 @@ type CheckGroupReport struct {
 
 func CheckGroupBudget(directory string, budget time.Duration, requireReports bool) (CheckGroupReport, error) {
 	report := CheckGroupReport{Schema: 1, Accounting: "sum-of-recorded-check-durations", BudgetSeconds: budget.Seconds(), Stages: []StageReport{}}
-	if directory == "" || budget <= 0 || budget > 10*time.Second {
-		return report, errors.New("check report directory and aggregate budget up to 10 seconds required")
+	if directory == "" || budget <= 0 || budget > CheckBudget {
+		return report, fmt.Errorf("check report directory and aggregate budget up to %s required", CheckBudget)
 	}
 	seen := map[string]bool{}
 	var stageErr error

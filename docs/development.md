@@ -243,7 +243,7 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o /tmp/infra-linux ./cmd/infra
 | Rust full validation | `infra ci rust prepare && infra ci rust check deep` |
 | Rust cross-toolchain qualification | `infra ci rust check toolchain` inside the verified Rust runner image |
 | Full package installation matrix | `infra packages smoke --root . SITE CHANNELS full` |
-| Measure a bounded command | `infra ci measure --stage checks --budget 10s --report-dir /tmp/infra-performance -- COMMAND` |
+| Measure a bounded command | `infra ci measure --stage checks --budget 60s --report-dir /tmp/infra-performance -- COMMAND` |
 | Inspect deployment critical path | `infra ci timeline REPOSITORY RUN_ID --deployment-run RUN_ID --budget 30s` |
 | Prefetch verified image layers | `infra platform prefetch --namespace llunde --node fredrir-09 --utility-image "$TOOLS_IMAGE" "$VERIFIED_IMAGE" --apply` |
 

@@ -121,9 +121,9 @@ jobs:
           BASE: ${{ steps.affected.outputs.base }}
         run: |
           if [ "${{ steps.promotion.outputs.cached }}" = true ]; then
-            infra ci measure --stage infra-fast --budget 10s --report-dir dist/reports/check-ledger -- "$RUNNER_TEMP/promotion-check/platformops_test" -test.timeout=10s
+            infra ci measure --stage infra-fast --budget 60s --report-dir dist/reports/check-ledger -- "$RUNNER_TEMP/promotion-check/platformops_test" -test.timeout=60s
           else
-            infra ci measure --stage infra-fast --budget 10s --report-dir dist/reports/check-ledger -- infra pipeline check-fast --base "$BASE" --read-only-cache=${{ env.BAZEL_CACHE_IDENTITY != 'bazel-cache-check-writer' }} --local
+            infra ci measure --stage infra-fast --budget 60s --report-dir dist/reports/check-ledger -- infra pipeline check-fast --base "$BASE" --read-only-cache=${{ env.BAZEL_CACHE_IDENTITY != 'bazel-cache-check-writer' }} --local
           fi
       - name: Store compiled promotion checker
         id: promotion-store

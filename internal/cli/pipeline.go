@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fredrir/infra/internal/ci"
 	"github.com/fredrir/infra/internal/pipeline"
 	"github.com/spf13/cobra"
 )
@@ -45,8 +46,8 @@ func newBuildCommand(name, operation string) *cobra.Command {
 			if timeout <= 0 {
 				return errors.New("timeout must be positive")
 			}
-			if operation == "fast-check" && timeout > 10*time.Second {
-				return errors.New("fast checks have a maximum aggregate budget of 10 seconds")
+			if operation == "fast-check" && timeout > ci.CheckBudget {
+				return fmt.Errorf("fast checks have a maximum aggregate budget of %s", ci.CheckBudget)
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
@@ -60,7 +61,7 @@ func newBuildCommand(name, operation string) *cobra.Command {
 		}}
 	defaultTimeout := 30 * time.Minute
 	if operation == "fast-check" {
-		defaultTimeout = 10 * time.Second
+		defaultTimeout = ci.CheckBudget
 	}
 	cmd.Flags().DurationVar(&timeout, "timeout", defaultTimeout, "Pipeline execution timeout")
 	cmd.Flags().StringVar(&opts.Root, "root", ".", "Repository directory")

@@ -23,7 +23,7 @@ func newMeasureCommand() *cobra.Command {
 	command.Flags().StringVar(&stage, "stage", "checks", "Stage name")
 	command.Flags().StringVar(&directory, "report-dir", "", "Timing report directory")
 	command.Flags().StringVar(&root, "root", ".", "Working directory")
-	command.Flags().DurationVar(&budget, "budget", 10*time.Second, "Aggregate execution budget")
+	command.Flags().DurationVar(&budget, "budget", ci.CheckBudget, "Aggregate execution budget")
 	return command
 }
 

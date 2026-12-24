@@ -121,10 +121,10 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 		if _, err := checks.Directory("/infra-checks").Export(ctx, directory); err != nil {
 			return "", fmt.Errorf("export inline check receipts: %w", err)
 		}
-		if _, err := ci.CheckGroupBudget(directory, 10*time.Second, true); err != nil {
+		if _, err := ci.CheckGroupBudget(directory, ci.CheckBudget, true); err != nil {
 			return "", err
 		}
-		if _, err := ci.CheckGroupBudget(opts.CheckReportDir, 10*time.Second, true); err != nil {
+		if _, err := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, true); err != nil {
 			return "", err
 		}
 	}
@@ -149,7 +149,7 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 		if shell == "bash" {
 			arguments = []string{shell, "-euo", "pipefail", "-c", opts.TestCommand}
 		}
-		group, err := ci.CheckGroupBudget(opts.CheckReportDir, 10*time.Second, false)
+		group, err := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, false)
 		if err != nil {
 			return "", err
 		}
@@ -162,7 +162,7 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 			return "", fmt.Errorf("image verification: %w", err)
 		}
 		_, exportErr := checked.Directory("/tmp/infra-checks").Export(ctx, filepath.Join(opts.CheckReportDir, "smoke"))
-		_, checkErr := ci.CheckGroupBudget(opts.CheckReportDir, 10*time.Second, true)
+		_, checkErr := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, true)
 		if code != 0 {
 			return "", errors.Join(fmt.Errorf("image verification exited with status %d", code), exportErr, checkErr)
 		}

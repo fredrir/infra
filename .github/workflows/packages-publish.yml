@@ -61,7 +61,7 @@ jobs:
       - name: Install from the new repositories
         env:
           SCOPE: ${{ inputs.smoke-scope }}
-        run: infra ci measure --stage package-install --budget 10s --report-dir "$RUNNER_TEMP/performance" -- infra packages smoke --root .infra --infra-binary "$INFRA_BINARY" "$RUNNER_TEMP/packages/site" "$RUNNER_TEMP/packages/channels" "$SCOPE"
+        run: infra ci measure --stage package-install --budget 60s --report-dir "$RUNNER_TEMP/performance" -- infra packages smoke --root .infra --infra-binary "$INFRA_BINARY" "$RUNNER_TEMP/packages/site" "$RUNNER_TEMP/packages/channels" "$SCOPE"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

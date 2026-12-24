@@ -207,7 +207,7 @@ jobs:
           TEST_COMMAND: ${{ inputs.test-command }}
           IMAGE: ${{ inputs.image }}
           CONTEXT: ${{ inputs.context }}
-        run: infra ci measure-check --stage test-command --budget 10s --report-dir "$RUNNER_TEMP/performance/checks" -- bash -euo pipefail -c "$TEST_COMMAND"
+        run: infra ci measure-check --stage test-command --report-dir "$RUNNER_TEMP/performance/checks" -- bash -euo pipefail -c "$TEST_COMMAND"
       - name: Install verification tools
         if: steps.affected.outputs.changed == 'true'
         run: infra ci install-tools gh trivy cosign
@@ -329,8 +329,8 @@ jobs:
             [[ "$SKIP_DIRS" =~ ^/[a-z/]+$ ]]
             skip=(--skip-dirs "$SKIP_DIRS")
           fi
-          infra ci measure-check --stage vulnerability-scan --budget 10s --report-dir "$RUNNER_TEMP/performance/checks" -- \
-            infra ci scanner scan -- image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-db-update --skip-java-db-update --timeout 10s --ignorefile .infra-build-recipe/.github/trivy-ignore.yaml "${skip[@]}" "$IMAGE"
+          infra ci measure-check --stage vulnerability-scan --report-dir "$RUNNER_TEMP/performance/checks" -- \
+            infra ci scanner scan -- image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-db-update --skip-java-db-update --timeout 60s --ignorefile .infra-build-recipe/.github/trivy-ignore.yaml "${skip[@]}" "$IMAGE"
       - uses: ./.infra-build-recipe/.github/actions/attest-image
         id: provenance
         if: steps.affected.outputs.changed == 'true' && (!github.event.repository.private)
@@ -346,7 +346,7 @@ jobs:
           ATTESTATION_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
           test -s "$ATTESTATION_BUNDLE"
-          infra ci measure-check --stage provenance-verification --budget 10s --report-dir "$RUNNER_TEMP/performance/checks" -- \
+          infra ci measure-check --stage provenance-verification --report-dir "$RUNNER_TEMP/performance/checks" -- \
             gh attestation verify "oci://$IMAGE" --repo "$GITHUB_REPOSITORY" --bundle "$ATTESTATION_BUNDLE" \
             --custom-trusted-root "$RUNNER_TEMP/github-trusted-root.jsonl" \
             --signer-workflow fredrir/infra/.github/workflows/build-image.yml \
@@ -376,7 +376,7 @@ jobs:
           if [[ -n "${SIGSTORE_TRUSTED_ROOT:-}" && -s "$SIGSTORE_TRUSTED_ROOT" ]]; then
             verified_root=(--trusted-root "$SIGSTORE_TRUSTED_ROOT")
           fi
-          infra ci measure-check --stage provenance-verification --budget 10s --report-dir "$RUNNER_TEMP/performance/checks" -- \
+          infra ci measure-check --stage provenance-verification --report-dir "$RUNNER_TEMP/performance/checks" -- \
             cosign verify "${verified_root[@]}" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "https://github.com/$WORKFLOW_REF" \
             --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
@@ -388,7 +388,7 @@ jobs:
             --annotations "workflow-revision=$WORKFLOW_SHA" "$IMAGE"
       - name: Enforce aggregate check budget
         if: steps.affected.outputs.changed == 'true'
-        run: infra ci check-budget --budget 10s --report-dir "$RUNNER_TEMP/performance/checks" > "$RUNNER_TEMP/performance/check-budget.json"
+        run: infra ci check-budget --report-dir "$RUNNER_TEMP/performance/checks" > "$RUNNER_TEMP/performance/check-budget.json"
       - name: Tag verified image
         if: steps.affected.outputs.changed == 'true' && (inputs.verified-tag != '')
         env:

@@ -18,7 +18,7 @@ func newCheckBudgetCommand() *cobra.Command {
 		return errors.Join(err, json.NewEncoder(command.OutOrStdout()).Encode(report))
 	}}
 	command.Flags().StringVar(&directory, "report-dir", "", "Directory containing only check receipts")
-	command.Flags().DurationVar(&budget, "budget", 10*time.Second, "Maximum aggregate check duration")
+	command.Flags().DurationVar(&budget, "budget", ci.CheckBudget, "Maximum aggregate check duration")
 	return command
 }
 
@@ -32,6 +32,6 @@ func newMeasureCheckCommand() *cobra.Command {
 	command.Flags().StringVar(&directory, "report-dir", "", "Directory containing only check receipts")
 	command.Flags().StringVar(&stage, "stage", "checks", "Unique check stage name")
 	command.Flags().StringVar(&root, "root", ".", "Working directory")
-	command.Flags().DurationVar(&budget, "budget", 10*time.Second, "Maximum aggregate check duration")
+	command.Flags().DurationVar(&budget, "budget", ci.CheckBudget, "Maximum aggregate check duration")
 	return command
 }

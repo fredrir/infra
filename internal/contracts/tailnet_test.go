@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -144,4 +145,71 @@ func (p tailnetPolicy) failures() []string {
 		}
 	}
 	return failures
+}
+
+func TestTailnetPolicyTestsHoldUnderItsRules(t *testing.T) {
+	policy := parseTailnetPolicy(t, read(t, filepath.Join(root(t), "tailscale/policy.hujson")))
+	if len(policy.Tests) == 0 {
+		t.Fatal("tailnet policy declares no tests")
+	}
+	for _, failure := range policy.failures() {
+		t.Error(failure)
+	}
+}
+
+func TestTailnetEvaluatorRejectsUngrantedExpectations(t *testing.T) {
+	policy := parseTailnetPolicy(t, []byte(`{
+  // Hosts and trailing commas are accepted as in the declared policy.
+  "hosts": {"admin": "100.64.0.1"},
+  "acls": [{"action": "accept", "src": ["admin"], "proto": "tcp", "dst": ["tag:target:22"]},],
+  "tests": [
+    {"src": "100.64.0.1", "accept": ["tag:target:22"]},
+    {"src": "admin", "accept": ["tag:target:443"]},
+    {"src": "admin", "deny": ["tag:target:22"]},
+    {"src": "admin", "proto": "udp", "accept": ["tag:target:22"]},
+    {"src": "tag:other", "accept": ["tag:target:22"]},
+  ],
+}`))
+	want := []string{
+		"admin tcp → tag:target:443: allowed=false, want true",
+		"admin tcp → tag:target:22: allowed=true, want false",
+		"admin udp → tag:target:22: allowed=false, want true",
+		"tag:other tcp → tag:target:22: allowed=false, want true",
+	}
+	if got := policy.failures(); !slices.Equal(got, want) {
+		t.Errorf("failures = %q, want %q", got, want)
+	}
+}
+
+func TestReconcilerReachesOnlyTheAPIMonitorAndManagedHostSSH(t *testing.T) {
+	const reconciler = "tag:infra-reconciler"
+	policy := parseTailnetPolicy(t, read(t, filepath.Join(root(t), "tailscale/policy.hujson")))
+	var outbound, inbound []string
+	for _, rule := range policy.ACLs {
+		for _, destination := range rule.Destination {
+			host, _, err := splitTailnetEndpoint(destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, source := range rule.Source {
+				grant := fmt.Sprintf("%s %s → %s", source, rule.Proto, destination)
+				if source == reconciler || source == "*" {
+					outbound = append(outbound, grant)
+				}
+				if host == reconciler || host == "*" {
+					inbound = append(inbound, grant)
+				}
+			}
+		}
+	}
+	want := []string{reconciler + " tcp → tag:platform-control:6443", reconciler + " tcp → platform-monitor:8080"}
+	for _, host := range []string{"tag:platform-control", "tag:platform-worker", "tag:platform-volatile", "platform-monitor"} {
+		want = append(want, reconciler+" tcp → "+host+":22")
+	}
+	if !slices.Equal(outbound, want) {
+		t.Errorf("reconciler grants = %q, want %q", outbound, want)
+	}
+	if want := []string{"macie tcp → " + reconciler + ":22", "archie tcp → " + reconciler + ":22"}; !slices.Equal(inbound, want) {
+		t.Errorf("grants to the reconciler = %q, want %q", inbound, want)
+	}
 }

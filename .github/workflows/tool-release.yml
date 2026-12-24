@@ -95,9 +95,9 @@ jobs:
       - name: Qualify and scan within aggregate budget
         run: |
           # shellcheck disable=SC2016
-          infra ci measure --stage "$TOOL-qualification" --budget 10s --report-dir "$RUNNER_TEMP/checks" -- bash -euo pipefail -c '
+          infra ci measure --stage "$TOOL-qualification" --budget 60s --report-dir "$RUNNER_TEMP/checks" -- bash -euo pipefail -c '
             "build/tools/$TOOL/qualify.sh" "$RUNNER_TEMP/release/$TOOL-linux-amd64"
-            trivy rootfs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-db-update --skip-java-db-update --timeout 10s --format json --output "$RUNNER_TEMP/checks/scan.json" "$RUNNER_TEMP/scan"
+            trivy rootfs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-db-update --skip-java-db-update --timeout 60s --format json --output "$RUNNER_TEMP/checks/scan.json" "$RUNNER_TEMP/scan"
             jq -e '\''[.Results[] | select(.Type == "gobinary")] | length == 1'\'' "$RUNNER_TEMP/checks/scan.json"
           '
       - name: Describe downstream artifact

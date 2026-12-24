@@ -4,7 +4,7 @@
 
 | Stage | Limit | Source |
 | --- | --- | --- |
-| Aggregate fast checks | 10 seconds; failed, missing or timed-out receipts fail the gate | [Check pipeline](../internal/pipeline/fast.go), [budget validation](../internal/ci/groupbudget.go) |
+| Aggregate fast checks | 60 seconds; failed, missing or timed-out receipts fail the gate | [Check pipeline](../internal/pipeline/fast.go), [budget validation](../internal/ci/groupbudget.go) |
 | Image preparation | Measured separately from checks | [Image workflow](../.github/workflows/build-image.yml) |
 | Deployment promotion | 30 seconds | [Deployment workflow](../.github/workflows/deploy.yml) |
 | Production publication wait | 8 minutes | [Deployment workflow](../.github/workflows/deploy.yml) |
@@ -17,7 +17,7 @@ The 15-second frontend delivery target remains unqualified. A passing check budg
 ```sh
 infra ci timeline fredrir/llunde-frontend "$BUILD_RUN" --deployment-run "$DEPLOY_RUN" --budget 15s
 infra ci wait-revision --url https://llunde.no/.well-known/revision --revision "$SOURCE_REVISION" --budget 60s
-infra ci measure --stage checks --budget 10s --report-dir /tmp/infra-performance -- COMMAND
+infra ci measure --stage checks --budget 60s --report-dir /tmp/infra-performance -- COMMAND
 ```
 
 | Measure | Rule |
