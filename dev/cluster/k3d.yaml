@@ -4,7 +4,7 @@ metadata:
   name: infra-dev
 servers: 1
 agents: 2
-image: docker.io/rancher/k3s:v1.36.3-k3s1@sha256:d0f79175794edd9694b4a12bafc5c52ae1977369a2f7cf256264e7bd2dae0be9
+image: docker.io/rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
 registries:
   create:
     name: infra-dev-registry

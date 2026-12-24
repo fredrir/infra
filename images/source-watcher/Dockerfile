@@ -14,7 +14,7 @@ ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -mod=readonly -ldflags='-s -w -buildid=' -o /out/source-watcher ./cmd/main.go
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache ca-certificates 'libcrypto3>=3.5.8-r0' 'libssl3>=3.5.8-r0' && update-ca-certificates
 COPY --from=builder /out/source-watcher /usr/local/bin/source-watcher
 COPY --from=builder /source/LICENSE /usr/share/licenses/source-watcher/LICENSE

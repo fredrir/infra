@@ -6,6 +6,6 @@
   "source_url": "https://codeload.github.com/fluxcd/source-watcher/tar.gz/refs/tags/v2.2.4",
   "source_sha256": "f01d3eb03353089627dc384842da2fe7fdfedc05178f25ded8104affb1e90d3f",
   "go_image": "golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e",
-  "runtime_image": "alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+  "runtime_image": "alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e",
   "minimum_openssl": "3.5.8-r0"
 }

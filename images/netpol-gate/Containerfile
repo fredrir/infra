@@ -5,7 +5,7 @@ COPY internal/netpolgate/gate.go internal/netpolgate/run.go internal/netpolgate/
 RUN go mod init github.com/fredrir/infra \
     && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /out/netpol-gate ./cmd/netpol-gate
 
-FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk upgrade --no-cache
 COPY --from=build /out/netpol-gate /usr/local/bin/netpol-gate
 USER 65534:65534

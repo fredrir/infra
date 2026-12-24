@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 /home/runner/run.sh --version | grep -x 2.339.1
-rustc --version | grep -F 'rustc 1.98.1 '
+rustc --version | grep -F 'rustc 1.101.0 '
 cargo +1.95.0 --version | grep -F 'cargo 1.95.0 '
-zig version | grep -x 0.16.0
-cargo-zigbuild -V | grep -F 0.23.4
-sccache --version | grep -F 0.18.0
-cargo nextest --version | grep -F 0.9.145
-cargo audit --version | grep -F 0.22.2
+zig version | grep -x 0.17.1
+cargo-zigbuild -V | grep -F 0.25.1
+sccache --version | grep -F 0.23.0
+cargo nextest --version | grep -F 0.9.154
+cargo audit --version | grep -F 0.23.0
 /usr/lib/postgresql/16/bin/initdb --version | grep -F ' 16.'
 pkg-config --exists openssl zlib
 printf test > /tmp/probe

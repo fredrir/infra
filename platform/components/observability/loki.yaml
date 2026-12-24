@@ -11,7 +11,7 @@ spec:
   chart:
     spec:
       chart: loki
-      version: 18.13.0
+      version: 18.17.1
       sourceRef:
         kind: HelmRepository
         name: grafana-community
@@ -27,8 +27,8 @@ spec:
     loki:
       auth_enabled: false
       image:
-        tag: 3.7.7
-        digest: sha256:d70e4659623f3e109af669cae76fe2a5dd5be54e2298fe8aed380d982fbc2500
+        tag: 3.7.11
+        digest: sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
       commonConfig:
         replication_factor: 1
       storage:

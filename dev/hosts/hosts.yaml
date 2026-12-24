@@ -1,6 +1,6 @@
 image:
-  url: https://cloud-images.ubuntu.com/releases/26.04/release-20260918/ubuntu-26.04-server-cloudimg-amd64.img
-  sha256: 4908fb59ccd4e87ae4e8e973b7ef56f535448eacb24a87fd787270c0048987bc
+  url: https://cloud-images.ubuntu.com/releases/26.04/release-20261212/ubuntu-26.04-server-cloudimg-amd64.img
+  sha256: 3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0
 network:
   multicast: 230.0.0.1:12160
 nodes:

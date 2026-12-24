@@ -33,7 +33,7 @@ ENV GOWORK=off
 RUN go get golang.org/x/net@v0.64.0
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags '-s -w -X k8s.io/client-go/pkg/version.gitVersion=v1.37.1 -X k8s.io/component-base/version.gitVersion=v1.37.1' -o /usr/local/bin/kubectl ./cmd/kubectl
 
-FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN sed -i 's|http://|https://|g' /etc/apk/repositories \
     && apk upgrade --no-cache \
     && apk add --no-cache bash ca-certificates coreutils curl jq mongodb-tools postgresql17-client sqlite tar

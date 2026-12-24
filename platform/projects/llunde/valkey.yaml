@@ -17,7 +17,7 @@ spec:
   chart:
     spec:
       chart: valkey
-      version: 0.11.0
+      version: 0.12.1
       sourceRef:
         kind: HelmRepository
         name: valkey
@@ -39,7 +39,7 @@ spec:
   values:
     fullnameOverride: valkey
     image:
-      tag: 8.1.10-alpine@sha256:d2e18f3410b6f616de1417f570fa55261af2898b9c5b2cfb6781ce2373ea43d1
+      tag: 8.1.13-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
     podSecurityContext:
       runAsNonRoot: true
       fsGroup: 1000

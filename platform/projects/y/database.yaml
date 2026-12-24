@@ -54,7 +54,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: mongodb
-          image: docker.io/library/mongo@sha256:4a0f30875898413139bec44c73c02a05fed172578de65b644dcdcee143ae7306
+          image: docker.io/library/mongo@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
           args:
             - mongod
             - --bind_ip_all

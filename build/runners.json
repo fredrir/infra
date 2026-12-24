@@ -2,8 +2,8 @@
   "schema": 2,
   "owner": "fredrir",
   "host": "infra-build-09",
-  "version": "2.337.0",
-  "sha256": "70920811a4f8ad4328818682bca5c6469c1c942fab52448868071d0063816613",
+  "version": "2.339.1",
+  "sha256": "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f",
   "labels": [
     "dagger-amd64",
     "infra-trusted"

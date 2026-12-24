@@ -39,7 +39,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/changed" ]; then
             printf 'changed=true\n' >> "$GITHUB_OUTPUT"
           fi
-      - uses: octo-sts/action@a48df0af0fefd5197a00306a77dd198cdf442a76
+      - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
         id: token
         if: steps.sync.outputs.changed == 'true'
         with:

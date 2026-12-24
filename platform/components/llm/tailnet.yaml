@@ -91,7 +91,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: tailscale
-          image: ghcr.io/tailscale/tailscale:v1.102.5@sha256:c507f3a2a6ab1cabd8d809b98edeb41edbd5c3fb6ad9632ffd098b4c7d0b4065
+          image: ghcr.io/tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
           imagePullPolicy: IfNotPresent
           env:
             - name: TS_KUBE_SECRET

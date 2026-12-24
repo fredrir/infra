@@ -116,7 +116,7 @@ jobs:
         if: github.repository != 'fredrir/infra' || inputs.release-cli
         with:
           root: .infra-build-recipe
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: inputs.cli-artifact != '' || (github.repository == 'fredrir/infra' && !inputs.release-cli)
         with:
           name: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}
@@ -396,7 +396,7 @@ jobs:
           TAG: ${{ inputs.verified-tag }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: infra ci tag-image
-      - uses: octo-sts/action@a48df0af0fefd5197a00306a77dd198cdf442a76
+      - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
         if: steps.affected.outputs.changed == 'true' && (inputs.deploy)
         id: deployment-token
         with:
@@ -419,7 +419,7 @@ jobs:
             ${{ steps.scanner-cache.outputs.path }}
             ${{ steps.scanner-cache.outputs.shared-path }}
           key: ${{ steps.scanner-restore.outputs.cache-primary-key }}
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: performance-${{ steps.affected.outputs.report-id || github.job }}-${{ github.run_attempt }}

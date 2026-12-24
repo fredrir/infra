@@ -23,7 +23,7 @@ jobs:
       group: rust-auto-tag-${{ github.repository }}
       cancel-in-progress: false
     steps:
-      - uses: octo-sts/action@a48df0af0fefd5197a00306a77dd198cdf442a76
+      - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
         id: token
         with:
           scope: ${{ github.repository }}
@@ -40,7 +40,7 @@ jobs:
           path: .infra
           persist-credentials: false
           sparse-checkout: build/release
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ needs.cli.outputs.artifact }}
           path: ${{ runner.temp }}/infra-cli

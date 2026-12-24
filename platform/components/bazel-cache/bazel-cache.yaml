@@ -79,7 +79,7 @@ spec:
             periodSeconds: 30
             failureThreshold: 4
         - name: filter
-          image: docker.io/library/nginx:1.30.5-alpine-slim@sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c
+          image: docker.io/library/nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
           command:
             - nginx
             - -e

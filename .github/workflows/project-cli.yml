@@ -51,7 +51,7 @@ jobs:
         run: |
           digest=$(sha256sum "$RUNNER_TEMP/infra-cli/infra" | cut -d' ' -f1)
           printf 'sha256=%s\nrevision=%s\nartifact=project-cli-%s-%s\n' "$digest" "$WORKFLOW_REVISION" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.bundle.outputs.artifact }}
           path: ${{ runner.temp }}/infra-cli

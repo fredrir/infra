@@ -16,8 +16,8 @@
       }
     },
     "bazel": {
-      "version": "9.2.0",
-      "sha256": "7668a95db1250f12c40407251e4e203b4ec8bf39bc495d2f485b2d8c99048694",
+      "version": "9.4.0",
+      "sha256": "f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685",
       "sources": {
         "version": "git+https://github.com/bazelbuild/bazel#{version}",
         "sha256": "https://github.com/bazelbuild/bazel/releases/download/{version}/bazel-{version}-linux-x86_64"
@@ -63,8 +63,8 @@
       }
     },
     "cargo-audit": {
-      "version": "0.22.2",
-      "sha256": "7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428",
+      "version": "0.23.0",
+      "sha256": "4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811",
       "sources": {
         "version": "git+https://github.com/rustsec/rustsec#cargo-audit/v{version}",
         "sha256": "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv{version}/cargo-audit-x86_64-unknown-linux-musl-v{version}.tgz"
@@ -80,8 +80,8 @@
       }
     },
     "cargo-nextest": {
-      "version": "0.9.145",
-      "sha256": "cd3c85194e8b28ad26676d287f41f0d6b4d456cef5bd94700def5dea8e328883",
+      "version": "0.9.154",
+      "sha256": "20e8811cceb5e48aadaec635b5f8429933d358ab701891f2eebb31a8e1c080a1",
       "sources": {
         "version": "git+https://github.com/nextest-rs/nextest#cargo-nextest-{version}",
         "sha256": "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-musl.tar.gz"
@@ -97,8 +97,8 @@
       }
     },
     "cargo-zigbuild": {
-      "version": "0.23.4",
-      "sha256": "9e3cf73485edbd45905c8aadbc0fdf869c7ddc3848f0c898229f2680db52e44b",
+      "version": "0.25.1",
+      "sha256": "20a4b392889ff06823585df5df214db0ba10d083763efe2aa52f097f3fbb6715",
       "sources": {
         "version": "git+https://github.com/rust-cross/cargo-zigbuild#v{version}",
         "sha256": "https://github.com/rust-cross/cargo-zigbuild/releases/download/v{version}/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz"
@@ -249,7 +249,7 @@
       }
     },
     "rust": {
-      "version": "1.98.1",
+      "version": "1.101.0",
       "sources": {
         "version": "git+https://github.com/rust-lang/rust#{version}"
       },
@@ -275,8 +275,8 @@
       }
     },
     "rustup": {
-      "version": "1.29.1",
-      "sha256": "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71",
+      "version": "1.29.4",
+      "sha256": "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13",
       "sources": {
         "version": "git+https://github.com/rust-lang/rustup#{version}",
         "sha256": "https://static.rust-lang.org/rustup/archive/{version}/x86_64-unknown-linux-gnu/rustup-init"
@@ -288,8 +288,8 @@
       }
     },
     "sccache": {
-      "version": "0.18.0",
-      "sha256": "45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89",
+      "version": "0.23.0",
+      "sha256": "14a7dbbc66390341a5107c442d01e2c79b384d9730eaa5e480c7fbb75133fecb",
       "sources": {
         "version": "git+https://github.com/mozilla/sccache#v{version}",
         "sha256": "https://github.com/mozilla/sccache/releases/download/v{version}/sccache-v{version}-x86_64-unknown-linux-musl.tar.gz"
@@ -333,8 +333,8 @@
       }
     },
     "zig": {
-      "version": "0.16.0",
-      "sha256": "9fcda73f62b851dd72a54b710ad40a209896db14cfb13649e62191243556342b",
+      "version": "0.17.1",
+      "sha256": "ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54",
       "sources": {
         "version": "https://pypi.org/simple/ziglang/#ziglang-{version}-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl",
         "sha256": "https://files.pythonhosted.org/packages/py3/z/ziglang/ziglang-{version}-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl"
@@ -352,8 +352,8 @@
   },
   "hosts": {
     "actions-runner": {
-      "version": "2.337.0",
-      "sha256": "70920811a4f8ad4328818682bca5c6469c1c942fab52448868071d0063816613",
+      "version": "2.339.1",
+      "sha256": "54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f",
       "sources": {
         "version": "git+https://github.com/actions/runner#v{version}",
         "sha256": "https://github.com/actions/runner/releases/download/v{version}/actions-runner-linux-x64-{version}.tar.gz"
@@ -365,8 +365,8 @@
       }
     },
     "build-vm-image": {
-      "version": "20260911",
-      "sha256": "612b2c0cc1bc413a6cb8c38fd611794caf0f2b436c50013d8b3794db12ad7354",
+      "version": "20261215",
+      "sha256": "8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757",
       "sources": {
         "version": "https://cloud-images.ubuntu.com/noble/#href=\"{version}/\"",
         "sha256": "https://cloud-images.ubuntu.com/noble/{version}/SHA256SUMS#{sha256} *noble-server-cloudimg-amd64.img"
@@ -379,8 +379,8 @@
       }
     },
     "dev-host-image": {
-      "version": "20260918",
-      "sha256": "4908fb59ccd4e87ae4e8e973b7ef56f535448eacb24a87fd787270c0048987bc",
+      "version": "20261212",
+      "sha256": "3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0",
       "sources": {
         "version": "https://cloud-images.ubuntu.com/releases/26.04/#href=\"release-{version}/\"",
         "sha256": "https://cloud-images.ubuntu.com/releases/26.04/release-{version}/SHA256SUMS#{sha256} *ubuntu-26.04-server-cloudimg-amd64.img"
@@ -407,10 +407,10 @@
       }
     },
     "gvisor": {
-      "version": "20260907.0",
-      "sha256": "81416511897ab8abd4e723d66823c5b0461a2ee3311cfa70d152404ef9b860cf",
-      "runsc_sha256": "3e0df2fa28f6ff5430b004f92573b81b75f442f78c780e0c85fdf6c2d572817a",
-      "shim_sha256": "ab441cda2625eee7324a5f991b22852724fdd9144ac3ffaf3aac492dc9e46737",
+      "version": "20261224.0",
+      "sha256": "be511e7dd51b981c9510ffe35afc4978c2ebd1fd6777c56eac3d6435e988a3cb",
+      "runsc_sha256": "3e8ef96229c99a5a4588669c9c06083e00f706c7c8439986a99c88a5d6498122",
+      "shim_sha256": "275897c132031bbd4aa6bee0a098542149eee49eaab2e504971604cda9c1a1bd",
       "sources": {
         "version": "git+https://github.com/google/gvisor#release-{version}",
         "sha256": "https://github.com/google/gvisor/releases/download/release-{version}/gvisor-x86_64.tar.bz2",
@@ -428,11 +428,11 @@
       }
     },
     "k3s": {
-      "version": "1.36.3",
-      "install_sha256": "46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad",
-      "sha256": "2f98a9f8fe5782479ee2d54e70a1b10a7f6fd4cae8d38ed3098452dc6eed76b5",
-      "sha256_arm64": "c9a209103f480f163b7c6a56f00862b4481927b284dc29a3716bb70d886691a8",
-      "image": "sha256:d0f79175794edd9694b4a12bafc5c52ae1977369a2f7cf256264e7bd2dae0be9",
+      "version": "1.37.4",
+      "install_sha256": "ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b",
+      "sha256": "ad6b0a993104a25431e33689048daa021c446e0dbe084da22ab3efe4cea65107",
+      "sha256_arm64": "01b36617b995c4f796072a711c52eb82631cb7340e0de07884b80ff6125118f0",
+      "image": "sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a",
       "sources": {
         "version": "git+https://github.com/k3s-io/k3s#v{version}+k3s1",
         "install_sha256": "https://raw.githubusercontent.com/k3s-io/k3s/v{version}+k3s1/install.sh",
@@ -453,8 +453,8 @@
       }
     },
     "node-exporter": {
-      "version": "1.12.1",
-      "sha256": "b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63",
+      "version": "1.13.1",
+      "sha256": "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477",
       "sources": {
         "version": "git+https://github.com/prometheus/node_exporter#v{version}",
         "sha256": "https://github.com/prometheus/node_exporter/releases/download/v{version}/node_exporter-{version}.linux-amd64.tar.gz"
@@ -488,10 +488,10 @@
       }
     },
     "age": {
-      "version": "1.3.2",
+      "version": "1.4.0",
       "url": "https://github.com/FiloSottile/age/releases/download/v{version}/age-v{version}-linux-amd64.tar.gz",
-      "sha256": "cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10",
-      "source_sha256": "b07c28c6c4bdafa272073a310b75bc22c49da8904585a89c30e5ca4233e63843",
+      "sha256": "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd",
+      "source_sha256": "9f0d15f26b5cc6c8f5770ba7442c3d42196eb8a10f9ac136c8dae06408a74a72",
       "sources": {
         "source_sha256": "https://codeload.github.com/FiloSottile/age/tar.gz/refs/tags/v{version}"
       },
@@ -579,17 +579,17 @@
       }
     },
     "git-cliff": {
-      "version": "2.14.1",
+      "version": "2.14.2",
       "url": "https://github.com/orhun/git-cliff/releases/download/v{version}/git-cliff-{version}-x86_64-unknown-linux-musl.tar.gz",
-      "sha256": "cba6ae86f0a4205784eed8ef049fe53c904138806e33a1bda2e25026b17198eb",
+      "sha256": "fa21e2fc70046fcfd0e43e5e4613873ab799aff3d9dc8559c00d31b270e417d0",
       "binaries": {
         "git-cliff": "git-cliff-{version}/git-cliff"
       }
     },
     "goreleaser": {
-      "version": "2.18.2",
+      "version": "2.20.7",
       "url": "https://github.com/goreleaser/goreleaser/releases/download/v{version}/goreleaser_Linux_x86_64.tar.gz",
-      "sha256": "0a96edc9d9bc594e4a41cc4d59467c182062910ab24d9d1f6dd7b667d32606d3",
+      "sha256": "64e922d54505a8ac65e01b8d494833092c28310c49f4601a41a9d5bc7cda8553",
       "binaries": {
         "goreleaser": "goreleaser"
       }
@@ -615,9 +615,9 @@
       }
     },
     "hyperfine": {
-      "version": "1.20.0",
+      "version": "1.21.0",
       "url": "https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-unknown-linux-musl.tar.gz",
-      "sha256": "3285ec7959285288137043dd81dce0dde056227018a8277532d9a364b4f03c2b",
+      "sha256": "2c64127c1a0fc3bc58e365060b4d8a09e4632082e4dea843b8e4afb6a7b09f36",
       "binaries": {
         "hyperfine": "hyperfine-v{version}-x86_64-unknown-linux-musl/hyperfine"
       }
@@ -631,9 +631,9 @@
       }
     },
     "kubectl": {
-      "version": "1.36.3",
+      "version": "1.38.0",
       "url": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl",
-      "sha256": "ebbd080e7c2e275093b55915722043257eb24004363e20acb3c4d71919f88336",
+      "sha256": "1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd",
       "sources": {
         "version": "git+https://github.com/kubernetes/kubernetes#v{version}"
       },
@@ -661,9 +661,9 @@
       }
     },
     "nfpm": {
-      "version": "2.47.0",
+      "version": "2.49.2",
       "url": "https://github.com/goreleaser/nfpm/releases/download/v{version}/nfpm_{version}_Linux_x86_64.tar.gz",
-      "sha256": "0660ca602b2d2d2ae4781a06c692b3eeb9d437ffea05b831d76e41f4a3188783",
+      "sha256": "494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15",
       "binaries": {
         "nfpm": "nfpm"
       }
@@ -741,25 +741,25 @@
       }
     },
     "trivy": {
-      "version": "0.74.0",
+      "version": "0.77.0",
       "url": "https://github.com/aquasecurity/trivy/releases/download/v{version}/trivy_{version}_Linux-64bit.tar.gz",
-      "sha256": "2ae6fe3ee734b7fdf11335663e18c75ea12dccc76062f09f164a3b0f8be4371a",
+      "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
       "binaries": {
         "trivy": "trivy"
       }
     },
     "uv": {
-      "version": "0.12.17",
+      "version": "0.14.0",
       "url": "https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-gnu.tar.gz",
-      "sha256": "fa82fd8dde8e8eefdecada6aa0889666556cfceb690d06e0c3bca49eb3070a63",
+      "sha256": "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9",
       "binaries": {
         "uv": "uv-x86_64-unknown-linux-gnu/uv"
       }
     },
     "yq": {
-      "version": "4.53.6",
+      "version": "4.55.1",
       "url": "https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64",
-      "sha256": "c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385",
+      "sha256": "6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9",
       "binaries": {
         "yq": ""
       }
@@ -781,8 +781,8 @@
     },
     "alloy": {
       "name": "docker.io/grafana/alloy",
-      "version": "v1.19.2",
-      "digest": "sha256:b8ec653c44235fbe910879145dac3597d66b0aaecf60bcbbe82580767771a839",
+      "version": "v1.23.0",
+      "digest": "sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
       "pins": {
         "platform/components/observability/alloy.yaml": [
           "tag: {version}\n      digest: {digest}"
@@ -791,13 +791,13 @@
     },
     "alpine": {
       "name": "docker.io/library/alpine",
-      "version": "3.24.4",
-      "digest": "sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+      "version": "3.25.1",
+      "digest": "sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
     },
     "alpine-ecr": {
       "name": "public.ecr.aws/docker/library/alpine",
-      "version": "3.24",
-      "digest": "sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b"
+      "version": "3.25",
+      "digest": "sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
     },
     "bazel-remote": {
       "name": "docker.io/buchgr/bazel-remote-cache",
@@ -812,43 +812,43 @@
     "buildpack-deps": {
       "name": "public.ecr.aws/docker/library/buildpack-deps",
       "version": "trixie-curl",
-      "digest": "sha256:04907bdd423bdac4bdf6b7ce84562eea9f75916b55be1fa279b271879f116802"
+      "digest": "sha256:0ef1f7985094f84de459839374fcab108f9d03dd4b324b68bdc6daf7a7905f4c"
     },
     "bun": {
       "name": "docker.io/oven/bun",
-      "version": "1.4.2-slim",
-      "digest": "sha256:cb3bbbb08e13a4a2ff400f24c7a2a1d5efa83f6ef8544d52d95a519631e2fc61"
+      "version": "1.5.0-slim",
+      "digest": "sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d"
     },
     "cloudflared": {
       "name": "docker.io/cloudflare/cloudflared",
-      "version": "2026.9.1",
-      "digest": "sha256:b269e8abd07a5bf6f3f4be65d5050b2174eca89c56a0241a8ff32a16aec454e4"
+      "version": "2026.12.2",
+      "digest": "sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4"
     },
     "debian": {
       "name": "public.ecr.aws/docker/library/debian",
       "version": "12",
-      "digest": "sha256:6ebd97fa83deb272194a2cf015b3d26a4d538e9ad3a7a79d544c8af5b0a01443"
+      "digest": "sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6"
     },
     "dockerfile": {
       "name": "docker.io/docker/dockerfile",
       "version": "1",
-      "digest": "sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e"
+      "digest": "sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183"
     },
     "eclipse-temurin": {
       "name": "docker.io/library/eclipse-temurin",
       "untagged": true,
-      "version": "25.0.4.1_1-jdk",
-      "digest": "sha256:8c0a84ea11c8f6ed52600fc19f1040121f2a162998e9f50a5faebbbad9172dcc"
+      "version": "25.0.5.1_2-jdk",
+      "digest": "sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677"
     },
     "fedora": {
       "name": "docker.io/library/fedora",
       "version": "44",
-      "digest": "sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80"
+      "digest": "sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e"
     },
     "grafana": {
       "name": "docker.io/grafana/grafana",
-      "version": "13.2.1",
-      "digest": "sha256:f772d434e8fab0049deb2b1b30abd43342bcfca1537614aa8d36080232cf4283",
+      "version": "13.4.1",
+      "digest": "sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7",
       "pins": {
         "platform/components/observability/monitoring.yaml": [
           "tag: {version}\n        sha: {hex}"
@@ -857,29 +857,29 @@
     },
     "haproxy": {
       "name": "docker.io/library/haproxy",
-      "version": "3.4.6-alpine",
-      "digest": "sha256:7af8255207ee9964ccb4eec8ce4b7a40b777769665e3ae83897fb01b24d8a43a",
+      "version": "3.4.10-alpine",
+      "digest": "sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388",
       "allow": "[0-9]+\\.[0-9]*[02468]\\..*"
     },
     "imgproxy": {
       "name": "ghcr.io/imgproxy/imgproxy",
-      "version": "v4.0.22",
-      "digest": "sha256:b2953f6a7417be7e8a88819da9d3428270ca942cff280f8e143406fb5f962ed0"
+      "version": "v4.0.28",
+      "digest": "sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae"
     },
     "litellm": {
       "name": "ghcr.io/berriai/litellm",
-      "version": "v1.104.0",
-      "digest": "sha256:625981c83410a3ea68eb0697590a57ec1d764d634514d54fa5db0591077ee839"
+      "version": "v1.115.0",
+      "digest": "sha256:985c86adab944dc7d8dc88ff8a1b8d325c221b196c965ab1747f29eb5a33fc07"
     },
     "llama-cpp": {
       "name": "ghcr.io/ggml-org/llama.cpp",
       "version": "server",
-      "digest": "sha256:559ac229adefe0f7e2d4e32f5222f26927b6bb8ba44b9db08e2544afebf41984"
+      "digest": "sha256:51eedc876589a6ac3f0d99b62aa37a538250801c3045e9fdf344cd3c3bdd63fe"
     },
     "loki": {
       "name": "docker.io/grafana/loki",
-      "version": "3.7.7",
-      "digest": "sha256:d70e4659623f3e109af669cae76fe2a5dd5be54e2298fe8aed380d982fbc2500",
+      "version": "3.7.11",
+      "digest": "sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
       "pins": {
         "platform/components/observability/loki.yaml": [
           "tag: {version}\n        digest: {digest}"
@@ -889,14 +889,14 @@
     "mongo": {
       "name": "docker.io/library/mongo",
       "untagged": true,
-      "version": "8.0.30",
-      "digest": "sha256:4a0f30875898413139bec44c73c02a05fed172578de65b644dcdcee143ae7306",
+      "version": "8.0.40",
+      "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
       "allow": "8\\.0\\..*"
     },
     "nginx": {
       "name": "docker.io/library/nginx",
-      "version": "1.30.5-alpine-slim",
-      "digest": "sha256:32463212baf0e7d91aded2e9b843a4f2b9e017804b8c9d5bae7b51dcef64389c",
+      "version": "1.30.9-alpine-slim",
+      "digest": "sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
       "allow": "[0-9]+\\.[0-9]*[02468]\\..*"
     },
     "node": {
@@ -907,8 +907,8 @@
     },
     "node-local-dns": {
       "name": "registry.k8s.io/dns/k8s-dns-node-cache",
-      "version": "1.26.8",
-      "digest": "sha256:bc6e64e2c85956af2fcc0aa720086410d41b4f31f378c9a92646fecc85cd4739"
+      "version": "1.27.1",
+      "digest": "sha256:6748acde83ac08626a27a554da5364e8cac64bc950c6a1b6b939a3d27b364ae7"
     },
     "node-slim": {
       "name": "docker.io/library/node",
@@ -917,24 +917,24 @@
     },
     "opensuse-leap": {
       "name": "registry.opensuse.org/opensuse/leap",
-      "version": "16.0",
-      "digest": "sha256:6a8998a33df6164d29d545c1bb8d9dd5a3595206d993b1a43c54de9aa33d8feb"
+      "version": "16.1",
+      "digest": "sha256:807c64fd7c6629bf17171bcaa19b1fe537ee4e06ca5fc56d60a433ec4ec67a41"
     },
     "postgres": {
       "name": "docker.io/library/postgres",
       "untagged": true,
-      "version": "17.10-alpine3.24",
-      "digest": "sha256:af194ccf3e2d7fe367012c7b88ce8b816c5c889b18a5b316799a1f0d7eac746a"
+      "version": "17.12-alpine3.25",
+      "digest": "sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
     },
     "postgres-bookworm": {
       "name": "docker.io/library/postgres",
       "version": "17-bookworm",
-      "digest": "sha256:639ab7ceb90e13123085b741fb31ef493fba25463002f6da665352e7b534b652"
+      "digest": "sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8"
     },
     "prometheus": {
       "name": "docker.io/prom/prometheus",
-      "version": "v3.13.2",
-      "digest": "sha256:508729e0e2d18e11fd742a5a5ca70e557b940a93948c3c95fd0123a6fd538b69",
+      "version": "v3.17.0",
+      "digest": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
       "pins": {
         "platform/components/observability/monitoring.yaml": [
           "tag: {version}\n          sha: {hex}"
@@ -943,35 +943,35 @@
     },
     "python": {
       "name": "docker.io/library/python",
-      "version": "3.14.8-slim-bookworm",
-      "digest": "sha256:48b13b003dda20b16f9442b8475aa05fe21bf6579a8c881db92ffb4d8fd20f83",
+      "version": "3.14.11-slim-bookworm",
+      "digest": "sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85",
       "allow": "3\\.14\\..*"
     },
     "rockylinux": {
       "name": "quay.io/rockylinux/rockylinux",
       "version": "9",
-      "digest": "sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f"
+      "digest": "sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4"
     },
     "rust": {
       "name": "docker.io/library/rust",
       "untagged": true,
-      "version": "1.97.1-slim-bookworm",
-      "digest": "sha256:2775a09d208ff0d7c1f50490c45b62db929e87ba1dcbc3f2132ac71a704bcdd3"
+      "version": "1.100.1-slim-bookworm",
+      "digest": "sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a"
     },
     "seaweedfs": {
       "name": "docker.io/chrislusf/seaweedfs",
-      "version": "4.47",
-      "digest": "sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882"
+      "version": "4.59",
+      "digest": "sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef"
     },
     "tailscale": {
       "name": "ghcr.io/tailscale/tailscale",
-      "version": "v1.102.5",
-      "digest": "sha256:c507f3a2a6ab1cabd8d809b98edeb41edbd5c3fb6ad9632ffd098b4c7d0b4065"
+      "version": "v1.106.6",
+      "digest": "sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45"
     },
     "tempo": {
       "name": "docker.io/grafana/tempo",
-      "version": "3.0.3",
-      "digest": "sha256:0296560ac66f8a3600d7fb3014a52c189d4d9c3549ad6ff441bf2409855d68d5",
+      "version": "3.1.2",
+      "digest": "sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731",
       "pins": {
         "platform/components/observability/tempo.yaml": [
           "tag: {version}@{digest}"
@@ -981,7 +981,7 @@
     "ubuntu-jammy": {
       "name": "public.ecr.aws/docker/library/ubuntu",
       "version": "22.04",
-      "digest": "sha256:829f6df217bcbae2b371026e81711d1a787c61b2967ad09d015063663ebafbf7",
+      "digest": "sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f",
       "allow": "22\\.04",
       "pins": {
         "internal/packages/pipeline.go": [
@@ -992,7 +992,7 @@
     "ubuntu-noble": {
       "name": "public.ecr.aws/docker/library/ubuntu",
       "version": "24.04",
-      "digest": "sha256:69cecf4bbf72d2d44a9eef1b71fb98c7fb973d78af11399deccef19beb008ad9",
+      "digest": "sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
       "allow": "24\\.04",
       "pins": {
         "internal/packages/pipeline.go": [
@@ -1002,8 +1002,8 @@
     },
     "uv": {
       "name": "ghcr.io/astral-sh/uv",
-      "version": "0.12.20",
-      "digest": "sha256:100047e74f30778ab704942321a09750d6158739573ff58bf3924085cc6cd2d8",
+      "version": "0.14.0",
+      "digest": "sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f",
       "pins": {
         ".github/workflows/project-dependencies.yml": [
           "version: {version}"
@@ -1012,8 +1012,8 @@
     },
     "valkey": {
       "name": "docker.io/valkey/valkey",
-      "version": "8.1.10-alpine",
-      "digest": "sha256:d2e18f3410b6f616de1417f570fa55261af2898b9c5b2cfb6781ce2373ea43d1",
+      "version": "8.1.13-alpine",
+      "digest": "sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1",
       "pins": {
         "platform/projects/llunde/valkey.yaml": [
           "tag: {version}@{digest}"
@@ -1024,39 +1024,39 @@
   "charts": {
     "alloy": {
       "repository": "https://grafana.github.io/helm-charts",
-      "version": "1.12.1"
+      "version": "1.17.0"
     },
     "cert-manager": {
       "repository": "https://charts.jetstack.io",
-      "version": "v1.21.2"
+      "version": "v1.22.0"
     },
     "gha-runner-scale-set": {
       "repository": "oci://ghcr.io/actions/actions-runner-controller-charts",
-      "version": "0.14.2"
+      "version": "0.15.1"
     },
     "gha-runner-scale-set-controller": {
       "repository": "oci://ghcr.io/actions/actions-runner-controller-charts",
-      "version": "0.14.2"
+      "version": "0.15.1"
     },
     "kube-prometheus-stack": {
       "repository": "https://prometheus-community.github.io/helm-charts",
-      "version": "90.1.1"
+      "version": "90.2.0"
     },
     "loki": {
       "repository": "https://grafana-community.github.io/helm-charts",
-      "version": "18.13.0"
+      "version": "18.17.1"
     },
     "tempo": {
       "repository": "https://grafana-community.github.io/helm-charts",
-      "version": "3.0.0"
+      "version": "3.2.2"
     },
     "traefik": {
       "repository": "https://traefik.github.io/charts",
-      "version": "41.5.0"
+      "version": "41.7.1"
     },
     "valkey": {
       "repository": "https://valkey.io/valkey-helm/",
-      "version": "0.11.0"
+      "version": "0.12.1"
     }
   },
   "actions": {
@@ -1073,28 +1073,28 @@
       "revision": "3d3c42e5aac5ba805825da76410c181273ba90b1"
     },
     "actions/download-artifact": {
-      "version": "v8.0.1",
-      "revision": "3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c"
+      "version": "v8.0.2",
+      "revision": "9000827ccba6bdab643e8b6fd33ac0654aef8333"
     },
     "actions/setup-go": {
       "version": "v6.5.0",
       "revision": "924ae3a1cded613372ab5595356fb5720e22ba16"
     },
     "actions/upload-artifact": {
-      "version": "v7.0.1",
-      "revision": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+      "version": "v7.0.2",
+      "revision": "cf430e030ddbb5b0abf93d22962f4752f3646cd9"
     },
     "astral-sh/setup-uv": {
-      "version": "v10.2.0",
-      "revision": "c18668ad3cf93ea998bef934396af7bb5c839dc7"
+      "version": "v10.4.2",
+      "revision": "36300bab3f61b84e19f32b6bd26b7897f3c7e951"
     },
     "octo-sts/action": {
       "version": "main",
-      "revision": "a48df0af0fefd5197a00306a77dd198cdf442a76"
+      "revision": "fe23f0a967928f8663833226426540d43551608f"
     },
     "rust-lang/crates-io-auth-action": {
-      "version": "v1.0.5",
-      "revision": "c6f97d42243bad5fab37ca0427f495c86d5b1a18"
+      "version": "v1.0.6",
+      "revision": "3268eb413133e2960fa4ae0e963ca76380c54cd9"
     },
     "tailscale/github-action": {
       "version": "v4.1.2",
@@ -1104,13 +1104,13 @@
   },
   "providers": {
     "cloudflare/cloudflare": {
-      "version": "5.25.0"
+      "version": "5.30.0"
     },
     "hashicorp/aws": {
       "version": "5.100.0"
     },
     "hetznercloud/hcloud": {
-      "version": "1.69.0"
+      "version": "1.72.0"
     }
   }
 }

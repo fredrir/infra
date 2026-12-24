@@ -29,9 +29,9 @@ var PublicAPK []byte
 //go:embed assets/aur_known_hosts
 var AURKnownHosts []byte
 
-const aptBuilder = "public.ecr.aws/docker/library/buildpack-deps:trixie-curl@sha256:04907bdd423bdac4bdf6b7ce84562eea9f75916b55be1fa279b271879f116802"
-const rpmBuilder = "docker.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80"
-const apkBuilder = "public.ecr.aws/docker/library/alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b"
+const aptBuilder = "public.ecr.aws/docker/library/buildpack-deps:trixie-curl@sha256:0ef1f7985094f84de459839374fcab108f9d03dd4b324b68bdc6daf7a7905f4c"
+const rpmBuilder = "docker.io/library/fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e"
+const apkBuilder = "public.ecr.aws/docker/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
 
 type PipelineOptions struct {
 	Root, Temporary, Binary string
@@ -144,12 +144,12 @@ func linuxBinary(path string) (string, error) {
 type SmokeTarget struct{ Image, Format string }
 
 func SmokeTargets(scope string) ([]SmokeTarget, error) {
-	targets := []SmokeTarget{{"public.ecr.aws/docker/library/debian:12@sha256:6ebd97fa83deb272194a2cf015b3d26a4d538e9ad3a7a79d544c8af5b0a01443", "deb"}, {rpmBuilder, "rpm"}, {apkBuilder, "apk"}}
+	targets := []SmokeTarget{{"public.ecr.aws/docker/library/debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6", "deb"}, {rpmBuilder, "rpm"}, {apkBuilder, "apk"}}
 	switch scope {
 	case "quick":
 		return targets, nil
 	case "full":
-		return append(targets, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:22.04@sha256:829f6df217bcbae2b371026e81711d1a787c61b2967ad09d015063663ebafbf7", "deb"}, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:24.04@sha256:69cecf4bbf72d2d44a9eef1b71fb98c7fb973d78af11399deccef19beb008ad9", "deb"}, SmokeTarget{"quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "rpm"}, SmokeTarget{"registry.opensuse.org/opensuse/leap:16.0@sha256:6a8998a33df6164d29d545c1bb8d9dd5a3595206d993b1a43c54de9aa33d8feb", "rpm"}), nil
+		return append(targets, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f", "deb"}, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09", "deb"}, SmokeTarget{"quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4", "rpm"}, SmokeTarget{"registry.opensuse.org/opensuse/leap:16.1@sha256:807c64fd7c6629bf17171bcaa19b1fe537ee4e06ca5fc56d60a433ec4ec67a41", "rpm"}), nil
 	default:
 		return nil, fmt.Errorf("unknown smoke scope %q", scope)
 	}

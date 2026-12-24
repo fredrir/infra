@@ -87,7 +87,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: haproxy
-          image: docker.io/library/haproxy:3.4.6-alpine@sha256:7af8255207ee9964ccb4eec8ce4b7a40b777769665e3ae83897fb01b24d8a43a
+          image: docker.io/library/haproxy:3.4.10-alpine@sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

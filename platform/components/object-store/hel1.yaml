@@ -56,7 +56,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: server
-          image: docker.io/chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882
+          image: docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
           command:
             - /bin/sh
             - /etc/seaweedfs/entrypoint/weed.sh
@@ -236,7 +236,7 @@ spec:
               scheme: HTTPS
             periodSeconds: 10
         - name: admin
-          image: docker.io/chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882
+          image: docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
           command:
             - /bin/sh
             - /etc/seaweedfs/entrypoint/weed.sh
@@ -291,7 +291,7 @@ spec:
             - name: admin
               mountPath: /admin
         - name: worker
-          image: docker.io/chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882
+          image: docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
           command:
             - /bin/sh
             - /etc/seaweedfs/entrypoint/weed.sh
@@ -339,7 +339,7 @@ spec:
             - name: worker
               mountPath: /work
         - name: meta-backup
-          image: docker.io/chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882
+          image: docker.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
           command:
             - /bin/sh
             - /etc/seaweedfs/entrypoint/weed.sh

@@ -37,9 +37,9 @@ jobs:
           key: infra-bazel-repository-v1-${{ hashFiles('build/toolchain.json', 'MODULE.bazel.lock', 'go.sum') }}
       - name: Install pinned Bazel
         env:
-          BAZEL_SHA256: 7668a95db1250f12c40407251e4e203b4ec8bf39bc495d2f485b2d8c99048694
+          BAZEL_SHA256: f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685
         run: |
-          curl --fail --location --retry 3 https://github.com/bazelbuild/bazel/releases/download/9.2.0/bazel-9.2.0-linux-x86_64 --output "$RUNNER_TEMP/bazel"
+          curl --fail --location --retry 3 https://github.com/bazelbuild/bazel/releases/download/9.4.0/bazel-9.4.0-linux-x86_64 --output "$RUNNER_TEMP/bazel"
           printf '%s  %s\n' "$BAZEL_SHA256" "$RUNNER_TEMP/bazel" | sha256sum --check --strict
           chmod 755 "$RUNNER_TEMP/bazel"
       - name: Build platform binary
@@ -71,7 +71,7 @@ jobs:
         run: |
           chmod 755 "$RUNNER_TEMP/release/infra-linux-amd64"
           "$RUNNER_TEMP/release/infra-linux-amd64" pipeline check-fast --local --read-only-cache --bazel "$RUNNER_TEMP/bazel" --report-dir "$RUNNER_TEMP/check-reports"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cli-release-${{ matrix.platform }}
           path: ${{ runner.temp }}/release/*
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: cli-release-*
           path: ${{ runner.temp }}/release

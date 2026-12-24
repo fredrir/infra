@@ -84,9 +84,9 @@ jobs:
       - name: Install pinned Bazel
         if: steps.cached.outputs.hit != 'true'
         env:
-          BAZEL_SHA256: 7668a95db1250f12c40407251e4e203b4ec8bf39bc495d2f485b2d8c99048694
+          BAZEL_SHA256: f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685
         run: |
-          curl --fail --location --retry 3 https://github.com/bazelbuild/bazel/releases/download/9.2.0/bazel-9.2.0-linux-x86_64 --output "$RUNNER_TEMP/bazel"
+          curl --fail --location --retry 3 https://github.com/bazelbuild/bazel/releases/download/9.4.0/bazel-9.4.0-linux-x86_64 --output "$RUNNER_TEMP/bazel"
           printf '%s  %s\n' "$BAZEL_SHA256" "$RUNNER_TEMP/bazel" | sha256sum --check --strict
           chmod 755 "$RUNNER_TEMP/bazel"
       - name: Build CLI
@@ -122,7 +122,7 @@ jobs:
           test "$(cat "$RUNNER_TEMP/infra-cli/inputs")" = "$INPUT_DIGEST"
           printf '%s  %s\n' "$(cat "$RUNNER_TEMP/infra-cli/sha256")" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
           printf 'sha256=%s\nrevision=%s\nartifact=infra-cli-%s-%s\n' "$(cat "$RUNNER_TEMP/infra-cli/sha256")" "$REVISION" "$REVISION" "$(cat /proc/sys/kernel/random/uuid)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.bundle.outputs.artifact }}
           path: ${{ runner.temp }}/infra-cli
@@ -150,7 +150,7 @@ jobs:
           root: .
       - name: Install artifact signer
         run: infra ci install-tools cosign
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ needs.build.outputs.artifact }}
           path: ${{ runner.temp }}/infra-cli
@@ -165,7 +165,7 @@ jobs:
         env:
           ARTIFACT: ${{ needs.build.outputs.artifact }}
         run: printf 'artifact=%s-signed\n' "$ARTIFACT" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.artifact.outputs.artifact }}
           path: ${{ runner.temp }}/infra-cli

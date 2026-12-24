@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: imgproxy
-          image: ghcr.io/imgproxy/imgproxy:v4.0.22@sha256:b2953f6a7417be7e8a88819da9d3428270ca942cff280f8e143406fb5f962ed0
+          image: ghcr.io/imgproxy/imgproxy:v4.0.28@sha256:ad2742dd009b8b19d4056b0caa2299ca1f89151edb3a6a8060e2e59555470cae
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

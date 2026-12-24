@@ -60,7 +60,7 @@ jobs:
         if: steps.changes.outputs.changed == 'true'
         with:
           go-version-file: go.mod
-      - uses: octo-sts/action@a48df0af0fefd5197a00306a77dd198cdf442a76
+      - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
         if: steps.changes.outputs.changed == 'true'
         id: release-token
         with:

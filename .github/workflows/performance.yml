@@ -61,7 +61,7 @@ jobs:
               for seconds, job, step in sorted(rows, reverse=True)[:15]:
                   summary.write(f'| {cell(job)} | {cell(step)} | {seconds:.0f} |\n')
           PY
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workflow-performance-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
           path: ${{ runner.temp }}/workflow-performance.json

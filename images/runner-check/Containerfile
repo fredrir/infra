@@ -80,11 +80,11 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     && rm -rf /src/yq /tmp/source.tar.gz
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     mkdir -p /src/age /out \
-    && curl --fail --silent --show-error --location --max-time 120 --output /tmp/source.tar.gz https://codeload.github.com/FiloSottile/age/tar.gz/refs/tags/v1.3.2 \
-    && printf '%s  %s\n' b07c28c6c4bdafa272073a310b75bc22c49da8904585a89c30e5ca4233e63843 /tmp/source.tar.gz | sha256sum --check --strict \
+    && curl --fail --silent --show-error --location --max-time 120 --output /tmp/source.tar.gz https://codeload.github.com/FiloSottile/age/tar.gz/refs/tags/v1.4.0 \
+    && printf '%s  %s\n' 9f0d15f26b5cc6c8f5770ba7442c3d42196eb8a10f9ac136c8dae06408a74a72 /tmp/source.tar.gz | sha256sum --check --strict \
     && tar -xzf /tmp/source.tar.gz --strip-components=1 -C /src/age \
     && cd /src/age \
-    && go build -trimpath -buildvcs=false -ldflags="-s -w -X main.Version=v1.3.2" -o /out/ ./cmd/age ./cmd/age-keygen \
+    && go build -trimpath -buildvcs=false -ldflags="-s -w -X main.Version=v1.4.0" -o /out/ ./cmd/age ./cmd/age-keygen \
     && rm -rf /src/age /tmp/source.tar.gz
 
 FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f

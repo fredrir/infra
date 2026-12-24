@@ -11,7 +11,7 @@ spec:
   chart:
     spec:
       chart: tempo
-      version: 3.0.0
+      version: 3.2.2
       sourceRef:
         kind: HelmRepository
         name: grafana-community
@@ -24,7 +24,7 @@ spec:
       retries: 3
   values:
     tempo:
-      tag: 3.0.3@sha256:0296560ac66f8a3600d7fb3014a52c189d4d9c3549ad6ff441bf2409855d68d5
+      tag: 3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
       resources:
         requests:
           cpu: 25m
