@@ -6,13 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/fredrir/infra/internal/dev"
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"github.com/spf13/cobra"
 )
 
@@ -66,6 +69,7 @@ func newDevCommand() *cobra.Command {
 			return json.NewEncoder(cmd.OutOrStdout()).Encode(report)
 		}}
 	render.Flags().StringVar(&project, "project", "", "Render one project under platform/projects")
+	_ = render.RegisterFlagCompletionFunc("project", fromRepository(dev.Projects))
 	render.Flags().StringVar(&out, "out", "", "Output file; - streams YAML to standard output")
 	diff := &cobra.Command{Use: "diff", Short: "Server-side dry-run of the local platform tree against the KUBECONFIG cluster", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -74,6 +78,7 @@ func newDevCommand() *cobra.Command {
 	engine := &cobra.Command{Use: "engine", Short: "Bounded local Dagger engines: build (engine role limits) and kata (Kata worker limits)", RunE: missingCommand}
 	var profile string
 	engine.PersistentFlags().StringVar(&profile, "profile", "build", "Engine profile: build or kata")
+	_ = engine.RegisterFlagCompletionFunc("profile", choices(slices.Sorted(maps.Keys(dev.EngineProfiles()))...))
 	engineOptions := func(cmd *cobra.Command) (dev.EngineOptions, error) {
 		selected, ok := dev.EngineProfiles()[profile]
 		if !ok {
@@ -126,6 +131,7 @@ func newDevCommand() *cobra.Command {
 	var clusterProfile string
 	var clusterTimeout time.Duration
 	cluster.PersistentFlags().StringVar(&clusterProfile, "profile", "minimal", "Kustomization profile: minimal or platform")
+	_ = cluster.RegisterFlagCompletionFunc("profile", choices(slices.Sorted(maps.Keys(dev.ClusterProfiles))...))
 	cluster.PersistentFlags().DurationVar(&clusterTimeout, "timeout", 5*time.Minute, "Readiness timeout per Kustomization")
 	clusterOptions := func(cmd *cobra.Command) dev.ClusterOptions {
 		return dev.ClusterOptions{State: dev.NewState(root), Runner: process.Runner{Stderr: cmd.ErrOrStderr()}, Profile: clusterProfile, Timeout: clusterTimeout, Log: cmd.ErrOrStderr()}
@@ -236,7 +242,7 @@ func newDevCommand() *cobra.Command {
 	benchGo := &cobra.Command{Use: "go [PACKAGE...]", Short: "Run Go benchmarks; benchstat against .cache/dev/bench/go-baseline.txt when present", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			output, err := dev.BenchGo(cmd.Context(), dev.BenchGoOptions{State: dev.NewState(root), Packages: args, Count: count, Stdout: cmd.OutOrStdout(), Log: cmd.ErrOrStderr()})
-			fmt.Fprintln(cmd.ErrOrStderr(), "Recorded:", output)
+			terminal.Step(cmd.ErrOrStderr(), "Recorded:", output)
 			return err
 		}}
 	benchGo.Flags().IntVar(&count, "count", 6, "Benchmark repetitions")

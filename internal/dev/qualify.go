@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 )
 
 type Suite struct {
@@ -105,7 +106,7 @@ func Qualify(ctx context.Context, opts QualifyOptions) error {
 		if err := builder.Run(ctx, "go", "build", "-trimpath", "-o", binary, "./cmd/infra"); err != nil {
 			return fmt.Errorf("build qualification binary: %w", err)
 		}
-		fmt.Fprintln(opts.Log, "Built:", binary)
+		terminal.Step(opts.Log, "Built:", binary)
 		env = append(env, suite.BinaryVariable+"="+binary)
 	}
 	if suite.Engine != "" {
@@ -121,7 +122,7 @@ func Qualify(ctx context.Context, opts QualifyOptions) error {
 		}
 	}
 	arguments := append([]string{"test", "-count=1", "-v", "-run", suite.Test, suite.Package}, opts.Args...)
-	fmt.Fprintln(opts.Log, "Suite:", suite.Name, strings.Join(arguments, " "))
+	terminal.Step(opts.Log, "Suite:", suite.Name, strings.Join(arguments, " "))
 	_, err = execute(ctx, opts.Runner, process.Options{Name: "go", Args: arguments, Env: env, Stdout: opts.Stdout, Stderr: opts.Stderr})
 	return err
 }

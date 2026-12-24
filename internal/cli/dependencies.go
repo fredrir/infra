@@ -11,6 +11,7 @@ import (
 
 	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"github.com/spf13/cobra"
 )
 
@@ -73,7 +74,7 @@ func newUpgradeCommand() *cobra.Command {
 			Options: synchronization(command), Client: &http.Client{Transport: transport}, Only: selected, Major: major, DryRun: dryRun,
 		})
 		for _, change := range changes {
-			fmt.Fprintln(command.OutOrStdout(), change)
+			fmt.Fprintln(command.OutOrStdout(), colorChange(terminal.For(command.OutOrStdout()), change))
 		}
 		return err
 	}}
@@ -81,4 +82,13 @@ func newUpgradeCommand() *cobra.Command {
 	command.Flags().BoolVar(&major, "major", false, "Cross major versions")
 	command.Flags().BoolVar(&dryRun, "dry-run", false, "Report without writing")
 	return command
+}
+
+func colorChange(colors terminal.Palette, change dependencies.Change) dependencies.Change {
+	if change.From != change.To {
+		change.To = colors.Paint(terminal.Green, change.To)
+	}
+	change.Dependency = colors.Paint(terminal.Cyan, change.Dependency)
+	change.Available = colors.Paint(terminal.Yellow, change.Available)
+	return change
 }

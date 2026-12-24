@@ -76,6 +76,7 @@ func newProjectCICommand() *cobra.Command {
 	plan.Flags().StringVar(&base, "base", os.Getenv("BASE"), "Previous source revision")
 	plan.Flags().StringVar(&output, "github-output", os.Getenv("GITHUB_OUTPUT"), "Workflow output file")
 	plan.Flags().StringVar(&purpose, "purpose", "checks", "Select checks or images")
+	plan.RegisterFlagCompletionFunc("purpose", choices("checks", "image-checks", "images"))
 	plan.Flags().BoolVar(&scheduled, "scheduled", os.Getenv("GITHUB_EVENT_NAME") == "schedule", "Include expensive scheduled checks")
 	var name, suite, report string
 	var capture bool

@@ -39,6 +39,8 @@ git diff --exit-code -- '*BUILD.bazel'
 | Bazel executable | `.bazelversion`, `build/toolchain.json` |
 | Dagger engine and build image | `build/toolchain.json` |
 | Command discovery | `infra --help`; `infra <command> --help` |
+| Shell completion | `source <(infra completion zsh)` after `compinit`; arguments come from the `Use` line of each command, names from the repository at `--root` |
+| Color | Help, errors, `infra dev` progress and `infra upgrade` changes on a terminal; JSON never; `NO_COLOR=1` disables, `FORCE_COLOR=1` keeps it through a pipe |
 | Human progress | Standard error |
 | Structured results | Standard output; command-specific JSON |
 | Build evidence | Result JSON, Bazel build events and timing profile |

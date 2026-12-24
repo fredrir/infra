@@ -16,6 +16,7 @@ import (
 	"github.com/fredrir/infra/internal/provenance"
 	"github.com/fredrir/infra/internal/reconcile"
 	"github.com/fredrir/infra/internal/reconciler"
+	"github.com/fredrir/infra/internal/terminal"
 	"github.com/spf13/cobra"
 )
 
@@ -46,6 +47,7 @@ func newReconcileCommand() *cobra.Command {
 		if action == "verify" {
 			child.Flags().StringVar(&scope, "scope", "", "cloud: without host access; full: also host plays in check mode")
 			child.MarkFlagRequired("scope")
+			child.RegisterFlagCompletionFunc("scope", choices(string(reconcile.ScopeCloud), string(reconcile.ScopeFull)))
 		}
 		child.RunE = func(cmd *cobra.Command, _ []string) (err error) {
 			runnerToken, publisherKeyFile := os.Getenv("GH_TOKEN"), os.Getenv("PUBLISHER_APP_PRIVATE_KEY_FILE")
@@ -236,7 +238,7 @@ func newRunCommand() *cobra.Command {
 		switch {
 		case decision.Run:
 			if err != nil {
-				fmt.Fprintln(cmd.ErrOrStderr(), "infra:", err)
+				fmt.Fprintln(cmd.ErrOrStderr(), terminal.For(cmd.ErrOrStderr()).Paint(terminal.Red, "infra:"), err)
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), decision.Reason)
 			return nil

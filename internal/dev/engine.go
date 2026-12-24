@@ -12,6 +12,7 @@ import (
 	"github.com/fredrir/infra/internal/kata"
 	"github.com/fredrir/infra/internal/pipeline"
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 )
 
 const EngineName = "infra-dagger-dev"
@@ -131,7 +132,7 @@ func StartEngine(ctx context.Context, opts EngineOptions) (EngineStatus, error) 
 	if _, err := capture(ctx, opts.Runner, "docker", arguments...); err != nil {
 		return status, fmt.Errorf("start %s: %w", opts.Profile.Name, err)
 	}
-	fmt.Fprintln(opts.Log, "Started:", opts.Profile.Name, config.EngineImage)
+	terminal.Step(opts.Log, "Started:", opts.Profile.Name, config.EngineImage)
 	return InspectEngine(ctx, opts)
 }
 
@@ -161,13 +162,13 @@ func StopEngine(ctx context.Context, opts EngineOptions, volumes bool) error {
 			case <-time.After(100 * time.Millisecond):
 			}
 		}
-		fmt.Fprintln(opts.Log, "Stopped:", opts.Profile.Name)
+		terminal.Step(opts.Log, "Stopped:", opts.Profile.Name)
 	}
 	if volumes {
 		if _, err := capture(ctx, opts.Runner, "docker", "volume", "rm", opts.Profile.Volume()); err != nil && !absent(err) {
 			return err
 		}
-		fmt.Fprintln(opts.Log, "Removed:", opts.Profile.Volume())
+		terminal.Step(opts.Log, "Removed:", opts.Profile.Volume())
 	}
 	return nil
 }

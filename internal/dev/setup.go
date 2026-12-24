@@ -11,6 +11,7 @@ import (
 
 	"github.com/fredrir/infra/internal/ci"
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -54,7 +55,7 @@ func Setup(ctx context.Context, opts SetupOptions) error {
 	if err := opts.Runner.Run(ctx, "go", "build", "-o", binary, "./cmd/infra"); err != nil {
 		return fmt.Errorf("build infra: %w", err)
 	}
-	fmt.Fprintln(opts.Log, "Built:", binary)
+	terminal.Step(opts.Log, "Built:", binary)
 	if err := opts.Runner.Run(ctx, "git", "config", "core.hooksPath", ".githooks"); err != nil {
 		return fmt.Errorf("enable git hooks: %w", err)
 	}
@@ -84,7 +85,7 @@ func Setup(ctx context.Context, opts SetupOptions) error {
 	}
 	for _, tool := range Tools {
 		asset, _ := opts.Assets(tool.Name)
-		fmt.Fprintln(opts.Log, "Installed:", tool.Name, PinnedVersion(asset))
+		terminal.Step(opts.Log, "Installed:", tool.Name, PinnedVersion(asset))
 	}
 	uv := filepath.Join(opts.State.Tools(), "uv")
 	return opts.Runner.Run(ctx, uv, "sync", "--frozen", "--group", "ci", "--no-install-project")

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -176,7 +177,7 @@ func BenchRun(ctx context.Context, opts BenchOptions) (BenchSummary, error) {
 			arguments = append(arguments, "--setup", strings.ReplaceAll(scenario.Setup, "{infra}", binary))
 		}
 		arguments = append(arguments, "--", strings.Join(command, " "))
-		fmt.Fprintln(opts.Log, "Scenario:", scenario.Name, strings.Join(command, " "))
+		terminal.Step(opts.Log, "Scenario:", scenario.Name, strings.Join(command, " "))
 		if _, err := execute(ctx, opts.Runner, process.Options{Name: opts.tool("hyperfine"), Args: arguments, Env: env, Stdout: opts.Log, Stderr: opts.Log}); err != nil {
 			return summary, fmt.Errorf("scenario %s: %w", scenario.Name, err)
 		}
@@ -195,7 +196,7 @@ func BenchRun(ctx context.Context, opts BenchOptions) (BenchSummary, error) {
 			return summary, err
 		}
 	}
-	fmt.Fprintln(opts.Log, "Summary:", filepath.Join(directory, "summary.json"))
+	terminal.Step(opts.Log, "Summary:", filepath.Join(directory, "summary.json"))
 	for _, result := range summary.Results {
 		if result.Failed || result.BudgetExceeded {
 			err = errors.Join(err, fmt.Errorf("scenario %s failed or exceeded its budget", result.Name))
@@ -334,4 +335,13 @@ func BenchGo(ctx context.Context, opts BenchGoOptions) (string, error) {
 	}
 	_, err = opts.Stdout.Write(data)
 	return output, err
+}
+
+func ScenarioNames(root string) ([]string, error) {
+	scenarios, err := readScenarios(root)
+	names := make([]string, 0, len(scenarios))
+	for _, scenario := range scenarios {
+		names = append(names, scenario.Name)
+	}
+	return names, err
 }

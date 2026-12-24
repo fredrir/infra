@@ -33,7 +33,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.SetArgs(args)
-	root.CompletionOptions.DisableDefaultCmd = true
 	ci := &cobra.Command{Use: "ci", Short: "Continuous integration commands", RunE: missingCommand}
 	ci.AddCommand(newPlanImagesCommand(), newMeasureCommand(), newReadinessCommand(), newAffectedProjectCommand())
 	ci.AddCommand(newCheckBudgetCommand(), newMeasureCheckCommand())
@@ -49,6 +48,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	})
 	root.AddCommand(newReconcileCommand(), newKataCommand(), newPlatformCommand(), newArtifactCommand(), newOperationsCommand(), newDevCommand(), newPinnedDependenciesCommand(), newUpgradeCommand())
 	registerAutomationCommands(root, ci)
+	registerCompletions(root)
+	colorHelp(root)
 	return root.ExecuteContext(ctx)
 }
 

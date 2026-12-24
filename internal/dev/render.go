@@ -186,3 +186,12 @@ func inspectRender(path string) (int, []string, error) {
 	sort.Strings(names)
 	return documents, names, nil
 }
+
+func Projects(root string) ([]string, error) {
+	paths, err := filepath.Glob(filepath.Join(root, "platform", "projects", "*", "kustomization.yaml"))
+	names := make([]string, 0, len(paths))
+	for _, path := range paths {
+		names = append(names, filepath.Base(filepath.Dir(path)))
+	}
+	return names, err
+}

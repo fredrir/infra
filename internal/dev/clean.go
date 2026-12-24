@@ -2,11 +2,11 @@ package dev
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 )
 
 type CleanOptions struct {
@@ -36,6 +36,6 @@ func Clean(ctx context.Context, opts CleanOptions) error {
 	if err := os.RemoveAll(opts.State.Cache); err != nil {
 		return err
 	}
-	fmt.Fprintln(opts.Log, "Removed:", opts.State.Cache)
+	terminal.Step(opts.Log, "Removed:", opts.State.Cache)
 	return nil
 }

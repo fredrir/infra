@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"github.com/kdomanski/iso9660"
 	"go.yaml.in/yaml/v3"
 )
@@ -194,7 +195,7 @@ func HostsUp(ctx context.Context, opts HostsOptions) (HostsStatus, error) {
 		if err := opts.launch(ctx, spec, node, index, image, public, tokens); err != nil {
 			return HostsStatus{}, fmt.Errorf("%s: %w", node.Name, err)
 		}
-		fmt.Fprintln(opts.Log, "Started:", node.Name, "ssh -p", node.SSHPort)
+		terminal.Step(opts.Log, "Started:", node.Name, "ssh -p", node.SSHPort)
 	}
 	if err := opts.writeInventory(spec, key); err != nil {
 		return HostsStatus{}, err
@@ -225,7 +226,7 @@ func (opts HostsOptions) ensureImage(ctx context.Context, spec HostsSpec) (strin
 			return destination, nil
 		}
 	}
-	fmt.Fprintln(opts.Log, "Downloading:", spec.Image.URL)
+	terminal.Step(opts.Log, "Downloading:", spec.Image.URL)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, spec.Image.URL, nil)
 	if err != nil {
 		return "", err
@@ -446,7 +447,7 @@ func (opts HostsOptions) awaitSSH(ctx context.Context, spec HostsSpec) error {
 			output, err := capture(ctx, opts.Runner, "ssh-keyscan", "-T", "5", "-p", strconv.Itoa(node.SSHPort), "127.0.0.1")
 			if err == nil && strings.Contains(output, "ssh-") {
 				entries.WriteString(strings.TrimSpace(output) + "\n")
-				fmt.Fprintln(opts.Log, "Reachable:", node.Name)
+				terminal.Step(opts.Log, "Reachable:", node.Name)
 				break
 			}
 			if time.Now().After(deadline) {
@@ -471,7 +472,7 @@ func (opts HostsOptions) awaitSSH(ctx context.Context, spec HostsSpec) error {
 		if err != nil {
 			return fmt.Errorf("%s: cloud-init did not finish cleanly: %w", node.Name, err)
 		}
-		fmt.Fprintln(opts.Log, "Initialized:", node.Name)
+		terminal.Step(opts.Log, "Initialized:", node.Name)
 	}
 	return nil
 }
@@ -512,7 +513,7 @@ func HostsDown(ctx context.Context, opts HostsOptions, purge bool) error {
 				case <-time.After(500 * time.Millisecond):
 				}
 			}
-			fmt.Fprintln(opts.Log, "Stopped:", node.Name)
+			terminal.Step(opts.Log, "Stopped:", node.Name)
 		}
 		if err := os.Remove(filepath.Join(opts.dir(node.Name), "qemu.pid")); err != nil && !os.IsNotExist(err) {
 			return err
@@ -601,4 +602,22 @@ func HostsSSH(ctx context.Context, opts SSHOptions) error {
 		return err
 	}
 	return fmt.Errorf("unknown node %q", opts.Node)
+}
+
+func HostNames(root string) ([]string, error) {
+	spec, err := readHostsSpec(root)
+	names := make([]string, 0, len(spec.Nodes))
+	for _, node := range spec.Nodes {
+		names = append(names, node.Name)
+	}
+	return names, err
+}
+
+func Playbooks(root string) ([]string, error) {
+	paths, err := filepath.Glob(filepath.Join(root, "ansible", "*.yml"))
+	names := make([]string, 0, len(paths))
+	for _, path := range paths {
+		names = append(names, filepath.Base(path))
+	}
+	return names, err
 }

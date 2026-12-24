@@ -5,7 +5,10 @@ go_library(
     srcs = ["main.go"],
     importpath = "github.com/fredrir/infra/cmd/infra",
     visibility = ["//visibility:private"],
-    deps = ["//internal/cli"],
+    deps = [
+        "//internal/cli",
+        "//internal/terminal",
+    ],
 )
 
 go_binary(

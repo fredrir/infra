@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/fredrir/infra/internal/cli"
+	"github.com/fredrir/infra/internal/terminal"
 )
 
 func main() {
@@ -16,7 +17,7 @@ func main() {
 	defer stop()
 	if err := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		if !errors.Is(err, cli.ErrNothingPending) {
-			fmt.Fprintln(os.Stderr, "infra:", cli.ErrorMessage(err))
+			fmt.Fprintln(os.Stderr, terminal.For(os.Stderr).Paint(terminal.Red, "infra:"), cli.ErrorMessage(err))
 		}
 		os.Exit(cli.ExitCode(err))
 	}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/fredrir/infra/internal/process"
+	"github.com/fredrir/infra/internal/terminal"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -147,7 +148,7 @@ func ClusterUp(ctx context.Context, opts ClusterOptions) (ClusterStatus, error) 
 		if err := opts.stream(ctx, opts.Runner, opts.tool("k3d"), "cluster", "create", "--config", config); err != nil {
 			return status, fmt.Errorf("create cluster: %w", err)
 		}
-		fmt.Fprintln(opts.Log, "Created:", ClusterName)
+		terminal.Step(opts.Log, "Created:", ClusterName)
 	} else if cluster.ServersRunning < cluster.ServersCount {
 		if err := opts.stream(ctx, opts.Runner, opts.tool("k3d"), "cluster", "start", ClusterName); err != nil {
 			return status, fmt.Errorf("start cluster: %w", err)
@@ -224,7 +225,7 @@ func ClusterSync(ctx context.Context, opts ClusterOptions) (ClusterStatus, error
 	}
 	for _, name := range selected {
 		if err := opts.stream(ctx, kube, opts.tool("kubectl"), "wait", "kustomization/"+name, "--namespace="+fluxNamespace, "--for=condition=Ready", "--timeout="+opts.Timeout.String()); err != nil {
-			fmt.Fprintln(opts.Log, "Not ready:", name)
+			fmt.Fprintln(opts.Log, terminal.For(opts.Log).Paint(terminal.Yellow, "Not ready:"), name)
 		}
 	}
 	status.Kubeconfig = opts.State.Kubeconfig()
@@ -266,7 +267,7 @@ func (opts ClusterOptions) ensureAgeKey(ctx context.Context, kube process.Runner
 		if _, err := capture(ctx, opts.Runner, opts.tool("age-keygen"), "-o", key); err != nil {
 			return "", fmt.Errorf("generate dev age key: %w", err)
 		}
-		fmt.Fprintln(opts.Log, "Generated:", key)
+		terminal.Step(opts.Log, "Generated:", key)
 	} else if err != nil {
 		return "", err
 	}
@@ -435,7 +436,7 @@ func ClusterDown(ctx context.Context, opts ClusterOptions) error {
 		if err := opts.stream(ctx, opts.Runner, opts.tool("k3d"), "cluster", "delete", ClusterName); err != nil {
 			return fmt.Errorf("delete cluster: %w", err)
 		}
-		fmt.Fprintln(opts.Log, "Deleted:", ClusterName)
+		terminal.Step(opts.Log, "Deleted:", ClusterName)
 	}
 	if err := os.Remove(opts.State.Kubeconfig()); err != nil && !os.IsNotExist(err) {
 		return err
