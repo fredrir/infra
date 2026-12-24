@@ -6,15 +6,25 @@ go_library(
         "catalog.go",
         "pins.go",
         "references.go",
+        "sources.go",
         "sync.go",
         "tools.go",
+        "upgrade.go",
+        "upstream.go",
     ],
     importpath = "github.com/fredrir/infra/internal/dependencies",
     visibility = ["//:__subpackages__"],
+    deps = [
+        "@in_yaml_go_yaml_v3//:yaml",
+        "@org_golang_x_sync//errgroup",
+    ],
 )
 
 go_test(
     name = "dependencies_test",
-    srcs = ["sync_test.go"],
+    srcs = [
+        "sync_test.go",
+        "upgrade_test.go",
+    ],
     embed = [":dependencies"],
 )

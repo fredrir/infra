@@ -57,6 +57,7 @@ go_test(
     srcs = [
         "backup_repositories_test.go",
         "cli_test.go",
+        "dependencies_test.go",
     ],
     data = ["//:workflows"],
     embed = [":cli"],

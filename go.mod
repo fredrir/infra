@@ -1,6 +1,6 @@
 module github.com/fredrir/infra
 
-go 1.27.3
+go 1.27.5
 
 require (
 	cel.dev/cel-go v0.32.0
@@ -15,7 +15,7 @@ require (
 	github.com/google/go-github/v88 v88.0.0
 	github.com/hmarr/codeowners v1.2.1
 	github.com/kdomanski/iso9660 v0.4.0
-	github.com/klauspost/compress v1.20.0
+	github.com/klauspost/compress v1.20.2
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/spf13/cobra v1.10.2
 	github.com/tailscale/hujson v0.0.0-20260727124030-b80ff77dac4f

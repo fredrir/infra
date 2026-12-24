@@ -30,7 +30,10 @@ git diff --exit-code -- '*BUILD.bazel'
 
 | Setting | Source |
 | --- | --- |
-| Pinned versions | [`dependencies.json`](../dependencies.json); `infra deps sync` writes them into their consumers; `infra deps sync --check` rejects a consumer that differs, a pin that is not declared and a declared entry nothing uses |
+| Pinned versions | [`dependencies.json`](../dependencies.json); `infra deps sync` writes them into their consumers; `infra deps sync --check` rejects a consumer that differs, a pin that is not declared, a declared entry nothing uses and an entry with neither a version source nor a `hold` |
+| Upgrades | `infra upgrade [SECTION\|SECTION.NAME]...` moves each entry to the newest upstream release whose tag has the same shape, recomputes its digests, checksums and revisions, and writes the consumers; `--dry-run` reports only; `--major` crosses major versions, which calendar versions do not have; Go modules, Python packages and the module overrides and patches of image builds are not touched |
+| Upstreams | Images, charts, actions, providers and tools released on GitHub are found from the entry itself; any other field names its source in `sources`: `oci://IMAGE:TAG` for tags and the manifest digest, `git+https://REPOSITORY#REF` for tags and their commit, `https://URL` for a SHA-256, `https://URL#MEMBER` for the SHA-256 of a tar member, `https://URL#PATTERN` for a value read from the document |
+| Upgrade limits | `allow`: pattern every new version must match; `hold`: reason the entry keeps its version until it is named on the command line, with the newer release reported; an entry with `expects` moves only to the version those files already carry; tags, commits and checksums of an unchanged version are never resolved again, image digests and branch heads always are |
 | Go dependencies | `go.mod`, `go.sum` |
 | Bazel dependencies | `MODULE.bazel`, `MODULE.bazel.lock` |
 | Bazel executable | `.bazelversion`, `build/toolchain.json` |

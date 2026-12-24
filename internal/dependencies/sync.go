@@ -87,13 +87,27 @@ func (t *tree) files(roots []string, keep func(string) bool) ([]string, error) {
 	return slices.Compact(paths), nil
 }
 
-func plan(root string) (*tree, Catalog, []string, error) {
-	catalog, err := Load(root)
+func plan(root string, proposed []byte) (*tree, Catalog, []string, error) {
+	files := &tree{root: root, current: map[string][]byte{}, disk: map[string][]byte{}}
+	if proposed != nil {
+		files.write(File, proposed)
+	}
+	data, err := files.read(File)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	files := &tree{root: root, current: map[string][]byte{}, disk: map[string][]byte{}}
+	catalog, err := Parse(data)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	covered, problems := applyPins(files, catalog)
+	for _, section := range sections {
+		for _, id := range slices.Sorted(maps.Keys(catalog[section])) {
+			if !catalog[section][id].tracked(section, id) {
+				problems = append(problems, fmt.Errorf("%s.%s names neither a source for its version nor a hold", section, id))
+			}
+		}
+	}
 	for _, kind := range []reference{images(covered), actions, charts, providers} {
 		problems = append(problems, kind.apply(files, catalog)...)
 	}
@@ -154,16 +168,20 @@ func applyPins(files *tree, catalog Catalog) (map[string][]string, []error) {
 }
 
 func Sync(ctx context.Context, root string, options Options) ([]string, error) {
-	files, _, stale, err := plan(root)
+	files, _, stale, err := plan(root, nil)
 	if err != nil {
 		return nil, err
 	}
-	changed := files.changed()
+	return files.commit(ctx, stale, options)
+}
+
+func (t *tree) commit(ctx context.Context, stale []string, options Options) ([]string, error) {
+	changed := t.changed()
 	for _, path := range changed {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(t.root, path)), 0o755); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(root, path), files.current[path], 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(t.root, path), t.current[path], 0o644); err != nil {
 			return nil, err
 		}
 	}
@@ -171,7 +189,7 @@ func Sync(ctx context.Context, root string, options Options) ([]string, error) {
 		if options.LockProviders == nil {
 			return nil, fmt.Errorf("%s/.terraform.lock.hcl is stale", directory)
 		}
-		if err := options.LockProviders(ctx, filepath.Join(root, directory)); err != nil {
+		if err := options.LockProviders(ctx, filepath.Join(t.root, directory)); err != nil {
 			return nil, fmt.Errorf("lock providers in %s: %w", directory, err)
 		}
 		changed = append(changed, directory+"/.terraform.lock.hcl")
@@ -180,7 +198,7 @@ func Sync(ctx context.Context, root string, options Options) ([]string, error) {
 }
 
 func Check(root string) error {
-	files, _, stale, err := plan(root)
+	files, _, stale, err := plan(root, nil)
 	if err != nil {
 		return err
 	}

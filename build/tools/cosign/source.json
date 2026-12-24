@@ -6,8 +6,8 @@
   "upstream_revision": "0e48502cf5ef34e2e60bbd3617aa19945712f705",
   "source_url": "https://codeload.github.com/sigstore/cosign/tar.gz/refs/tags/v3.1.4",
   "source_sha256": "438339dec811a8352837bc140ca0e987c12e6b6403d4da7ce12cd226fee6c800",
-  "go_image": "golang:1.27.3-bookworm@sha256:d9b6a1beb9474adc2a1ce842573639b44b2a0dd49b6669f51d3821baf9ec37c9",
-  "go": "1.27.3",
+  "go_image": "golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e",
+  "go": "1.27.5",
   "package": "./cmd/cosign",
   "ldflags": "-s -w -buildid= -X sigs.k8s.io/release-utils/version.gitVersion=v3.1.4-infra.1 -X sigs.k8s.io/release-utils/version.gitCommit=0e48502cf5ef34e2e60bbd3617aa19945712f705 -X sigs.k8s.io/release-utils/version.gitTreeState=modified"
 }

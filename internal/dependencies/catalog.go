@@ -43,6 +43,9 @@ type Entry struct {
 	Fields   map[string]string
 	Binaries map[string]string
 	Untagged bool
+	Hold     string
+	Allow    string
+	Sources  map[string]string
 	Pins     map[string][]string
 	Expects  map[string][]string
 }
@@ -64,6 +67,12 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 			err = json.Unmarshal(value, &e.Binaries)
 		case "untagged":
 			err = json.Unmarshal(value, &e.Untagged)
+		case "hold":
+			err = json.Unmarshal(value, &e.Hold)
+		case "allow":
+			err = json.Unmarshal(value, &e.Allow)
+		case "sources":
+			err = json.Unmarshal(value, &e.Sources)
 		default:
 			var text string
 			err = json.Unmarshal(value, &text)
@@ -144,27 +153,31 @@ func (e Entry) validate(section, id string) error {
 		if len(e.Binaries) == 0 {
 			return errors.New("no binaries")
 		}
-		if _, err := e.Value("url"); err != nil {
-			return err
+		if _, err = e.Value("url"); err == nil {
+			err = require("sha256", sha256Pattern)
 		}
-		return require("sha256", sha256Pattern)
 	case Images:
-		return errors.Join(require("name", imagePattern), require("digest", digestPattern))
+		err = errors.Join(require("name", imagePattern), require("digest", digestPattern))
 	case Charts:
-		if _, err := e.Value("repository"); err != nil {
-			return err
-		}
+		_, err = e.Value("repository")
 	case Actions:
 		if !slugPattern.MatchString(id) {
 			return errors.New("action is not owner/repository")
 		}
-		return require("revision", commitPattern)
+		err = require("revision", commitPattern)
 	case Providers:
 		if !slugPattern.MatchString(id) {
 			return errors.New("provider is not namespace/name")
 		}
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if _, err := regexp.Compile(e.Allow); err != nil {
+		return fmt.Errorf("invalid allow %q", e.Allow)
+	}
+	_, err = e.upstreams(section, id)
+	return err
 }
 
 func (e Entry) Value(name string) (string, error) {

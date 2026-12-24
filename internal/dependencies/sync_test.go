@@ -67,7 +67,7 @@ func rejected(t *testing.T, root string, problems ...string) {
 
 func TestPinsFollowTheCatalog(t *testing.T) {
 	root := repository(t, map[string]string{
-		File: `{"hosts": {"k3s": {"version": "1.36.4", "sha256": "` + first[7:] + `", "url": "https://example.test/v{version}/k3s", "pins": {
+		File: `{"hosts": {"k3s": {"version": "1.36.4", "sha256": "` + first[7:] + `", "url": "https://example.test/v{version}/k3s", "hold": "fixture", "pins": {
 			"defaults.yml": ["k3s_version: v{version}+k3s1", "file: k3s\n  sha256: {sha256}", "source: {url}"]}}}}`,
 		"defaults.yml": "k3s_version: v1.36.3+k3s1\nk3s_artifacts:\n  file: k3s\n  sha256: " + second[7:] + "\nother_sha256: " + third[7:] + "\nsource: https://example.test/v1.36.3/k3s\n",
 	})
@@ -191,8 +191,8 @@ func TestActionsChartsAndProvidersFollowTheCatalog(t *testing.T) {
 func TestToolsAreGeneratedFromTheCatalog(t *testing.T) {
 	root := repository(t, map[string]string{
 		File: `{"tools": {
-			"yq": {"version": "4.53.6", "url": "https://example.test/v{version}/yq_linux_amd64", "sha256": "` + first[7:] + `", "binaries": {"yq": ""}},
-			"age": {"version": "1.3.2", "url": "https://example.test/age-v{version}.tar.gz", "sha256": "` + second[7:] + `", "binaries": {"age": "age-{version}/age", "age-keygen": "age-{version}/age-keygen"}}}}`,
+			"yq": {"version": "4.53.6", "url": "https://example.test/v{version}/yq_linux_amd64", "sha256": "` + first[7:] + `", "hold": "fixture", "binaries": {"yq": ""}},
+			"age": {"version": "1.3.2", "url": "https://example.test/age-v{version}.tar.gz", "sha256": "` + second[7:] + `", "hold": "fixture", "binaries": {"age": "age-{version}/age", "age-keygen": "age-{version}/age-keygen"}}}}`,
 	})
 	if changed := synchronized(t, root); !slices.Equal(changed, []string{ToolAssets}) {
 		t.Fatalf("synchronization changed %v", changed)

@@ -24,6 +24,7 @@ go_test(
         "project_ci_test.go",
         "provisioned_test.go",
         "s3_filter_test.go",
+        "tailnet_test.go",
         "workflow_expression_test.go",
         "workflow_trust_test.go",
     ],

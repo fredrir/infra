@@ -1,11 +1,11 @@
-FROM docker.io/library/golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS build
+FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 COPY cmd/netpol-gate/main.go cmd/netpol-gate/
 COPY internal/netpolgate/gate.go internal/netpolgate/run.go internal/netpolgate/
 RUN go mod init github.com/fredrir/infra \
     && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /out/netpol-gate ./cmd/netpol-gate
 
-FROM docker.io/library/alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk upgrade --no-cache
 COPY --from=build /out/netpol-gate /usr/local/bin/netpol-gate
 USER 65534:65534
