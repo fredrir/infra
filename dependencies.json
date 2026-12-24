@@ -801,8 +801,8 @@
     },
     "bazel-remote": {
       "name": "docker.io/buchgr/bazel-remote-cache",
-      "version": "v2.6.2",
-      "digest": "sha256:8109f1f39eb17d898cf51e08b41e4eabaaaeb1f584c2f22c1be45b7568fcc512",
+      "version": "v2.6.4",
+      "digest": "sha256:10285c1183e606679eb450b725c2495c055a45eb532a6c80f6b6f9771f6d2f67",
       "expects": {
         "platform/components/bazel-cache/filtertest/go.mod": [
           "github.com/buchgr/bazel-remote/v2 {version}\n"
