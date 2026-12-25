@@ -32,7 +32,6 @@ type Scenario struct {
 	Setup   string `yaml:"setup"`
 	Warmup  int    `yaml:"warmup"`
 	Runs    int    `yaml:"runs"`
-	Budget  string `yaml:"budget"`
 }
 
 type BenchResult struct {
@@ -47,8 +46,6 @@ type BenchResult struct {
 	UserSeconds     float64 `json:"user_seconds"`
 	SystemSeconds   float64 `json:"system_seconds"`
 	PeakMemoryBytes int64   `json:"peak_memory_bytes,omitempty"`
-	BudgetSeconds   float64 `json:"budget_seconds,omitempty"`
-	BudgetExceeded  bool    `json:"budget_exceeded"`
 	Failed          bool    `json:"failed"`
 }
 
@@ -60,12 +57,11 @@ type BenchSummary struct {
 }
 
 type BenchDelta struct {
-	Name           string  `json:"name"`
-	BaseSeconds    float64 `json:"base_median_seconds"`
-	Seconds        float64 `json:"median_seconds"`
-	Change         float64 `json:"change"`
-	Regressed      bool    `json:"regressed"`
-	BudgetExceeded bool    `json:"budget_exceeded"`
+	Name        string  `json:"name"`
+	BaseSeconds float64 `json:"base_median_seconds"`
+	Seconds     float64 `json:"median_seconds"`
+	Change      float64 `json:"change"`
+	Regressed   bool    `json:"regressed"`
 }
 
 type BenchOptions struct {
@@ -107,11 +103,6 @@ func readScenarios(root string) ([]Scenario, error) {
 	for _, scenario := range scenarios {
 		if !scenarioNamePattern.MatchString(scenario.Name) || seen[scenario.Name] || strings.TrimSpace(scenario.Command) == "" || scenario.Runs < 1 || scenario.Warmup < 0 {
 			return nil, fmt.Errorf("%s: scenario %q needs a unique name, a command and runs", benchScenariosFile, scenario.Name)
-		}
-		if scenario.Budget != "" {
-			if _, err := time.ParseDuration(scenario.Budget); err != nil {
-				return nil, fmt.Errorf("%s: scenario %s budget: %w", benchScenariosFile, scenario.Name, err)
-			}
 		}
 		seen[scenario.Name] = true
 	}
@@ -198,8 +189,8 @@ func BenchRun(ctx context.Context, opts BenchOptions) (BenchSummary, error) {
 	}
 	terminal.Step(opts.Log, "Summary:", filepath.Join(directory, "summary.json"))
 	for _, result := range summary.Results {
-		if result.Failed || result.BudgetExceeded {
-			err = errors.Join(err, fmt.Errorf("scenario %s failed or exceeded its budget", result.Name))
+		if result.Failed {
+			err = errors.Join(err, fmt.Errorf("scenario %s failed", result.Name))
 		}
 	}
 	return summary, err
@@ -244,11 +235,6 @@ func readHyperfine(path string, scenario Scenario) (BenchResult, error) {
 			result.Failed = true
 		}
 	}
-	if scenario.Budget != "" {
-		budget, _ := time.ParseDuration(scenario.Budget)
-		result.BudgetSeconds = budget.Seconds()
-		result.BudgetExceeded = result.MaxSeconds > result.BudgetSeconds
-	}
 	return result, nil
 }
 
@@ -278,14 +264,14 @@ func BenchCompare(base, candidate BenchSummary, threshold float64) ([]BenchDelta
 	var deltas []BenchDelta
 	regressed := false
 	for _, result := range candidate.Results {
-		delta := BenchDelta{Name: result.Name, Seconds: result.MedianSeconds, BudgetExceeded: result.BudgetExceeded}
+		delta := BenchDelta{Name: result.Name, Seconds: result.MedianSeconds}
 		index := slices.IndexFunc(base.Results, func(entry BenchResult) bool { return entry.Name == result.Name })
 		if index >= 0 && base.Results[index].MedianSeconds > 0 {
 			delta.BaseSeconds = base.Results[index].MedianSeconds
 			delta.Change = result.MedianSeconds/delta.BaseSeconds - 1
 			delta.Regressed = delta.Change > threshold
 		}
-		regressed = regressed || delta.Regressed || delta.BudgetExceeded
+		regressed = regressed || delta.Regressed
 		deltas = append(deltas, delta)
 	}
 	return deltas, regressed

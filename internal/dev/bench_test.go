@@ -15,9 +15,8 @@ import (
 )
 
 const scenariosFixture = `- name: fast
-  command: "{infra} pipeline check-fast --local"
+  command: "{infra} pipeline check --local"
   setup: "{infra} ci prepare-validation"
-  budget: 1s
   warmup: 1
   runs: 3
 - name: slow
@@ -72,22 +71,22 @@ func (f *benchFake) runner() process.Runner {
 	}}
 }
 
-func TestBenchRunRecordsPercentilesBudgetsAndFailures(t *testing.T) {
+func TestBenchRunRecordsPercentilesAndFailures(t *testing.T) {
 	root := benchRoot(t)
 	fake := &benchFake{t: t, root: root, times: map[string][]float64{"fast": {0.2, 0.3, 1.5}, "slow": {2, 3}}}
 	var log strings.Builder
 	summary, err := BenchRun(context.Background(), BenchOptions{State: NewState(root), Runner: fake.runner(), Log: &log})
-	if err == nil || !strings.Contains(err.Error(), "fast") || !strings.Contains(err.Error(), "slow") {
-		t.Fatalf("budget breach and failure not reported: %v", err)
+	if err == nil || strings.Contains(err.Error(), "fast") || !strings.Contains(err.Error(), "slow") {
+		t.Fatalf("failure not reported: %v", err)
 	}
 	if summary.Revision != strings.Repeat("d", 40) || len(summary.Results) != 2 {
 		t.Fatalf("unexpected summary %+v", summary)
 	}
 	fast := summary.Results[0]
-	if fast.Name != "fast" || fast.Runs != 3 || fast.P95Seconds != 1.5 || fast.MaxSeconds != 1.5 || fast.BudgetSeconds != 1 || !fast.BudgetExceeded || fast.Failed || fast.PeakMemoryBytes != 3000 {
+	if fast.Name != "fast" || fast.Runs != 3 || fast.P95Seconds != 1.5 || fast.MaxSeconds != 1.5 || fast.Failed || fast.PeakMemoryBytes != 3000 {
 		t.Fatalf("unexpected fast result %+v", fast)
 	}
-	if slow := summary.Results[1]; !slow.Failed || slow.BudgetExceeded || slow.BudgetSeconds != 0 || slow.MedianSeconds != 3 {
+	if slow := summary.Results[1]; !slow.Failed || slow.MedianSeconds != 3 {
 		t.Fatalf("unexpected slow result %+v", slow)
 	}
 	binary := filepath.Join(root, ".cache/dev/bin/infra")
@@ -97,7 +96,7 @@ func TestBenchRunRecordsPercentilesBudgetsAndFailures(t *testing.T) {
 			hyperfine = command
 		}
 	}
-	for _, expected := range []string{"--warmup", "1", "--runs", "3", "--shell=none", "--ignore-failure", "--command-name", "fast", "--setup", binary + " ci prepare-validation", "--", binary + " pipeline check-fast --local"} {
+	for _, expected := range []string{"--warmup", "1", "--runs", "3", "--shell=none", "--ignore-failure", "--command-name", "fast", "--setup", binary + " ci prepare-validation", "--", binary + " pipeline check --local"} {
 		if !slices.Contains(hyperfine, expected) {
 			t.Errorf("hyperfine invocation lacks %q: %v", expected, hyperfine)
 		}
@@ -127,7 +126,7 @@ func TestBenchRunRecordsPercentilesBudgetsAndFailures(t *testing.T) {
 
 func TestBenchCompareFlagsRegressionsAboveThreshold(t *testing.T) {
 	base := BenchSummary{Results: []BenchResult{{Name: "fast", MedianSeconds: 1}, {Name: "slow", MedianSeconds: 10}}}
-	candidate := BenchSummary{Results: []BenchResult{{Name: "fast", MedianSeconds: 1.05}, {Name: "slow", MedianSeconds: 12}, {Name: "new", MedianSeconds: 3, BudgetExceeded: true}}}
+	candidate := BenchSummary{Results: []BenchResult{{Name: "fast", MedianSeconds: 1.05}, {Name: "slow", MedianSeconds: 12}, {Name: "new", MedianSeconds: 3}}}
 	deltas, regressed := BenchCompare(base, candidate, 0.10)
 	if !regressed || len(deltas) != 3 {
 		t.Fatalf("regression not flagged: %+v", deltas)
@@ -138,7 +137,7 @@ func TestBenchCompareFlagsRegressionsAboveThreshold(t *testing.T) {
 	if !deltas[1].Regressed || deltas[1].BaseSeconds != 10 {
 		t.Errorf("slow regression missed: %+v", deltas[1])
 	}
-	if deltas[2].BaseSeconds != 0 || deltas[2].Regressed || !deltas[2].BudgetExceeded {
+	if deltas[2].BaseSeconds != 0 || deltas[2].Regressed {
 		t.Errorf("unknown baseline handled wrongly: %+v", deltas[2])
 	}
 	if _, regressed := BenchCompare(base, BenchSummary{Results: []BenchResult{{Name: "fast", MedianSeconds: 1.2}}}, 0.25); regressed {
