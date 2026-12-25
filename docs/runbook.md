@@ -163,7 +163,7 @@ Hosts that run `infra` (`fredrir-07`, the build VM) get it from the `infra_binar
 inventory=$(mktemp)
 printf 'tailscale_bootstrap:\n  hosts:\n    fredrir-NN:\n      ansible_host: <ssh alias>\n      ansible_user: ubuntu\n' > "$inventory"
 ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
-  -e '{"platform_tailscale_bootstrap_approved": true, "platform_tailscale_bootstrap_tags": ["tag:platform-worker"], "platform_tailscale_auth_key_file": "/run/secrets/tailscale-auth-key", "platform_architecture": "amd64"}'
+  -e '{"platform_tailscale_bootstrap_tags": ["tag:platform-worker"], "platform_tailscale_auth_key_file": "/run/secrets/tailscale-auth-key", "platform_architecture": "amd64"}'
 ```
 
 ## Runners

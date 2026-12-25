@@ -13,7 +13,6 @@ go_library(
         "hook.go",
         "objectstore.go",
         "prefetch.go",
-        "promote.go",
         "slots.go",
     ],
     importpath = "github.com/fredrir/infra/internal/platformops",
@@ -37,7 +36,6 @@ go_test(
         "hook_test.go",
         "objectstore_test.go",
         "prefetch_test.go",
-        "promote_test.go",
         "slots_test.go",
     ],
     embed = [":platformops"],
@@ -45,6 +43,5 @@ go_test(
         "//internal/objectstore",
         "//internal/process",
         "@com_github_aws_aws_sdk_go_v2//aws/retry",
-        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )

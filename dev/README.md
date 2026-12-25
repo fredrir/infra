@@ -16,7 +16,7 @@
 | `dev/hosts/hosts.yaml` | Guest nodes, pinned Ubuntu cloud image, multicast segment |
 | `.cache/dev/hosts` | Base image, guest disks, seeds, serial logs, SSH key, inventory, known hosts |
 | `.cache/dev/reconciler` | SeaweedFS and Gatus binaries and per-run scratch of the `reconciler` suite |
-| `dev/bench/scenarios.yaml` | Commands, optional setup, runs, warmups and budgets sampled by hyperfine; `{infra}` is the built binary |
+| `dev/bench/scenarios.yaml` | Commands, optional setup, runs and warmups sampled by hyperfine; `{infra}` is the built binary |
 | `.cache/dev/bench` | Timestamped samples, `latest.json`, `go-baseline.txt` |
 
 Flags and defaults: `infra dev <command> --help`.
