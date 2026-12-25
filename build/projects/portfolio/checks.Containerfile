@@ -70,5 +70,7 @@ FROM scratch AS fuzz-results
 COPY --from=fuzz-test /reports/ /
 
 FROM bun AS security
+# The slim bun image has no CA bundle, and this check calls the MDN Observatory over HTTPS.
+COPY --from=rust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN --mount=type=bind,source=.infra-artifacts/infra,target=/usr/local/bin/infra \
     infra ci project check --project portfolio --suite security
