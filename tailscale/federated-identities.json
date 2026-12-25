@@ -29,21 +29,6 @@
       ]
     },
     {
-      "name": "bazel-cache-release-reader",
-      "clientIdVariable": "TAILSCALE_BAZEL_CACHE_RELEASE_READER_CLIENT_ID",
-      "subject": "repo:fredrir@114402558/infra@1328085692:ref:refs/tags/infra-v*",
-      "audience": "bazel-cache-release-reader",
-      "claims": {
-        "ref_protected": "true"
-      },
-      "scopes": [
-        "auth_keys"
-      ],
-      "tags": [
-        "tag:ci-bazel-reader"
-      ]
-    },
-    {
       "name": "bazel-cache-check-writer",
       "clientIdVariable": "TAILSCALE_BAZEL_CACHE_CHECK_WRITER_CLIENT_ID",
       "subject": "repo:fredrir@114402558/infra@1328085692:ref:refs/heads/main",
@@ -51,22 +36,6 @@
       "claims": {
         "ref_protected": "true",
         "job_workflow_ref": "fredrir/infra/.github/workflows/check.yml@refs/heads/main"
-      },
-      "scopes": [
-        "auth_keys"
-      ],
-      "tags": [
-        "tag:ci-bazel-writer"
-      ]
-    },
-    {
-      "name": "bazel-cache-cli-writer",
-      "clientIdVariable": "TAILSCALE_BAZEL_CACHE_CLI_WRITER_CLIENT_ID",
-      "subject": "repo:fredrir@114402558/infra@1328085692:ref:refs/heads/main",
-      "audience": "bazel-cache-cli-writer",
-      "claims": {
-        "ref_protected": "true",
-        "job_workflow_ref": "fredrir/infra/.github/workflows/infra-cli.yml@refs/heads/main"
       },
       "scopes": [
         "auth_keys"
