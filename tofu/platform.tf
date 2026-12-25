@@ -22,7 +22,7 @@ variable "platform_network_cidr" {
   default = null
   validation {
     condition     = var.platform_network_cidr == null ? true : can(cidrhost(var.platform_network_cidr, 1))
-    error_message = "A reviewed, non-overlapping network CIDR is required."
+    error_message = "platform_network_cidr is not a CIDR."
   }
 }
 
@@ -35,7 +35,7 @@ variable "platform_control_plane_import_ids" {
       for key, id in var.platform_control_plane_import_ids :
       contains(keys(var.platform_control_planes), key) && can(regex("^[1-9][0-9]*$", id))
     ])
-    error_message = "Existing servers require verified Hetzner IDs keyed by their configured stable control-plane keys."
+    error_message = "An import ID is a Hetzner server ID under a key that platform_control_planes also has."
   }
 }
 
@@ -51,7 +51,7 @@ variable "platform_subnet_cidr" {
   default = null
   validation {
     condition     = var.platform_subnet_cidr == null ? true : can(cidrhost(var.platform_subnet_cidr, 1))
-    error_message = "A reviewed, non-overlapping subnet CIDR is required."
+    error_message = "platform_subnet_cidr is not a CIDR."
   }
 }
 
@@ -78,7 +78,7 @@ variable "platform_existing_control_plane_networks" {
       can(cidrnetmask("${node.private_ip}/32")) && !contains(values(var.platform_control_plane_import_ids), tostring(node.server_id)) &&
       !contains([for server in values(var.platform_control_planes) : server.private_ip], node.private_ip)
     ])
-    error_message = "Existing control-plane attachments require distinct verified server IDs and private IPv4 addresses."
+    error_message = "Existing control-plane attachments need distinct server IDs and private IPv4 addresses."
   }
 }
 

@@ -12,7 +12,7 @@ variable "zone_id" {
 
   validation {
     condition     = can(regex("^[a-f0-9]{32}$", var.zone_id))
-    error_message = "Use the verified existing Cloudflare zone ID for the sending domain."
+    error_message = "zone_id is the Cloudflare zone ID of the sending domain."
   }
 }
 

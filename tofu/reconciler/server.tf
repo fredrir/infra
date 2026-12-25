@@ -31,7 +31,7 @@ resource "hcloud_primary_ip" "reconciler" {
     prevent_destroy = true
     precondition {
       condition     = length(local.foreign) == 0
-      error_message = "The Hetzner project must hold only ${local.name}; use the reconciler project's token."
+      error_message = "This Hetzner project holds other servers than ${local.name}. The reconciler has a project of its own; its token is the one to use here."
     }
   }
 }

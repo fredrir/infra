@@ -7,7 +7,7 @@ variable "platform_dns_zones" {
       for name, id in var.platform_dns_zones :
       can(regex("^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$", name)) && can(regex("^[a-f0-9]{32}$", id)) && name != "llunde.no"
     ])
-    error_message = "Use verified existing zone IDs keyed by domain; llunde.no remains owned by the legacy module."
+    error_message = "Zones are Cloudflare zone IDs keyed by domain; llunde.no stays with the legacy module."
   }
 }
 
@@ -30,7 +30,7 @@ variable "platform_dns_records" {
       can(regex("^[a-z][a-z0-9_-]*$", key)) && contains(keys(var.platform_dns_zones), record.zone) &&
       (record.import_id == null ? true : can(regex("^[a-f0-9]{32}$", record.import_id)))
     ])
-    error_message = "Records require stable keys, a configured zone and an optional verified Cloudflare record ID for import."
+    error_message = "A record needs a key, a configured zone and, when it is imported, its Cloudflare record ID."
   }
 }
 
