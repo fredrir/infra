@@ -41,13 +41,6 @@ on:
       cli-artifact:
         type: string
         default: ""
-      # Accepted from callers that still send them; unused.
-      cli-sha256:
-        type: string
-        default: ""
-      cli-revision:
-        type: string
-        default: ""
       deploy:
         type: boolean
         default: true

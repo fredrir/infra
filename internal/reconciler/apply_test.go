@@ -772,7 +772,7 @@ func TestApplyDefersOrYieldsWhenTheEngineAsksForARetry(t *testing.T) {
 
 func TestPushIgnoredCommitsAreSkippedOnlyAfterASettledAncestor(t *testing.T) {
 	t.Parallel()
-	documents := map[string]string{"docs/runbook.md": "runbook", "README.md": "readme", "build/evidence/run.json": "{}"}
+	documents := map[string]string{"docs/runbook.md": "runbook", "README.md": "readme", "docs/notes/run.md": "notes"}
 	t.Run("settled ancestor", func(t *testing.T) {
 		t.Parallel()
 		h := newApplyHarness(t)

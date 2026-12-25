@@ -4,7 +4,6 @@ var ToolAssets = map[string]ToolAsset{
 	"actionlint": {URL: "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz", Digest: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8", Member: "actionlint"},
 	"age":        {URL: "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz", Digest: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd", Member: "age/age"},
 	"age-keygen": {URL: "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz", Digest: "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd", Member: "age/age-keygen"},
-	"cosign":     {URL: "https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64", Digest: "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa", Member: ""},
 	"flux":       {URL: "https://github.com/fluxcd/flux2/releases/download/v2.9.5/flux_2.9.5_linux_amd64.tar.gz", Digest: "b853df82adfd7736f580692f9f734473d571606307139f8fd20c2a80dd1ff473", Member: "flux"},
 	"gh":         {URL: "https://github.com/cli/cli/releases/download/v2.103.3/gh_2.103.3_linux_amd64.tar.gz", Digest: "4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d", Member: "gh_2.103.3_linux_amd64/bin/gh"},
 	"git-cliff":  {URL: "https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-musl.tar.gz", Digest: "fa21e2fc70046fcfd0e43e5e4613873ab799aff3d9dc8559c00d31b270e417d0", Member: "git-cliff-2.14.2/git-cliff"},

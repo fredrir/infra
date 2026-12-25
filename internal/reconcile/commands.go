@@ -258,7 +258,7 @@ func ansiblePlaybooks(ctx context.Context, runner process.Runner, playbooks []st
 
 var ErrSuperseded = errors.New("main advanced; retry reconciliation at its current revision")
 
-var pushIgnoredPaths = []string{"*.md", "docs/**/*.md", "build/evidence/*.json"}
+var pushIgnoredPaths = []string{"*.md", "docs/**/*.md"}
 
 func (c *Commands) fetchMain(ctx context.Context) (string, error) {
 	if err := c.Runner.Run(ctx, "git", "fetch", "--quiet", "--no-tags", "origin", "refs/heads/main"); err != nil {

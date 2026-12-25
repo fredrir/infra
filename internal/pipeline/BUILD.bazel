@@ -3,13 +3,11 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "pipeline",
     srcs = [
-        "affected.go",
         "cache.go",
         "config.go",
         "doctor.go",
         "engine.go",
         "environment.go",
-        "fast.go",
         "image.go",
         "metrics.go",
         "remote.go",
@@ -18,7 +16,6 @@ go_library(
     importpath = "github.com/fredrir/infra/internal/pipeline",
     visibility = ["//:__subpackages__"],
     deps = [
-        "//internal/ci",
         "//internal/process",
         "@io_dagger_dagger//:dagger",
     ],
@@ -32,8 +29,8 @@ go_test(
         "environment_test.go",
         "image_test.go",
         "metrics_test.go",
-        "pipeline_test.go",
         "remote_test.go",
+        "run_test.go",
     ],
     embed = [":pipeline"],
 )

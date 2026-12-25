@@ -9,5 +9,4 @@ excluded_files {
   platform/projects/**/release.yaml
   platform/projects/*/.deployments/
   .github/chainguard/deploy-*.sts.yaml
-  build/ci-channel.json
 }

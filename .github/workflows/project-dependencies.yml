@@ -5,12 +5,6 @@ on:
       cli-artifact:
         type: string
         required: true
-      cli-sha256:
-        type: string
-        required: true
-      cli-revision:
-        type: string
-        required: true
     outputs:
       image:
         value: ${{ jobs.lookup.outputs.image || jobs.build.outputs.image }}
@@ -42,14 +36,10 @@ jobs:
       - uses: ./.infra-build-recipe/.github/actions/use-cli
         with:
           artifact: ${{ inputs.cli-artifact }}
-          sha256: ${{ inputs.cli-sha256 }}
-          revision: ${{ inputs.cli-revision }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           version: 0.14.0
           enable-cache: false
-      - name: Install verifier
-        run: infra ci install-tools cosign
       - id: lookup
         env:
           REGISTRY_TOKEN: ${{ github.token }}
@@ -62,7 +52,6 @@ jobs:
       contents: read
       packages: write
       id-token: write
-      attestations: write
     uses: ./.github/workflows/build-image.yml
     with:
       image: ghcr.io/fredrir/pyparser-dependencies
@@ -72,5 +61,3 @@ jobs:
       deploy: false
       timeout-minutes: 120
       cli-artifact: ${{ inputs.cli-artifact }}
-      cli-sha256: ${{ inputs.cli-sha256 }}
-      cli-revision: ${{ inputs.cli-revision }}

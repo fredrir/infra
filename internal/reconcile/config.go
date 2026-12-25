@@ -120,13 +120,13 @@ func toolingInput(path string) bool {
 	if !canonicalPath(path) {
 		return false
 	}
-	for _, prefix := range []string{"cmd/", "internal/", ".github/", "build/tools/", "build/release/", "build/projects/"} {
+	for _, prefix := range []string{"cmd/", "internal/", ".github/", "build/release/", "build/projects/"} {
 		if strings.HasPrefix(path, prefix) {
 			return true
 		}
 	}
 	switch path {
-	case "build/BUILD.bazel", "build/ci-channel.json", "build/dagger-embed.patch", "build/publisher.json", "go.mod", "go.sum", "BUILD.bazel", "MODULE.bazel", "MODULE.bazel.lock", ".bazelignore", ".bazelrc", ".bazelversion", ".dockerignore", ".envrc", ".gitignore":
+	case "build/BUILD.bazel", "build/dagger-embed.patch", "build/publisher.json", "go.mod", "go.sum", "BUILD.bazel", "MODULE.bazel", "MODULE.bazel.lock", ".bazelignore", ".bazelrc", ".bazelversion", ".dockerignore", ".envrc", ".gitignore":
 		return true
 	default:
 		return false
@@ -142,10 +142,10 @@ func deploymentIndependent(path string) bool {
 		return false
 	}
 	switch path {
-	case ".github/workflows/performance.yml", ".github/workflows/check.yml", ".github/workflows/dependencies.yml", ".github/workflows/infra-cli.yml", ".github/workflows/images.yml", ".github/workflows/build-image.yml", ".github/workflows/cli-release.yml", ".github/workflows/rust-ci.yml", ".github/workflows/rust-release.yml", ".github/workflows/rust-auto-tag.yml", ".github/workflows/packages-publish.yml", ".github/actionlint.yaml", ".github/CODEOWNERS", ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dependencies.json", "dotfmt.dotfile", "renovate.json", "ruff.toml":
+	case ".github/workflows/check.yml", ".github/workflows/dependencies.yml", ".github/workflows/infra-cli.yml", ".github/workflows/images.yml", ".github/workflows/build-image.yml", ".github/workflows/rust-ci.yml", ".github/workflows/rust-release.yml", ".github/workflows/rust-auto-tag.yml", ".github/workflows/packages-publish.yml", ".github/actionlint.yaml", ".github/CODEOWNERS", ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dependencies.json", "dotfmt.dotfile", "renovate.json", "ruff.toml":
 		return true
 	}
-	return strings.HasPrefix(path, "docs/") || strings.HasPrefix(path, "build/evidence/") ||
+	return strings.HasPrefix(path, "docs/") ||
 		strings.HasPrefix(path, ".vscode/") || strings.HasPrefix(path, ".githooks/") || strings.HasPrefix(path, "internal/dev/") ||
 		strings.HasPrefix(path, "images/") || strings.HasPrefix(path, "dev/") ||
 		strings.HasPrefix(path, "tests/") || PushIgnored(path) ||

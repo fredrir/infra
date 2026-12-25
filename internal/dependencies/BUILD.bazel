@@ -4,6 +4,7 @@ go_library(
     name = "dependencies",
     srcs = [
         "catalog.go",
+        "generated.go",
         "pins.go",
         "references.go",
         "sources.go",

@@ -283,7 +283,7 @@ func TestMainAdvanceSupersedesOnlyReconciledChanges(t *testing.T) {
 	}{
 		{name: "current", advance: func() {}},
 		{name: "root documentation", advance: func() { commit("README.md") }},
-		{name: "nested documentation", advance: func() { commit("docs/runbooks/apply.md"); commit("build/evidence/run.json") }},
+		{name: "nested documentation", advance: func() { commit("docs/runbooks/apply.md"); commit("docs/notes/run.md") }},
 		{name: "documentation asset", advance: func() { commit("docs/diagram.svg") }, superseded: true},
 		{name: "declaration", advance: func() { commit("README.md"); commit("platform/projects/y/kustomization.yaml") }, superseded: true},
 		{name: "rewritten", advance: func() { git(pusher, "checkout", "--quiet", "--orphan", "rewritten"); commit("README.md") }, superseded: true},

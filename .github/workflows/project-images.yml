@@ -55,12 +55,9 @@ jobs:
       contents: read
       packages: write
       id-token: write
-      attestations: write
     uses: ./.github/workflows/project-dependencies.yml
     with:
       cli-artifact: ${{ needs.cli.outputs.artifact }}
-      cli-sha256: ${{ needs.cli.outputs.sha256 }}
-      cli-revision: ${{ needs.cli.outputs.revision }}
   build:
     needs: [cli, plan, dependencies, check]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.plan.outputs.has-images == 'true' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') }}
