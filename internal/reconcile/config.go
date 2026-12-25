@@ -103,7 +103,7 @@ func affectedDeployment(paths []string) Selection {
 }
 
 func sharedDeploymentInput(path string) bool {
-	for _, prefix := range []string{"tailscale/", "platform/generate/", "platform/clusters/production/artifacts/", "platform/clusters/production/source-watcher/", "platform/components/policy/", "platform/clusters/production/flux-system/"} {
+	for _, prefix := range []string{"tailscale/", "platform/clusters/production/artifacts/", "platform/clusters/production/source-watcher/", "platform/components/policy/", "platform/clusters/production/flux-system/"} {
 		if strings.HasPrefix(path, prefix) {
 			return true
 		}
@@ -120,7 +120,7 @@ func toolingInput(path string) bool {
 	if !canonicalPath(path) {
 		return false
 	}
-	for _, prefix := range []string{"cmd/", "internal/", ".github/", "build/release/", "build/projects/"} {
+	for _, prefix := range []string{"cmd/", "internal/", "build/release/", "build/projects/"} {
 		if strings.HasPrefix(path, prefix) {
 			return true
 		}
@@ -142,10 +142,11 @@ func deploymentIndependent(path string) bool {
 		return false
 	}
 	switch path {
-	case ".github/workflows/check.yml", ".github/workflows/dependencies.yml", ".github/workflows/infra-cli.yml", ".github/workflows/images.yml", ".github/workflows/build-image.yml", ".github/workflows/rust-ci.yml", ".github/workflows/rust-release.yml", ".github/workflows/rust-auto-tag.yml", ".github/workflows/packages-publish.yml", ".github/actionlint.yaml", ".github/CODEOWNERS", ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dependencies.json", "dotfmt.dotfile", "renovate.json", "ruff.toml":
+	case ".gitleaks.toml", ".gitleaksignore", ".sops.yaml", "dependencies.json", "dotfmt.dotfile", "renovate.json", "ruff.toml":
 		return true
 	}
-	return strings.HasPrefix(path, "docs/") ||
+	// Nothing under .github is read on the host; it is GitHub's side of things.
+	return strings.HasPrefix(path, "docs/") || strings.HasPrefix(path, ".github/") ||
 		strings.HasPrefix(path, ".vscode/") || strings.HasPrefix(path, ".githooks/") || strings.HasPrefix(path, "internal/dev/") ||
 		strings.HasPrefix(path, "images/") || strings.HasPrefix(path, "dev/") ||
 		strings.HasPrefix(path, "tests/") || PushIgnored(path) ||

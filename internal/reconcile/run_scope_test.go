@@ -48,7 +48,7 @@ func TestToolingChangeVerifiesDeployedRevisionWithoutMutation(t *testing.T) {
 	t.Parallel()
 	verified := time.Now().Add(-time.Hour).UTC()
 	store := &memoryStore{status: Status{Desired: "old", Applied: "old", LastFullRevision: "old", LastFullVerified: verified}}
-	ops := &fakeOps{selection: Affected([]string{".github/workflows/deploy.yml", "internal/reconcile/run.go"})}
+	ops := &fakeOps{selection: Affected([]string{"internal/reconcile/run.go"})}
 	err := (Reconciler{Store: store, Ops: ops, Host: "logs.fredrir.com"}).Apply(context.Background(), false)
 	if err != nil {
 		t.Fatal(err)

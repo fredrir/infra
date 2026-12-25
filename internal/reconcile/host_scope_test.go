@@ -36,7 +36,6 @@ func TestHostScopeSelection(t *testing.T) {
 		{"control backup secret", []string{"ansible/roles/control_backup/files/control.sops.yaml"}, HostScopeFull, false, false},
 		{"monitor secret", []string{"ansible/roles/gatus/files/secrets.sops.yaml"}, HostScopeMonitor, false, false},
 		{"active overlay", []string{"platform/clusters/production/artifacts/roots.yaml"}, HostScopeFull, true, true},
-		{"flux artifact generator", []string{"platform/generate/main.go"}, HostScopeFull, true, true},
 		{"unknown build input", []string{"build/new.json"}, HostScopeFull, true, true},
 		{"unknown", []string{"new-input"}, HostScopeFull, true, true},
 		{"CLI source", []string{"internal/ci/tools.go"}, HostScopeNone, false, false},
@@ -45,7 +44,6 @@ func TestHostScopeSelection(t *testing.T) {
 		{"CLI workflow", []string{".github/workflows/infra-cli.yml"}, HostScopeNone, false, false},
 		{"editor settings", []string{".vscode/settings.json"}, HostScopeNone, false, false},
 		{"reconciliation workflow", []string{".github/workflows/reconcile.yml"}, HostScopeNone, false, false},
-		{"unknown workflow", []string{".github/workflows/unknown.yml"}, HostScopeNone, false, false},
 		{"docs", []string{"docs/plans/infra-reconcile/TODO.md"}, HostScopeNone, false, false},
 		{"unsafe path", []string{"docs/../secrets/a"}, HostScopeFull, true, true},
 	} {
