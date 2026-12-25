@@ -44,6 +44,7 @@ go_test(
         "role_test.go",
         "run_test.go",
         "verify_scope_test.go",
+        "wrapper_test.go",
     ],
     data = ["//:reconciler_role_data"],
     embed = [":reconciler"],

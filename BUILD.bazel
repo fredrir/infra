@@ -50,12 +50,6 @@ filegroup(
 )
 
 filegroup(
-    name = "publishing_data",
-    srcs = glob([".github/*-ruleset.json"]) + ["//build:publisher.json"],
-    visibility = ["//internal/reconcile:__pkg__"],
-)
-
-filegroup(
     name = "host_play_data",
     srcs = glob([
         "ansible/*.yml",
@@ -71,6 +65,9 @@ filegroup(
 
 filegroup(
     name = "reconciler_role_data",
-    srcs = ["ansible/roles/reconciler/defaults/main.yml"],
+    srcs = [
+        "ansible/roles/reconciler/defaults/main.yml",
+        "ansible/roles/reconciler/files/infra-reconcile",
+    ],
     visibility = ["//internal/reconciler:__pkg__"],
 )

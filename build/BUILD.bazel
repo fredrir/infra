@@ -1,4 +1,1 @@
-exports_files([
-    "dagger-embed.patch",
-    "publisher.json",
-])
+exports_files(["dagger-embed.patch"])
