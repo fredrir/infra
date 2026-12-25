@@ -212,7 +212,7 @@ func TestDeploymentVerificationClassifiesMismatches(t *testing.T) {
 			s.generator.Spec.Suspend = true
 			s.artifact = externalArtifact(strings.Repeat("c", 40))
 		}, errors: []string{"ArtifactGenerator flux-system/platform-artifacts is suspended"}},
-		{name: "unadvanced provenance", mutate: func(s *state) { s.artifact = externalArtifact(strings.Repeat("c", 40)) }, differences: []Difference{{System: "kubernetes", Item: "ExternalArtifact flux-system/project-y provenance has not advanced from " + strings.Repeat("c", 40) + " to " + revision}}},
+		{name: "unadvanced provenance", mutate: func(s *state) { s.artifact = externalArtifact(strings.Repeat("c", 40)) }, differences: []Difference{{System: "kubernetes", Item: "ExternalArtifact flux-system/project-y origin revision has not advanced from " + strings.Repeat("c", 40) + " to " + revision}}},
 		{name: "suspended owner", mutate: func(s *state) {
 			owner := s.owners["project-y"]
 			owner.Spec.Suspend = true

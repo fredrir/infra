@@ -106,7 +106,7 @@ func artifactPaths(generator resource, name string) ([]string, error) {
 			continue
 		}
 		if artifact.OriginRevision != "@repo" || len(artifact.Copy) == 0 {
-			return nil, fmt.Errorf("%s has unsupported artifact provenance", name)
+			return nil, fmt.Errorf("%s has an unsupported origin revision or copies nothing", name)
 		}
 		paths := []string{productionOverlay, ".sourceignore", ".gitmodules"}
 		for _, copy := range artifact.Copy {
@@ -131,13 +131,13 @@ var digestPattern = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 func (c *Commands) verifyArtifactOrigin(ctx context.Context, generator, artifact resource, revision string) error {
 	origin := originPattern.FindStringSubmatch(artifact.Status.Artifact.Metadata["org.opencontainers.image.revision"])
 	if len(origin) != 3 {
-		return fmt.Errorf("%s has invalid source provenance", artifact.Metadata.Name)
+		return fmt.Errorf("%s has no readable origin revision", artifact.Metadata.Name)
 	}
 	if _, err := artifactPaths(generator, artifact.Metadata.Name); err != nil {
 		return err
 	}
 	if origin[2] != revision {
-		return kubernetesDifference("ExternalArtifact %s/%s provenance has not advanced from %s to %s", artifact.Metadata.Namespace, artifact.Metadata.Name, origin[2], revision)
+		return kubernetesDifference("ExternalArtifact %s/%s origin revision has not advanced from %s to %s", artifact.Metadata.Namespace, artifact.Metadata.Name, origin[2], revision)
 	}
 	return nil
 }
