@@ -243,7 +243,7 @@ while True:
 		switch {
 		case !ok:
 			t.Fatalf("skipping runners lost play %s", play)
-		case strings.Contains(play, "Register trusted dedicated build runners"):
+		case strings.Contains(play, "Register dedicated build runners"):
 			runnerPlays++
 			if len(tasks) == 0 || len(skipped) != 0 {
 				t.Fatalf("skipping runners kept runner play tasks %q of %q", skipped, tasks)
@@ -375,7 +375,7 @@ while True:
 		t.Errorf("admission is not one daemon serving the declared capacity:\n%s\n%s", socket, broker)
 	}
 	tasks := run("/fixture/converge.yml", true, "--list-tasks")
-	if listen, hook := strings.Index(tasks, "Listen for runner admission"), strings.Index(tasks, "Install immutable trusted-job hook adapter"); listen < 0 || hook < listen {
+	if listen, hook := strings.Index(tasks, "Listen for runner admission"), strings.Index(tasks, "Install job start hook"); listen < 0 || hook < listen {
 		t.Errorf("job hooks switch to the broker before its socket listens:\n%s", tasks)
 	}
 	t.Log("admission runs through a root broker whose leases jobs cannot write")
@@ -543,7 +543,7 @@ esac
 			name:      "edited hook",
 			introduce: func() { command("docker", "exec", name, "sh", "-c", "echo >> /usr/local/libexec/infra-runner-hook.sh") },
 			restore:   converge,
-			changed:   []string{"build_runner : Install immutable trusted-job hook adapter"},
+			changed:   []string{"build_runner : Install job start hook"},
 			failed:    drift,
 		},
 		{

@@ -1,4 +1,4 @@
-- name: Register trusted dedicated build runners
+- name: Register dedicated build runners
   hosts: build_engines
   become: true
   gather_facts: false

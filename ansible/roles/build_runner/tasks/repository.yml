@@ -182,7 +182,7 @@
       loop: [.runner, .credentials, .credentials_rsaparams]
       when: build_runner_instance.name in build_runner_reregister | default([])
 
-    - name: Register trusted repository runner
+    - name: Register repository runner
       become_user: "{{ build_runner_instance.account }}"
       ansible.builtin.command:
         argv:

@@ -6,13 +6,13 @@
   failed_when: platform_bootstrap_status.rc not in [0, 1]
   no_log: true
 
-- name: Refuse adoption of another transport identity
+- name: Stop when the host already carries another transport identity
   ansible.builtin.assert:
     that: (platform_bootstrap_status.stdout | from_json).Self.Tags | default([]) | sort == platform_tailscale_bootstrap_tags | sort
-    fail_msg: Existing identity must already have exactly the reviewed bootstrap role tag
+    fail_msg: The existing identity carries other tags than the ones given for this bootstrap
   when: (platform_bootstrap_status.stdout | from_json).BackendState == 'Running'
 
-- name: Verify authorized transport identity
+- name: Enroll and check the transport identity
   block:
     - name: Enroll transport with runtime credential
       ansible.builtin.command:
@@ -40,19 +40,19 @@
       until: platform_bootstrap_verified.rc == 0 and (platform_bootstrap_verified.stdout | from_json).BackendState == 'Running'
       no_log: true
 
-    - name: Require the approved role tag
+    - name: Check the tags Tailscale gave
       ansible.builtin.assert:
         that: (platform_bootstrap_verified.stdout | from_json).Self.Tags | default([]) | sort == platform_tailscale_bootstrap_tags | sort
-        fail_msg: Tailscale did not authorize exactly the reviewed bootstrap role tag
+        fail_msg: Tailscale gave the node other tags than the ones asked for
   rescue:
-    - name: Disconnect unverified transport
+    - name: Disconnect the transport
       ansible.builtin.command:
         argv: ["{{ platform_tailscale_cli }}", down]
       no_log: true
 
-    - name: Refuse unverified transport identity
+    - name: Report the failed enrollment
       ansible.builtin.fail:
-        msg: Transport disconnected because tagged enrollment verification failed
+        msg: Transport disconnected because the enrollment did not end with the tags asked for
 
 - name: Inspect transport preferences
   ansible.builtin.command:

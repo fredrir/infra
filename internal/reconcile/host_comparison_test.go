@@ -162,11 +162,11 @@ func TestHostComparisonKeepsPlaybookOutputsApart(t *testing.T) {
 func TestRunnerVerificationReportsRunnerPlayDifferences(t *testing.T) {
 	t.Parallel()
 	fleet := testRunnerFleet()
-	runner := junitCase("[infra-build-09] Verify dedicated build runners: build_runner : Install immutable trusted-job hook adapter", "roles/build_runner/tasks/state.yml:57", junitResult(true))
+	runner := junitCase("[infra-build-09] Verify dedicated build runners: build_runner : Install job start hook", "roles/build_runner/tasks/state.yml:57", junitResult(true))
 	rejected := junitCase("[infra-build-09] Verify dedicated build runners: Reject declared runner state drift", "verify-runners.yml:92", `<failure message="The build VM differs from its declared runner state"/>`)
 	inactive := junitCase("[fredrir-04] Verify cluster services: Read Kubernetes service status", "verify.yml:6", `<failure message="non-zero return code"/>`)
 	drift := []Difference{
-		{System: "runners", Host: "infra-build-09", Item: "Verify dedicated build runners: build_runner : Install immutable trusted-job hook adapter"},
+		{System: "runners", Host: "infra-build-09", Item: "Verify dedicated build runners: build_runner : Install job start hook"},
 		{System: "runners", Host: "infra-build-09", Item: "Verify dedicated build runners: Reject declared runner state drift"},
 	}
 	service := "verify.yml comparison incomplete: host tasks failed: [fredrir-04] Verify cluster services: Read Kubernetes service status"

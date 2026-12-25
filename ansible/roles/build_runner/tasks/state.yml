@@ -63,7 +63,7 @@
   failed_when: build_runner_admission_cli.rc != 0 or 'runner-admission serve [flags]' not in build_runner_admission_cli.stdout
   check_mode: false
 
-- name: Create trusted hook adapter directory
+- name: Create hook adapter directory
   ansible.builtin.file:
     path: /usr/local/libexec
     state: directory
@@ -192,7 +192,7 @@
     state: restarted
   loop: "{{ build_runner_stale_admission.stdout_lines }}"
 
-- name: Install immutable trusted-job hook adapter
+- name: Install job start hook
   ansible.builtin.copy:
     dest: /usr/local/libexec/infra-runner-hook.sh
     owner: root

@@ -186,16 +186,16 @@
       - reconciler_apply.runner.installation_id > 0
     fail_msg: Set reconciler_apply.runner.installation_id to the runner App's installation ID
 
-- name: Require verified host keys
+- name: Check that the host keys file is filled in
   ansible.builtin.assert:
     that:
       - reconciler_known_hosts_content is not search('PLACEHOLDER')
       - reconciler_known_hosts_content is search('(?m)^[^#\\s]\\S* (ssh-ed25519|ecdsa-sha2-nistp256|ssh-rsa) \\S+')
-    fail_msg: ansible/files/reconciliation_known_hosts must list the verified host keys
+    fail_msg: ansible/files/reconciliation_known_hosts holds no host keys yet
   vars:
     reconciler_known_hosts_content: "{{ lookup('ansible.builtin.file', reconciler_known_hosts_file) }}"
 
-- name: Install the verified host keys
+- name: Install the host keys
   ansible.builtin.copy:
     src: "{{ reconciler_known_hosts_file }}"
     dest: "{{ reconciler_known_hosts }}"
