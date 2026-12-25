@@ -1,93 +1,106 @@
 # Development
 
-## Architecture
+## Layout
 
-| Layer | Owner | Contract |
-| --- | --- | --- |
-| Commands | `cmd/infra`, `internal/cli` | Cobra flags, environment conversion, cancellation, output |
-| Infrastructure operations | `internal/ci`, `internal/platformops` | Typed inputs; injectable process and HTTP boundaries |
-| Runtime artifacts | `internal/kata` | Pinned sources; verified downloads; native qualification |
-| Builds | Bazel | Explicit dependency graph; pinned Go SDK; reusable actions |
-| Container execution | Dagger Go SDK | Compiled into `infra`; pinned engine; separate execution cache |
-| Binary installation | `internal/artifact` | Exact revision, platform and trusted SHA-256; atomic installation |
-| Process lifecycle | `internal/process` | Context cancellation; process-group termination; bounded capture |
-| Object storage | `internal/objectstore` | S3 request signing; bounded artifact transfer |
-| Resource ownership | OpenTofu, Ansible, Flux | Provider resources, host configuration, cluster reconciliation |
+| Path | Contents |
+| --- | --- |
+| `cmd/infra`, `internal/` | The `infra` CLI; `infra --help` and `infra <command> --help` list everything |
+| `dependencies.json` | Every version: images, charts, actions, providers, tools, toolchain, host software |
+| `ansible/` | Host configuration; inventory in `ansible/inventory/production.yml` |
+| `tofu/` | Provider resources; `tofu/reconciler/` for fredrir-11 |
+| `platform/` | Flux tree: `clusters/production`, `components`, `projects` |
+| `charts/project` | Helm chart shared by the projects |
+| `images/` | Images built here, listed in `images/catalog.yaml` |
+| `build/projects/` | CI profile and check recipes per project repository |
+| `build/toolchain.json`, `.bazelversion` | Go, Bazel and Dagger versions, written by `infra deps sync` |
+| `tailscale/` | Tailnet policy and federated identities |
+| `dev/` | Local cluster, guests and benchmarks; [layout](../dev/README.md) |
+| `.github/` | Workflows, deployment mappings, octo-sts trust policies, rulesets |
 
-## Local commands
+## Tools
+
+| For | Tools |
+| --- | --- |
+| The CLI and tests | Go, Bazel |
+| Image builds | Docker and a Dagger engine (`infra dev engine start`) |
+| Hosts | Ansible from `uv sync --frozen --group ci` |
+| Cluster | kubectl, Flux, Helm, Kustomize |
+| Provider resources | OpenTofu, AWS CLI |
+| Secrets | SOPS, age |
+| Repository | Git, GitHub CLI, actionlint |
+| Restores | Restic and the database's own tools |
+
+`infra dev setup` installs the versions from `tools` in `dependencies.json` into `.cache/dev/tools` on Linux, builds `infra` into `.cache/dev/bin`, sets `core.hooksPath` to `.githooks` and syncs the Ansible environment.
+`.envrc` puts those directories on `PATH` and sets `SOPS_AGE_KEY_FILE` and `KUBECONFIG`.
+On macOS the tools are installed by hand.
+
+## Commands
 
 ```sh
 go test ./...
-go test -race ./...
+go build -o .cache/dev/bin/infra ./cmd/infra
 bazel test //...
-bazel build //cmd/infra:infra
 bazel run //:gazelle
-git diff --exit-code -- '*BUILD.bazel'
-./bazel-bin/cmd/infra/infra_/infra doctor
-./bazel-bin/cmd/infra/infra_/infra pipeline check --local
-./bazel-bin/cmd/infra/infra_/infra pipeline check --report-dir .cache/reports
+infra pipeline check --local
+infra ci prepare-validation && infra ci validate
+infra deps sync --check
+infra doctor
 ```
 
-| Setting | Source |
+| Command | Does |
 | --- | --- |
-| Pinned versions | [`dependencies.json`](../dependencies.json); `infra deps sync` writes them into their consumers; `infra deps sync --check` rejects a consumer that differs, a pin that is not declared, a declared entry nothing uses and an entry with neither a version source nor a `hold` |
-| Upgrades | `infra upgrade [SECTION\|SECTION.NAME]...` moves each entry to the newest upstream release whose tag has the same shape, recomputes its digests, checksums and revisions, and writes the consumers; `--dry-run` reports only; `--major` crosses major versions, which calendar versions do not have; Go modules, Python packages and the module overrides and patches of image builds are not touched |
-| Upstreams | Images, charts, actions, providers and tools released on GitHub are found from the entry itself; any other field names its source in `sources`: `oci://IMAGE:TAG` for tags and the manifest digest, `git+https://REPOSITORY#REF` for tags and their commit, `https://URL` for a SHA-256, `https://URL#MEMBER` for the SHA-256 of a tar member, `https://URL#PATTERN` for a value read from the document |
-| Upgrade limits | `allow`: pattern every new version must match; `hold`: reason the entry keeps its version until it is named on the command line, with the newer release reported; an entry with `expects` moves only to the version those files already carry; tags, commits and checksums of an unchanged version are never resolved again, image digests and branch heads always are |
-| Go dependencies | `go.mod`, `go.sum` |
-| Bazel dependencies | `MODULE.bazel`, `MODULE.bazel.lock` |
-| Bazel executable | `.bazelversion`, `build/toolchain.json` |
-| Dagger engine and build image | `build/toolchain.json` |
-| Command discovery | `infra --help`; `infra <command> --help` |
-| Shell completion | `source <(infra completion zsh)` after `compinit`; arguments come from the `Use` line of each command, names from the repository at `--root` |
-| Color | Help, errors, `infra dev` progress and `infra upgrade` changes on a terminal; JSON never; `NO_COLOR=1` disables, `FORCE_COLOR=1` keeps it through a pipe |
-| Human progress | Standard error |
-| Structured results | Standard output; command-specific JSON |
-| Build evidence | Result JSON, Bazel build events and timing profile |
+| `infra pipeline check --local` | `bazel test //... //:gazelle_test`, what the `check` job in CI runs |
+| `infra ci prepare-validation`, `infra ci validate` | The dependency check, and for the paths that changed: `tofu validate` and `fmt`, Ansible syntax check, Kustomize builds, Flux artifacts, `helm lint`, `actionlint` |
+| `infra deps sync --check` | Reports consumers that differ from `dependencies.json`, offline; part of `validate` |
+| `infra ci project run --repository fredrir/portfolio --root ../portfolio --suite web --infra-binary /tmp/infra-linux` | Runs a project's check suite from `build/projects` through Dagger |
+| `source <(infra completion zsh)` | Shell completion |
 
-## Local development
-
-Command flags and defaults: `infra dev --help` and `infra dev <command> --help`.
-
-| Command | Result |
+| Hook | Does |
 | --- | --- |
-| `infra dev doctor` | JSON diagnostics: Go, Bazel, pinned tools, Docker, KVM, QEMU, kubeconfig, cluster reachability, Ansible environment; non-zero exit on any failure |
-| `infra dev setup` | `infra` built into `.cache/dev/bin`; `core.hooksPath` set to `.githooks`; pinned tools installed into `.cache/dev/tools`; Ansible environment synced with `uv sync --frozen --group ci` |
-| Pre-push hook | [`.githooks/pre-push`](../.githooks/pre-push): `infra ci prepare-validation` and `infra ci validate` over the working tree; `TF_DATA_DIR=.cache/pre-push/tofu` keeps validation off the S3 backend, so no AWS session is needed; output only on failure; `git push --no-verify` skips |
-| `infra dev clean [--all]` | `.cache/dev` removed; `--all` also stops the engines, removes their cache volumes, deletes the cluster and stops the guests |
-| `infra dev render [--project P] [--out FILE]` | Offline `flux build --dry-run` with `settings.yaml` substitution; `.cache/dev/render/platform.yaml`; JSON report: document count, unsubstituted variables |
-| `infra dev diff` | `flux diff kustomization`: server-side dry-run against `KUBECONFIG`; `*.sops.yaml` ignored; exit 1 on differences |
-| `infra dev engine start\|stop\|status [--profile build\|kata]` | `build/toolchain.json` engine image; `build` and `kata` profiles from [engine configuration](../internal/dev/engine.go); `_EXPERIMENTAL_DAGGER_RUNNER_HOST=docker-container://NAME` |
-| `infra dev cluster up\|sync\|status\|down [--profile minimal\|platform]` | k3d cluster `infra-dev` from `dev/cluster/k3d.yaml` with the production K3s image and committed Flux components; working tree pushed as OCI artifact `platform:dev` to the cluster registry; `root.yaml` Kustomizations retargeted with `dev/cluster/patches.yaml` (zero replicas, suspended jobs); encrypted Secrets replaced by dev-key placeholders or `dev/cluster/secrets` overrides; `STORAGE_CLASS=local-path`; kubeconfig `.cache/dev/cluster/kubeconfig` |
-| `infra dev hosts up\|status\|down [--purge]` | Ubuntu 26.04 guests from `dev/hosts/hosts.yaml` under QEMU/KVM: pinned cloud image, cloud-init seed, user-mode SSH forwarding, shared multicast segment carrying `tailscale0` with the fake tailnet and private addresses, stub `tailscaled.service`, seeded K3s join tokens; inventory `.cache/dev/hosts/inventory.yml` mirrors the production groups |
-| `infra dev hosts play\|check PLAYBOOK [-- flags]` | `ansible-playbook` from `.venv` against the dev inventory; `check` adds `--check --diff` |
-| `infra dev hosts ssh NODE [-- command]` | Shell on a guest with the generated key |
-| `infra dev bench run [--baseline FILE] [SCENARIO...]` | hyperfine samples of `dev/bench/scenarios.yaml` with the freshly built binary; median, p95, CPU, peak memory and budget per scenario in `.cache/dev/bench/<timestamp>/summary.json` and `latest.json`; non-zero exit on failures, budget breaches or regressions beyond `--threshold` |
-| `infra dev bench compare BASE CANDIDATE` | Median deltas between two summaries |
-| `infra dev bench go [PACKAGE...]` | `go test -bench` with repetitions; benchstat against `.cache/dev/bench/go-baseline.txt` when present |
-| `infra dev qualify SUITE [-- go test flags]` | [Suites and prerequisites](../dev/README.md); builds `.cache/dev/bin/infra` and starts the engine when the suite needs them |
+| [`.githooks/pre-commit`](../.githooks/pre-commit) | When `dependencies.json` or `pyproject.toml` is staged: `infra deps sync`, then stages what it wrote |
+| [`.githooks/pre-push`](../.githooks/pre-push) | `infra ci prepare-validation` and `infra ci validate`; needs no AWS session |
 
-| Setting | Value |
+Both print how to skip them when they fail (`--no-verify`).
+
+## Dependencies
+
+Change a version in `dependencies.json`, commit, push.
+The pre-commit hook, or `infra deps sync` by hand, looks up the digests, checksums and revisions of the entries that changed and writes them into the files that use them.
+
+| Command | Does |
 | --- | --- |
-| Tool pins | `tools` in `dependencies.json`; `internal/ci/toolassets.go` is written by `infra deps sync` |
-| Tool lookup | `.cache/dev/tools`, then `PATH` |
-| `PATH`, `KUBECONFIG`, `INFRA_TOOL_CACHE`, `_EXPERIMENTAL_DAGGER_RUNNER_HOST` | `.envrc`; `direnv reload` after `engine start` |
-| Local state | `.cache/dev`; ignored by Git |
-| Linux amd64 | Full support; `hosts` needs `qemu-system-x86_64`, `qemu-img` and `/dev/kvm` |
-| macOS | `setup` builds the binary and then refuses tools; `doctor`, `clean`, `render`, `diff`, `engine`, `cluster`, `bench`; tools installed manually to the pinned versions; no `hosts` |
-| Image inputs | `images/catalog.yaml` `inputs`, plus the injected `infra` binary digest for `cli: true`; CLI source, test and `internal/dev` changes that leave the binary identical do not rebuild images |
+| `infra deps sync` | Resolves entries edited since `HEAD` (`--base` for another revision), writes consumers, provider locks, `go.mod` requirements, Flux components and artifacts, `uv.lock`; prints the paths it changed |
+| `infra upgrade [SECTION\|SECTION.NAME]...` | Moves entries to the newest upstream release and syncs; `--dry-run` reports, `--major` crosses major versions |
 
-[Local development layout](../dev/README.md)
+| Entry field | Meaning |
+| --- | --- |
+| `version` | The value to edit |
+| `digest`, `sha256`, `revision` and similar | Looked up by sync |
+| `sources` | Where a field comes from when the entry itself does not say, for example `oci://IMAGE:TAG`, `git+https://REPOSITORY#REF`, `https://URL`, `https://URL#MEMBER` |
+| `pins` | Files and the text written into them |
+| `modules` | `go.mod` files that follow the entry |
+| `allow` | Pattern for the versions `infra upgrade` picks, for example even nginx minors or Ubuntu LTS tags |
+
+Go modules are in `go.mod`, Python packages in `pyproject.toml`.
+Renovate opens pull requests against `dependencies.json`; [`dependencies.yml`](../.github/workflows/dependencies.yml) runs `infra deps sync` on them and commits the result.
+Renovate merges Docker digest updates itself; version bumps wait for a merge.
+
+Dagger is a version to move together with the hosts: the build VM runs the engine Ansible installed, and `infra doctor --engine-only` compares it with `build/toolchain.json`.
+
+## Local environment
+
+`infra dev` gives a k3d cluster reconciling the working tree, Ubuntu guests for the playbooks, a local Dagger engine, offline renders, benchmarks and the opt-in integration suites.
+Commands, files and suites are in [dev/README.md](../dev/README.md).
+Linux amd64 runs everything; macOS runs all but `hosts`, with Linux images emulated.
 
 ## AWS access
 
 | Setting | Value |
 | --- | --- |
-| Identity | IAM Identity Center organization instance `portfolio` in `eu-north-1`; user `fredrir`; permission set `AdministratorAccess` on account `391824190305` |
+| Identity | IAM Identity Center instance `portfolio` in `eu-north-1`; user `fredrir`; permission set `AdministratorAccess` on account `391824190305` |
 | Portal | `https://d-c3676b3dfe.awsapps.com/start` |
 | Session | 90-day Identity Center session; the CLI refreshes the 12-hour role credentials from it |
 | Profile | `default` in `~/.aws/config` on `macie` and `archie`; used by `aws`, `tofu` and the S3 state backend |
-| Root user | Console-only for account-level tasks |
 
 ```ini
 [default]
@@ -108,186 +121,18 @@ ssh archie aws sso login --use-device-code
 aws sts get-caller-identity
 ```
 
-## Binary reuse
+## Kata runtime
 
-| Consumer | Binary identity | Cache |
-| --- | --- | --- |
-| Reusable GitHub workflow | `job.workflow_sha`, Linux amd64, pinned toolchain | Exact-key binary cache; verified workflow artifact |
-| Workstation or host | Full revision, OS/architecture, trusted SHA-256 | Private user cache; checksum revalidated on every install |
-| Container image | Verified precompiled Linux binary | Image layers; digest-pinned deployment |
+`infra kata build` produces the runtime archive that `ansible/ci-runtimes.yml` installs on hosts with `ci_kata_enabled`.
+Sources and checksums are in `ansible/roles/ci_runtime/files/kata-runtime.json`; the guest build needs `--allow-privileged-guest`, so it runs on an engine of its own (`infra dev engine start --profile kata`).
 
 ```sh
-infra artifact install \
-  --url "$INFRA_BINARY_URL" \
-  --revision "$INFRA_REVISION" \
-  --sha256 "$INFRA_SHA256" \
-  --platform linux/amd64 \
-  --destination "$HOME/.local/bin/infra"
-infra artifact prune --max-bytes 1073741824 --max-age 720h --keep-revision "$INFRA_REVISION"
+for part in qemu kernel virtiofsd; do
+  infra kata build "$part" --work-dir "$KATA_WORK" --binary "$INFRA_LINUX_AMD64" --engine-container "$DAGGER_ENGINE"
+done
+infra kata build guest --work-dir "$KATA_WORK" --binary "$INFRA_LINUX_AMD64" --engine-container "$DAGGER_ENGINE" --allow-privileged-guest
+infra kata build package --work-dir "$KATA_WORK"
+infra kata qualify --disposable-host --archive "$KATA_ARCHIVE" --manifest "$KATA_MANIFEST" --image "$IMAGE" --output report.json
 ```
 
-The SHA-256 and revision must come from the trusted build result; a checksum downloaded beside an untrusted binary does not establish provenance.
-
-| Host installation | Value |
-| --- | --- |
-| Playbook | `ansible/infra-cli.yml`; inventory group `infra_cli_targets` |
-| Required variables | `infra_binary_url`, `infra_binary_revision`, `infra_binary_sha256` |
-| Host cache | `/var/cache/infra/<revision>/linux-<architecture>/<sha256>/infra` |
-| Active command | `/usr/local/bin/infra` symlink |
-| Host recovery | `control_backup` includes `infra_binary` before enabling its service |
-
-```sh
-infra operations enrollment create-deliver --node fredrir-07 --role control --host fredrir-07
-infra operations enrollment revoke-unused --node fredrir-07 --role control \
-  --host fredrir-07 --key-id "$UNUSED_KEY_ID"
-```
-
-Enrollment requires the verified binary on the SSH target before creating a key; non-root remote execution uses noninteractive sudo, and key material travels only through standard input.
-
-| Cache | Stores | Trust boundary |
-| --- | --- | --- |
-| Compiled binary | Executable for one revision/platform | Trusted artifact identity; no compiler on consumers |
-| Bazel | Content-addressed action outputs | Separate writable trusted builds from read-only untrusted builds |
-| Dagger | Container execution and filesystem results | Dedicated engine per trust boundary |
-| Object store | Rust compiler/target cache and SDK objects | Read-only, read-write and release credentials per project |
-
-```sh
-infra pipeline affected --base "$BASE_REVISION"
-infra pipeline check --remote-cache "$BAZEL_REMOTE_CACHE" --read-only-cache
-infra pipeline check --remote-executor "$BAZEL_REMOTE_EXECUTOR"
-```
-
-A local run first asks the remote cache for its capabilities with a 2 s deadline; an unreachable cache is left out of the Bazel invocation and recorded as `remote_cache: unavailable` in `report.json`.
-
-## Execution boundaries
-
-| Workload | Execution |
-| --- | --- |
-| Bootstrap | GitHub-hosted runner; pinned Bazel; no dependency on an existing `infra` binary |
-| Initial Dagger builds | GitHub-hosted isolated job engine |
-| Production VM pool | Requires native qualification and verified replacement image digests |
-| Nested Bazel actions | Process sandbox inside the Dagger container |
-| Kata guest build | Dedicated isolated engine VM; explicit privileged-guest opt-in |
-| Runtime activation | Separate Ansible operation after native qualification |
-
-Production image pins, admission rules and caller commands must be promoted together; rebuilding source alone does not replace deployed images.
-
-[Release installation and image promotion](rollout.md).
-
-| Dedicated VM | Source |
-| --- | --- |
-| Placement, reservations, guest sizing and runner limits | [Production inventory](../ansible/inventory/production.yml) |
-| Guest provisioning and network boundary | [Build VM role](../ansible/roles/build_vm), [egress qualification](../build/evidence/build-vm-guest-egress.json) |
-| Repository engines, cache policy and resource limits | [Build engine role](../ansible/roles/build_engine) |
-| Listener counts and repository identities | [Runner fleet](../build/runners.json) |
-| Admission, draining and upgrades | [Runner operation](runbook.md#ci-execution-and-runner-admission) |
-
-```sh
-ansible-playbook -i ansible/inventory/production.yml \
-  ansible/k3s.yml --limit fredrir-09 --tags capacity --check --diff
-ansible-playbook -i ansible/inventory/production.yml \
-  ansible/build-vms.yml --check --diff
-```
-
-| Activation order | Required result |
-| --- | --- |
-| Publish tooling | `build/cli-release.json` identifies the verified release installed on the guest |
-| Reserve host capacity | Apply reviewed K3s reservation; verify worker readiness and allocatable resources |
-| Provision guest | Apply VM playbook with `build_vm_enabled=true`; verify guest SSH host identity before adding it to known hosts |
-| Qualify guest | Native Linux builds, persistent cache reuse, resource ceilings and trust isolation pass |
-| Register runners | Apply runner playbook with `build_engine_qualified=true`; registration tokens obtained locally through authenticated `gh` |
-| Route trusted work | Enable workflow qualification variables only after runner labels and protected-branch conditions match |
-| Verify latency | Measure queue, setup, checks, publication and revision readiness independently |
-| Roll back routing | Disable qualification variables before stopping services; retain guest disk and cache volumes |
-
-The reservation and dedicated guest are provisioned and natively qualified; workflow routing remains separately gated by release identity and qualified-pool variables. The guest shares physical CPUs with Kubernetes; reservations constrain schedulable capacity rather than guaranteeing latency. Repository engines share the engine slice's CPU and memory but no cache or session. Cache thresholds are retention targets rather than filesystem quotas, except for the guest disk's virtual capacity.
-
-Only trusted repositories and protected branches may use this VM.
-
-## Shared project CI
-
-| Name | Value |
-| --- | --- |
-| Profiles and recipes | [build/projects](../build/projects) |
-| Read-only checks | [project-ci.yml](../.github/workflows/project-ci.yml); hosted isolated Dagger, scoped Rust pools |
-| Image publication | [project-images.yml](../.github/workflows/project-images.yml); shared checks gate builds |
-| Runtime dependencies | Go resolver; runtime-only lock, recipe digest, registry metadata and exact approved signature |
-| Caller reference | `@ci-v1` |
-| Release | [ci-release.yml](../.github/workflows/ci-release.yml); immutable `ci-v1.0.N` release after infrastructure checks |
-| Promotion | Reviewed central trust PR, then [ci-promotion.yml](../.github/workflows/ci-promotion.yml) advances `ci-v1` |
-| Bootstrap | Publish publisher trust policies; enable immutable releases and GitHub Actions PR creation, then apply [CI tag ruleset](../.github/ci-tags-ruleset.json); release and promote before publishing new callers |
-| Rollback | Dispatch promotion with a previously checked immutable release |
-
-```sh
-go build -o /tmp/infra ./cmd/infra
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o /tmp/infra-linux ./cmd/infra
-/tmp/infra ci project run --repository fredrir/portfolio --root ../portfolio --suite web --infra-binary /tmp/infra-linux
-```
-
-## Code quality
-
-| Rule | Check |
-| --- | --- |
-| Thin CLI | Operations live in internal packages |
-| Deterministic tests | Temporary files, fixture HTTP servers, injected command runners |
-| Failure coverage | Corruption, cancellation, trust boundaries, recovery, partial outputs |
-| Dependencies | Pinned modules; generated Bazel targets checked for drift |
-| Native boundaries | Bounded Linux smoke checks; explicit qualification evidence |
-| Secret handling | No credentials in process errors or command-line logs |
-| Changes | Tested coherent commits; independent package review |
-
-## Performance budgets
-
-[CI budgets, measurement rules and qualification evidence](ci-performance.md).
-
-| Local operation | Command |
-| --- | --- |
-| Complete infrastructure checks | `infra pipeline check-deep --local` |
-| Prepare infrastructure test executables | `infra pipeline prepare-check --local` |
-| Fast checks | `infra pipeline check-fast --local --base HEAD~1` |
-| Rust full validation | `infra ci rust prepare && infra ci rust check deep` |
-| Rust cross-toolchain qualification | `infra ci rust check toolchain` inside the verified Rust runner image |
-| Full package installation matrix | `infra packages smoke --root . SITE CHANNELS full` |
-| Measure a bounded command | `infra ci measure --stage checks --budget 60s --report-dir /tmp/infra-performance -- COMMAND` |
-| Inspect deployment critical path | `infra ci timeline REPOSITORY RUN_ID --deployment-run RUN_ID --budget 30s` |
-| Prefetch verified image layers | `infra platform prefetch --namespace llunde --node fredrir-09 --utility-image "$TOOLS_IMAGE" "$VERIFIED_IMAGE" --apply` |
-
-Slow suites remain explicit local operations. Failed, missing or timed-out checks fail the gate. Preparation and qualification costs remain visible; the target budgets are not evidence of achieved end-to-end latency.
-
-```sh
-infra platform prefetch --namespace llunde --node fredrir-09 \
-  --utility-image "$TOOLS_IMAGE" --pull-secret ghcr --timeout 30s \
-  "$VERIFIED_IMAGE" --apply
-```
-
-| Timing and prefetch boundary | Behavior |
-| --- | --- |
-| Timeline start | GitHub API workflow creation is the earliest known timestamp, not the exact push-event timestamp |
-| Prefetch execution | Only the platform-tools helper executes; application images mount read-only as image volumes |
-| Prefetch lifetime | At most one minute; cleanup on success, failure or cancellation; finished Job TTL 60 seconds |
-| Prefetch prerequisites | Kubernetes 1.36 image volumes; compatible container runtime; namespace pull credentials; verified owned image digests |
-| Native VM evidence | [Warm VM qualification](../build/evidence/warm-vm-linux-amd64.json) |
-| Process metrics | OS-reported command CPU and peak memory; timed-out descendants and external build services may be excluded |
-| Selective GitOps | [Project artifacts and policy readiness](flux-artifacts.md) |
-
-Initial native preparation is explicit; periodic compilation is disabled to avoid contending with running CI jobs.
-
-| Image preparation input | Required match |
-| --- | --- |
-| Source | Git checkout at the intended revision, including executable file modes |
-| Execution | CI CLI checksum, engine, platform, build arguments and build targets |
-| Cache identity | Dependency bytes and file modes; archive extraction can change modes and invalidate layers |
-| Qualification | Preparation is reported separately; only a measured CI run establishes deployment latency |
-| Evidence | [Production source-mode check and publication timeline](../build/evidence/flux-artifact-qualification.json) |
-
-Create the preparation checkout from an existing repository:
-
-```sh
-umask 022
-git worktree add --detach "$PREPARATION_DIR" "$SOURCE_REVISION"
-```
-
-```sh
-infra ci prepare-validation
-infra ci validate
-```
+`infra kata qualify` exercises an installed candidate on a throwaway KVM host: run, exec, virtiofs, cgroups.

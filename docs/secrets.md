@@ -1,142 +1,94 @@
 # Secrets
 
-| Scope | Location |
-| --- | --- |
-| Operator infrastructure APIs, runner App, mail | `secrets/operator.sops.yaml`, Macie and Archie only |
-| CI reconciliation | Pull request plans: `infrastructure-plan` environment secrets; applies and verification: reconciler SOPS maps |
-| Package signing and AUR keys | `secrets/operator.sops.yaml`, Macie and Archie only (`PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY`); `fredrir/packages` environment `publish` |
-| Private image preflight | `GHCR_READ_PACKAGES_TOKEN` in `secrets/operator.sops.yaml`; dedicated classic `read:packages` token |
-| Build cache keys | `platform/components/runners/<project>/sccache-*.secret.sops.yaml`, `platform/components/object-store/ci/<project>.secret.sops.yaml` |
-| Object store | `platform/components/object-store/<cell>.secret.sops.yaml` (JWT, SSE KEK, TLS keys), `<cell>-identities.secret.sops.yaml` (S3 credentials), `restic.secret.sops.yaml` (primary backup repository credentials, consumer copies `platform/projects/<namespace>/backup-primary.secret.sops.yaml`), `parser-dataset-aws.secret.sops.yaml` (AWS `platform-dataset-parser` for the parser dataset copy); CA key `pki/ca.sops.yaml`, Macie and Archie only |
-| Flux deploy receiver | `platform/components/sources/deploy-receiver.secret.sops.yaml` |
-| Release tokens | None; crates.io trusted publishing and Octo STS |
-| Application source environments | Each project's existing Doppler configuration |
-| Cluster runtime secrets | `platform/**/*.secret.sops.yaml` |
-| Certificate DNS token | `platform/components/cert-manager/cloudflare.secret.sops.yaml`; hand-made account token `cert-manager-dns01`: `DNS Write` and `Zone Read` on `fredrir.com` only |
-| AWS workload access keys | Created outside OpenTofu per `/platform/` IAM user; the consuming project's `*.secret.sops.yaml` |
-| Independent monitoring | Settings `ansible/roles/gatus/templates/config.yaml.j2`; secrets `ansible/roles/gatus/files/secrets.sops.yaml`; Macie, Archie and `fredrir-06` |
-| Publisher App key | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["publisher-app-key"]`; the fredrir-11 apply engine, as a consumed `0600` file, and administrators only; [publishing](runbook.md#publishing) |
-| Reconciler credentials | `ansible/roles/reconciler/files/credentials.sops.yaml`, maps `verify` and `apply`; Macie, Archie and `fredrir-11`; [reconciler host](runbook.md#reconciler-host) |
-| Control-plane backup credentials | `ansible/roles/control_backup/files/control.sops.yaml`; Macie, Archie and `fredrir-07`; cluster maintenance copy `platform/components/backups/backup.secret.sops.yaml` |
-| Decryption | Macie, Archie `~/.config/age/keys.txt`; Flux `flux-system/sops-age`; hosts `/etc/age/host.key` |
-| Host tokens | Private `/etc/rancher/k3s/server-token` and `agent-token` |
-| Host age keys | Root `0600` `/etc/age/host.key` on `fredrir-06`, `fredrir-07` and `fredrir-11`; generated on the host by `ansible/roles/host_secrets`, never copied; [host-scoped secrets](#host-scoped-secrets) |
-| Recovery archives | Private `.infra/` on Macie and independent Archie copies |
-| Git | Encrypted values only; private keys and decrypted files stay outside tracked paths |
+SOPS with age. Recipients are in [`.sops.yaml`](../.sops.yaml), with creation rules for some paths; a new file elsewhere under `platform/` takes Macie, Archie and Flux through `--age`.
 
-| Recipient | Public key |
-| --- | --- |
-| Macie | `age1wflp6cynwm97wndq5zxmpaxwz59h62a7dku8qdyue5zm9g4djfnqwj9n0m` |
-| Archie | `age1mxszcn7gs8gnvhpq8ku748szqe8u6raferefg986slu83r3zkcmswe29zs` |
-| Flux | `age1eva47ddzjgmvrzjd8mxm7h0n6vvamw5xp94aqvlm2d3yf3uvracqypxu7x` |
-| `fredrir-06`, `fredrir-07`, `fredrir-11` | `.sops.yaml` anchors of the same name |
-
-| Env | Value |
-| --- | --- |
-| `SOPS_AGE_KEY_FILE` | `$HOME/.config/age/keys.txt`; set by `.envrc` |
-| Workspace environment | `.envrc` configures tool paths, kubeconfig and the age-key file; operator values are passed only to the command that needs them |
-| Rust onboarding | `onboard-rust --root` reads only the three ARC App fields from that checkout's encrypted operator file |
+| Recipient | Key | Private key |
+| --- | --- | --- |
+| Macie | `age1wflp6cynwm97wndq5zxmpaxwz59h62a7dku8qdyue5zm9g4djfnqwj9n0m` | `~/.config/age/keys.txt` |
+| Archie | `age1mxszcn7gs8gnvhpq8ku748szqe8u6raferefg986slu83r3zkcmswe29zs` | `~/.config/age/keys.txt` |
+| Flux | `age1eva47ddzjgmvrzjd8mxm7h0n6vvamw5xp94aqvlm2d3yf3uvracqypxu7x` | Secret `flux-system/sops-age` |
+| `fredrir-06`, `fredrir-07`, `fredrir-11` | Anchors of the same name | `/etc/age/host.key` on the host |
 
 ```sh
+export SOPS_AGE_KEY_FILE="$HOME/.config/age/keys.txt"   # .envrc sets it
 sops secrets/operator.sops.yaml
 sops platform/projects/<project>/<name>.secret.sops.yaml
-sops rotate -i --add-age "$NEW" --rm-age "$OLD" platform/projects/<project>/<name>.secret.sops.yaml
+jq -Rs 'rtrimstr("\n")' < VALUE | sops set --value-stdin <file> '["KEY"]'
+sops decrypt --extract '["KEY"]' <file>
+sops encrypt -i --age "$MACIE,$ARCHIE,$FLUX" --encrypted-regex '^(data|stringData)$' platform/projects/<project>/<name>.secret.sops.yaml
 ```
 
-| Operator command | Selected fields from `secrets/operator.sops.yaml` |
+## Where things are
+
+| Secret | Location | Readable by |
+| --- | --- | --- |
+| Provider APIs, runner App, mail, package signing, enrollment | `secrets/operator.sops.yaml` | Macie, Archie |
+| Cluster runtime secrets | `platform/**/*.secret.sops.yaml` | Macie, Archie, Flux |
+| Reconciler credentials | `ansible/roles/reconciler/files/credentials.sops.yaml`, maps `apply` and `verify`; [sources](runbook.md#reconciler-host-fredrir-11) | Macie, Archie, `fredrir-11` |
+| Pull request plans | GitHub environment `infrastructure-plan` | The plan job |
+| Gatus | `ansible/roles/gatus/files/secrets.sops.yaml` | Macie, Archie, `fredrir-06` |
+| Control-plane backup | `ansible/roles/control_backup/files/control.sops.yaml`; cluster copy `platform/components/backups/backup.secret.sops.yaml` | Macie, Archie, `fredrir-07` |
+| Object store | `platform/components/object-store/<cell>.secret.sops.yaml` (JWT, SSE key, TLS keys), `<cell>-identities.secret.sops.yaml` (S3 credentials), `restic.secret.sops.yaml` (primary backup credentials; consumer copies `platform/projects/<project>/backup-primary.secret.sops.yaml`) | Macie, Archie, Flux |
+| Object store CA key | `platform/components/object-store/pki/ca.sops.yaml` | Macie, Archie |
+| Build cache keys | `platform/components/runners/<project>/sccache-*.secret.sops.yaml`, `platform/components/object-store/ci/<project>.secret.sops.yaml` | Macie, Archie, Flux |
+| Certificate DNS token | `platform/components/cert-manager/cloudflare.secret.sops.yaml`; Cloudflare account token `cert-manager-dns01` | Macie, Archie, Flux |
+| Model gateway | `platform/components/llm/*.secret.sops.yaml`; [keys](llm.md) | Macie, Archie, Flux |
+| K3s join tokens | `/etc/rancher/k3s/server-token`, `agent-token` on the hosts |  |
+| Application environments | Each project's Doppler configuration |  |
+| Release publishing | No stored tokens: crates.io trusted publishing and octo-sts |  |
+| Recovery archives | `.infra/` on Macie, copies on Archie |  |
+| Older files | `secrets/*.yaml` other than `operator.sops.yaml`, encrypted to `admin`, `llunde-01` and `llunde-parser`; nothing in the tree reads them |  |
+
+| Field in `secrets/operator.sops.yaml` | Used for |
 | --- | --- |
-| Fleet OpenTofu | `HCLOUD_TOKEN` → `TF_VAR_hcloud_token`, `CLOUDFLARE_API_TOKEN`, `PLATFORM_ALERT_RECIPIENT` → `TF_VAR_platform_mail_recipient`; [provider command](platform.md#provider-resources) |
-| Reconciler OpenTofu | `HETZNER_RECONCILER_ADMIN` → `TF_VAR_reconciler_hcloud_token`, `CLOUDFLARE_OPENTOFU_ROOT` → `CLOUDFLARE_API_TOKEN` |
-| Node enrollment | `TAILSCALE_ENROLL_CLIENT_ID`, `TAILSCALE_ENROLL_CLIENT_SECRET` |
-| Policy administration | `TAILSCALE_POLICY_CLIENT_ID`, `TAILSCALE_POLICY_CLIENT_SECRET` |
-| Package publication | `PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`; AUR additionally `AUR_SSH_KEY` |
-| Private image preflight | `GHCR_READ_PACKAGES_TOKEN` |
-
-```sh
-TAILSCALE_ENROLL_CLIENT_ID="$(sops decrypt --extract '["TAILSCALE_ENROLL_CLIENT_ID"]' secrets/operator.sops.yaml)" \
-TAILSCALE_ENROLL_CLIENT_SECRET="$(sops decrypt --extract '["TAILSCALE_ENROLL_CLIENT_SECRET"]' secrets/operator.sops.yaml)" \
-infra operations enrollment create-deliver --node fredrir-NN --role worker
-```
+| `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN`, `PLATFORM_ALERT_RECIPIENT` | Fleet OpenTofu; [command](platform.md#provider-resources) |
+| `HETZNER_RECONCILER_ADMIN` (as `TF_VAR_reconciler_hcloud_token`), `CLOUDFLARE_OPENTOFU_ROOT` (as `CLOUDFLARE_API_TOKEN`) | `tofu/reconciler` |
+| `HETZNER_RECONCILIATION_VERIFY` | Copy of the reconciler's `verify.hcloud-token` |
+| `TAILSCALE_ENROLL_CLIENT_ID`, `TAILSCALE_ENROLL_CLIENT_SECRET` | Node enrollment; owner tag `tag:platform-enrollment` |
+| `TAILSCALE_POLICY_CLIENT_ID`, `TAILSCALE_POLICY_CLIENT_SECRET` | Tailnet policy and device inventory |
+| `ARC_GITHUB_APP_ID`, `ARC_GITHUB_APP_INSTALLATION_ID`, `ARC_GITHUB_APP_PRIVATE_KEY` | Runner App; read by `infra onboard-rust` |
+| `PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY` | Package signing and AUR; also in `fredrir/packages` environment `publish` |
+| `PLATFORM_WATCHDOG_SMTP_USERNAME`, `PLATFORM_WATCHDOG_SMTP_PASSWORD` | [Alert mail](mail.md) |
+| `GHCR_READ_PACKAGES_TOKEN` | Classic `read:packages` token for private image checks |
+| `LINODE_TOKEN` | `fredrir-06`'s provider |
 
 ## Host-scoped secrets
 
-| Unit | Host | Encrypted file | Delivery |
+Three services decrypt on their host with a key that was generated there by the `host_secrets` role and has not left it.
+
+| Unit | Host | File | How it reaches the process |
 | --- | --- | --- | --- |
-| `platform-control-backup.service` | `fredrir-07` | `ansible/roles/control_backup/files/control.sops.yaml` | Host key through `LoadCredential`; `sops exec-env` into the environment |
-| `gatus.service` | `fredrir-06` | `ansible/roles/gatus/files/secrets.sops.yaml` | Root `ExecStartPre` decrypts to an `EnvironmentFile` removed after start; Gatus substitutes `${NAME}` in its settings |
-| `infra-reconcile-verify.service` | `fredrir-11` | `ansible/roles/reconciler/files/credentials.sops.yaml` | Root `ExecStartPre` decrypts only the `verify` map into the unit's runtime directory; the supervisor deletes it once read |
-| `infra-reconcile-apply.service` | `fredrir-11` | `ansible/roles/reconciler/files/credentials.sops.yaml` | Credential-free `ExecCondition`; then a root `ExecStartPre` decrypts only the `apply` map into the unit's runtime directory; the supervisor deletes it once read |
+| `platform-control-backup.service` | `fredrir-07` | `ansible/roles/control_backup/files/control.sops.yaml` | `sops exec-env` |
+| `gatus.service` | `fredrir-06` | `ansible/roles/gatus/files/secrets.sops.yaml` | `ExecStartPre` writes an `EnvironmentFile`, removed after start |
+| `infra-reconcile-apply.service`, `infra-reconcile-verify.service` | `fredrir-11` | `ansible/roles/reconciler/files/credentials.sops.yaml` | `ExecStartPre` decrypts the unit's own map into its runtime directory |
 
-| Name | Value |
+| Enroll a host, or replace a lost key | Command |
 | --- | --- |
-| Key | Root `0600` `/etc/age/host.key`, generated once by `host_secrets` |
-| Recipient | `.sops.yaml` anchor named after the host |
-| Host copy | Ciphertext `0600` next to the unit's settings |
-| Install check | Host recipient present; host decrypts the declared ciphertext before it replaces the installed copy |
-| Comparison | Ciphertext, settings and units; never plaintext |
-| Lost key | The next reconcile generates a new key; enroll its recipient |
-
-| Enroll a host | Command |
-| --- | --- |
-| Read recipient | `ssh root@<host> age-keygen -y /etc/age/host.key` |
-| Declare | Set the host anchor in `.sops.yaml` and add it to the host's creation rule |
+| Read the recipient | `ssh root@<host> age-keygen -y /etc/age/host.key`; a missing key is generated on the next play |
+| Declare it | The host's anchor in `.sops.yaml` and its creation rule |
 | Re-encrypt | `sops updatekeys -y ansible/roles/<role>/files/<file>.sops.yaml` |
-| Apply | Merge; reconciliation installs the ciphertext |
+| Apply | Push; for `fredrir-11` the [administrator command](runbook.md#reconciler-host-fredrir-11) |
 
-```sh
-sops ansible/roles/gatus/files/secrets.sops.yaml
-jq -Rs 'rtrimstr("\n")' < NEW_PASSWORD | sops set --value-stdin ansible/roles/control_backup/files/control.sops.yaml '["RESTIC_PASSWORD"]'
-```
+## Values that live in two places
 
-| Rotate | Change together | Authority | Verify | Roll back |
-| --- | --- | --- | --- | --- |
-| Verification heartbeat | `ansible/roles/reconciler/files/credentials.sops.yaml` `["verify"]["gatus-token"]`; Gatus `GATUS_TOKEN_RECONCILIATION_VERIFICATION` | None | Next hourly verification reports; the previous token gets 401 | Revert |
-| Backup heartbeat `<name>` | Gatus `GATUS_TOKEN_BACKUPS_<NAME>`; the producer's `BACKUP_HEARTBEAT_TOKEN`: `control.sops.yaml` and `platform/components/backups`, `platform/projects/{llunde-pyparser,y,portfolio,rif}` | None | `kubectl -n <namespace> create job --from=cronjob/data-backup <name>` or a control backup reports success; the previous token gets 401 | Revert |
-| Apply heartbeat | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["gatus-token"]`; Gatus `GATUS_TOKEN_RECONCILIATION_APPLY` | None | `infra reconcile run request` and `systemctl start infra-reconcile-apply.service` on `fredrir-11` report; the previous token gets 401 | Revert |
-| SMTP | Gatus `GATUS_SMTP_*`; `platform/components/observability/alertmanager.secret.sops.yaml`; `secrets/operator.sops.yaml` `PLATFORM_WATCHDOG_SMTP_*` | Administrator IAM: second access key on `fredrir-platform-alerts-smtp`, [SES SMTP derivation](https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html) | Verify installed Gatus and mounted Alertmanager credentials, then STARTTLS AUTH from `fredrir-06`; deactivate and delete the previous key | Before deletion: reactivate the previous key; revert |
-| Control backup access key | `control.sops.yaml` and `platform/components/backups/backup.secret.sops.yaml` `AWS_*` | Administrator IAM: second access key on `platform-restic-control` | Control backup and `repository-maintenance` job succeed; `aws iam get-access-key-last-used`; then deactivate and delete the previous key | Before deletion: reactivate the previous key; revert |
-| Control repository password | `control.sops.yaml` and `platform/components/backups/backup.secret.sops.yaml` `RESTIC_PASSWORD` | Repository access with the current password | `restic key add`; control backup and `repository-maintenance` job succeed with the new password; then `restic key remove` the previous key | Revert until the previous key is removed |
-| Primary repository key `<project>` | `platform/components/object-store/restic.secret.sops.yaml` `RESTIC_<PROJECT>_*` and `platform/projects/<namespace>/backup-primary.secret.sops.yaml` `AWS_*` | None | Merge; `kubectl -n object-store rollout restart statefulset/seaweedfs-hel1`; `kubectl -n <namespace> create job --from=cronjob/data-backup <name>` succeeds | Revert, then restart the cell |
-| Primary repository password `<project>` | `platform/projects/<namespace>/backup-primary.secret.sops.yaml` `RESTIC_PASSWORD` | Repository access with the current password | `restic key add`; `data-backup` and `repository-maintenance` jobs succeed with the new password; then `restic key remove` the previous key | Revert until the previous key is removed |
-
-`restic key add` and `restic key remove` replace the password that unlocks the repository master key, not the master key; replacing that requires a new repository and is only needed after a suspected compromise.
-
-## Credential rotation
-
-Keep the previous credential active until every consumer authenticates with the replacement; then revoke it at its issuer and confirm it is rejected. Reconciler credentials require `(cd ansible && ansible-playbook reconciler.yml --tags host_key,reconciler_credentials)`; ordinary reconciliation does not install that role.
-
-| Credential | Consumers | Replacement and verification |
-| --- | --- | --- |
-| Runner App key | Reconciler `apply.runner-app-key`; operator `ARC_GITHUB_APP_PRIVATE_KEY`; ARC `github-app.secret.sops.yaml` in `platform/components/runners/{infra,nsql,packages}` | Generate an App key, update every copy and install reconciler credentials; refresh ARC clients and verify a fresh runner registration and job before deleting the previous key |
-| Publisher App key | Reconciler `apply.publisher-app-key` | Generate an App key and install reconciler credentials; verify successful production publication before deleting the previous key |
-| Observer App key | Reconciler `verify.observer-app-key` | Generate an App key and install reconciler credentials; verify ruleset and runner reads in a full verification before deleting the previous key |
-| Fleet Hetzner write token | Reconciler `apply.hcloud-token`; operator `HCLOUD_TOKEN` | Fleet project → Security → API tokens → Read & Write; update both copies, install reconciler credentials and verify a full apply |
-| Fleet Hetzner verification token | Reconciler `verify.hcloud-token`; operator `HETZNER_RECONCILIATION_VERIFY` | Fleet project → Security → API tokens → Read; update both copies, install reconciler credentials and verify full verification |
-| Reconciler Hetzner administrator token | Operator `HETZNER_RECONCILER_ADMIN` | Reconciler project → Security → API tokens → Read & Write; verify the reconciler OpenTofu plan |
-| Plan credentials | GitHub `infrastructure-plan`: AWS pair, `CLOUDFLARE_API_TOKEN`, `HCLOUD_TOKEN`, `KUBE_CONFIG` | Second key on `/automation/infra-reconciliation-plan`, scoped Cloudflare/Hetzner read tokens and replacement Kubernetes token; update each secret and verify a hosted `infra reconcile plan --full` |
-| Kubernetes service-account tokens | `flux-system/infrastructure-plan` and `infrastructure-apply`; GitHub plan kubeconfig and reconciler `apply.kubernetes-token` | Declare a new token Secret alongside the current Secret; activate consumers and verify a full provider plan and full apply; separately authenticate a live Flux read and confirm deployment creation is forbidden with the new plan token before removing the previous Secret |
-| Operator Cloudflare token | Operator `CLOUDFLARE_API_TOKEN` | Managed-zone Zone Read/DNS Write and account Tunnel Write; verify a fleet OpenTofu plan |
-| Cloudflare token administrator | Operator `CLOUDFLARE_OPENTOFU_ROOT` | Account API Tokens Edit for the infrastructure account; verify account-token inventory and the reconciler OpenTofu plan |
-| Linode token | Operator `LINODE_TOKEN` | Cloud Manager → Profile → API Tokens; retain `linodes:read_write`, verify the managed instance and any external consumers |
-| Enrollment OAuth | Operator `TAILSCALE_ENROLL_CLIENT_ID`, `TAILSCALE_ENROLL_CLIENT_SECRET` | `auth_keys`, owner tag `tag:platform-enrollment`; replace ID and secret together, verify control, worker and volatile enrollment |
-| Policy OAuth | Operator `TAILSCALE_POLICY_CLIENT_ID`, `TAILSCALE_POLICY_CLIENT_SECRET` | `policy_file`, `devices:core:read`, `devices:posture_attributes`; replace ID and secret together, verify policy validation and device inventory |
-| Private image reader | Operator `GHCR_READ_PACKAGES_TOKEN` | Dedicated classic `read:packages` token; verify authenticated private image preflight |
-| Package signing and AUR keys | Operator `PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY`; `fredrir/packages` environment `publish` | Distribute replacement public signing keys before publication; verify package signatures and AUR publishing before retiring previous keys |
-
-```sh
-jq -Rs 'rtrimstr("\n")' < NEW.pem | sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml '["apply"]["runner-app-key"]'
-(cd ansible && ansible-playbook reconciler.yml --tags host_key,reconciler_credentials)
-gh secret set HCLOUD_TOKEN --env infrastructure-plan < NEW_TOKEN
-```
-
-Reconciler provisioning uses a fresh one-use, preauthorized, non-ephemeral auth key with `tag:infra-reconciler`; an enrolled node uses its own node identity.
-
-## Retire a recipient
-
-| Step | Action |
+| Credential | Copies |
 | --- | --- |
-| Re-encrypt | Remove the anchor from `.sops.yaml`; `sops rotate -i --rm-age <recipient> <file>` for each file `TestSOPSFileRecipientsAgreeWithDeclaredKeys` in `internal/repolint` names |
-| Delete the key | Remove the private key from every store that holds it |
-| Rotate | Every value any Git revision encrypted to the recipient |
+| Heartbeat tokens | Gatus `GATUS_TOKEN_BACKUPS_<NAME>`, `GATUS_TOKEN_RECONCILIATION_APPLY`, `…_VERIFICATION`; the producer's `BACKUP_HEARTBEAT_TOKEN` (`control.sops.yaml`, `platform/components/backups`, `platform/projects/{llunde-pyparser,y,portfolio,rif}`) or the reconciler's `gatus-token` |
+| SMTP | Gatus `GATUS_SMTP_*`; `platform/components/observability/alertmanager.secret.sops.yaml`; operator `PLATFORM_WATCHDOG_SMTP_*` |
+| Control backup access key and password | `control.sops.yaml` and `platform/components/backups/backup.secret.sops.yaml`: `AWS_*`, `RESTIC_PASSWORD` |
+| Primary repository key | `platform/components/object-store/restic.secret.sops.yaml` `RESTIC_<PROJECT>_*` and the project's `backup-primary.secret.sops.yaml` `AWS_*`; restart `seaweedfs-hel1` after a change |
+| Runner App key | Reconciler `apply.runner-app-key`; operator `ARC_GITHUB_APP_PRIVATE_KEY`; `github-app.secret.sops.yaml` in `platform/components/runners/{infra,nsql,packages}` |
+| Fleet Hetzner tokens | Reconciler `apply.hcloud-token` with operator `HCLOUD_TOKEN`; `verify.hcloud-token` with `HETZNER_RECONCILIATION_VERIFY` |
+| Plan credentials | GitHub `infrastructure-plan`: AWS pair from `/automation/infra-reconciliation-plan`, Cloudflare and Hetzner read tokens, kubeconfig for `flux-system/infrastructure-plan` |
+| Kubernetes tokens | Token Secrets in `flux-system` from `platform/components/policy/reconciliation.yaml`; copies in the plan kubeconfig and the reconciler maps. Deleting a Secret and reconciling `platform-policy` issues a new token |
 
-[Platform operation](platform.md) · [Mail credentials](mail-alerts.md)
+Notes for a rotation:
+
+- IAM access keys (`fredrir-platform-alerts-smtp`, `platform-restic-control`) are made outside OpenTofu; a user holds two, so the old one can stay until the new one works. SMTP passwords are [derived](https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html) from the secret key.
+- `restic key add` and `restic key remove` change the password that unlocks a repository; the data key stays.
+- Reconciler keys from `tofu/reconciler` rotate with `tofu -chdir=tofu/reconciler apply -replace=aws_iam_access_key.verify` (or `cloudflare_account_token.verify`).
+- To retire a recipient: remove its anchor, `sops rotate -i --rm-age <recipient> <file>` per file, and rotate the values it could read. `go test ./internal/repolint` reports a file still encrypted to a key that `.sops.yaml` no longer lists.
+
+## Open items
+
+- `apply.provenance-token` in the reconciler credentials and `GHCR_PROVENANCE_PAT` in `secrets/operator.sops.yaml` have no reader left.

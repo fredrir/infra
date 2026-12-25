@@ -1,556 +1,261 @@
 # Runbook
 
-| Operation | Entry point |
-| --- | --- |
-| Provision or adopt a server | [Provider resources](platform.md#provider-resources) |
-| Configure or update a host | [Host operation](platform.md#host-operation) |
-| Add a project | [Onboarding](platform.md#onboarding) |
-| Deploy or roll back | [CI and deployments](platform.md#ci-and-deployments) |
-| Recover data | [Backups and recovery](platform.md#backups-and-recovery) |
-| Inspect independent alerts | [Gatus and email](mail-alerts.md) |
-
 ```sh
-export KUBECONFIG=/path/to/private/kubeconfig
-kubectl get nodes
+kubectl get nodes -o wide
 flux get kustomizations --all-namespaces
 flux get helmreleases --all-namespaces
 kubectl get pods --all-namespaces
-kubectl get cronjobs --all-namespaces
+ssh root@fredrir-11 journalctl -u infra-reconcile-apply.service -n 50 --no-pager
+infra reconcile status
 ```
 
-| Recovery step | Required result |
-| --- | --- |
-| Stop or fence the old writer | No competing database or media writer |
-| Select a verified Restic snapshot | Matching application, credentials and recovery timestamp |
-| Restore into separate storage | Existing recovery source retained |
-| Check native data | Database counts/integrity, media hashes and application access |
-| Change deployment storage and image | Reviewed Git change; Flux health checks pass |
-| Resume writes | One active writer; fresh backup succeeds |
+## What a push to main starts
 
-Etcd recovery requires the snapshot's matching K3s version and server token. Application volumes need their own restore.
-
-## Reconciliation
-
-| Stage | Entry point | Result |
+| Step | Where | What |
 | --- | --- | --- |
-| Pull request | `infra ci prepare-validation`, `infra ci validate`, `infra reconcile plan --base BASE_SHA` | Affected declarations, OpenTofu tests, expansion and final-state plans, Flux rendering, Ansible task lists |
-| Merge to `main` | `infra-reconcile-apply.timer` on `fredrir-11` → `infra reconcile run apply` → `infra reconcile apply` | Within 30 s of the push: a fresh plan for the exact checkout, gated on OpenTofu tests; apply against the last successful revision; [apply supervisor](#reconciler-host) |
-| Hourly verification | `infra-reconcile-verify.timer` on `fredrir-11` → `infra reconcile verify --scope=full` of `production` | Read-only verification and check-mode comparison of OpenTofu and each host playbook; differences outside `rulesets` request one capped full reconciliation of `main` |
-| On-demand verification | `ssh root@fredrir-11 systemctl start infra-reconcile-verify.service` | The hourly verification on demand |
-| On-demand reconciliation | `ssh root@fredrir-11 'infra reconcile run request --full && systemctl start infra-reconcile-apply.service'` | A full apply of the `main` tip |
-| Cloud verification | `infra reconcile verify --scope=cloud` | Reconciliation lock and recorded status, rulesets, exact Flux revision, observed generations, Helm readiness, runner listeners and registrations, Grafana configuration and HTTP health, frontend revision, OpenTofu plan comparison; no host access; every comparison runs when another fails |
-| Full verification | `infra reconcile verify --scope=full` | Cloud verification plus host checks and each host playbook compared in check mode; root-equivalent on every host |
-| Status | `infra reconcile status` | Desired revision, successfully applied revision, failing stage and stage durations |
+| 1 | GitHub, [`reconcile.yml`](../.github/workflows/reconcile.yml) | Builds the CLI, runs the checks, builds the images in `images/catalog.yaml` whose inputs changed |
+| 2 | `fredrir-11`, every 30 s | Sees the new tip, clones `main`, builds `infra` and runs `infra reconcile apply`: plan, OpenTofu, host playbooks, publish `production`, Kubernetes, monitor, verify. It does not wait for step 1 |
+| 3 | Cluster | Flux reconciles from `production` |
+| 4 | GitHub, [`ci-release.yml`](../.github/workflows/ci-release.yml) | After step 1 succeeds, moves the tag `ci-v1` to the commit |
+| Hourly | `fredrir-11` | Verifies `production` against what is live; a difference queues one full apply of `main` |
 
-| Verification report | Value |
-| --- | --- |
-| Differences | OpenTofu plan changes, host tasks changed in check mode, runner drift, Flux objects that differ from or have not applied the published revision, unpublished deploying changes, an incomplete or failed recorded reconciliation, a published revision not on `main`, live rulesets that differ from `.github/*-ruleset.json` |
-| Errors | Unreachable hosts, failed host tasks, playbooks that could not be compared, API failures, readiness, timeouts, suspended Flux objects, replica counts a manifest does not declare |
-| Held or unreadable reconciliation lock | Error; comparisons skipped, or discarded when the lock is taken during them; a held lock exits 75 |
-| No state bucket access | Error; comparisons skipped |
-| Ten-minute budget exceeded | Error; comparisons discarded; report and log written |
-| Unpublished deploying changes | Difference; comparisons skipped |
-| Repair not requested | Only `rulesets` differences; the apply supervisor skips a repair of a revision whose last repair failed or started within six hours |
-| Repair cap reset | New commit on `main` |
+A commit that touches only `*.md` at the root or `docs/**/*.md` starts neither the workflow nor an apply.
+A push in a project repository builds its images and asks [`deploy.yml`](../.github/workflows/deploy.yml) to commit the digest to `main`, which enters at step 2.
 
-| Owner | Managed state |
-| --- | --- |
-| OpenTofu | Cloudflare, provider resources and IAM identities in `tofu/` |
-| Flux | Kubernetes objects from the `production` branch |
-| Ansible | Enrolled transport, host configuration, build VMs, runners, backups and independent monitoring |
-| Go coordinator | Deployment ordering, the `production` branch and reconciliation records |
+## Workflows
 
-| Setting | Value |
-| --- | --- |
-| Grafana hostname declaration | `platform/clusters/production/settings.yaml`: `data.GRAFANA_HOST` |
-| Rename sequence | Retain state-owned DNS and tunnel routes; add the new route; update Flux and Gatus; verify the active Grafana URL; retire previous routes |
-| Merge selection | Diff against the last successfully applied revision; incomplete attempts force all systems |
-| Hostname-only deployment | Skip unrelated host configuration; run the Gatus role |
-| State | `s3://llunde-pyparser-bucket/reconciliation/production/status.json` |
-| Cross-client lease | Conditional S3 writes and deletes of `reconciliation/production/lock.json`; after a 409, 412, 5xx or lost response the lease is read back: its own body, or its absence after release, confirms the request, an unchanged lease is reissued once, anything else counts as taken over |
-| S3 retries | Dial, TLS, reset, EOF, 5xx and `SlowDown` failures: 3 attempts with jittered exponential backoff; a conditional request that may have reached S3 is settled instead of replayed |
-| Lease TTL / renewal | 10 minutes / every 3 minutes, each attempt bounded to 30 seconds; a taken-over or unrenewable lease cancels the run, interrupting its current step, and records no further status |
-| Lease wait | `infra reconcile apply --wait DURATION`; default fails fast; the fredrir-11 supervisor waits 11 minutes to outlast an abandoned lease |
-| Run deadline / supervisor deadline | 90 minutes / 2 hours after the host lock |
-| Exit codes | 0 success; 75 retry: lease held (`apply`, `verify`), or `main` advanced beyond root Markdown, `docs/**/*.md` and `build/evidence/*.json`; 1 failure |
-| Bot pull requests | Renovate edits only `dependencies.json`; `dependencies.yml` runs `infra deps sync` from `main` on the pull request and commits the consumers as `octo-sts[bot]`. Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else wait for the owner to merge them |
-| `pull_request_target` policy | GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it; repository policy `dependencies-pull-request-target` (Settings → Actions → Policies) allows that event for `.github/workflows/dependencies.yml` only. Without it every `Dependencies` run ends in `startup_failure` and Renovate pull requests keep unsynchronized consumers. Inspect: `gh api repos/fredrir/infra/actions/policies -H 'X-GitHub-Api-Version: 2026-03-10'` |
-| OpenTofu locking | S3 lockfile retained; acquisition timeout 5 minutes |
-| Failed verification | Old routes retained; applied revision unchanged |
-| Failed retirement | Applied revision unchanged; the next attempt reads actual OpenTofu state |
-| Reports | fredrir-11: `s3://llunde-pyparser-bucket/reconciliation/production/runs/`, Gatus `reconciliation_apply` and `production`; hosted verification: job summary and `reconciliation-RUN_ID-ATTEMPT` artifact |
-| Sensitive plans | Private temporary directory; never uploaded as workflow artifacts |
-| Fork pull requests | Declaration validation only; live-plan check fails until changes are on a trusted repository branch |
-
-```sh
-go build -o .infra/bin/infra ./cmd/infra
-.infra/bin/infra reconcile plan --base BASE_SHA
-publisher_key() { key="$(mktemp)" && sops decrypt --extract '["apply"]["publisher-app-key"]' ansible/roles/reconciler/files/credentials.sops.yaml > "$key" && printf '%s\n' "$key"; }
-PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile apply --report .infra/reconciliation/status.json
-.infra/bin/infra reconcile status
-.infra/bin/infra reconcile verify --scope=full
-PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile apply --full
-```
-
-### Publishing
-
-| Publishing | Value |
-| --- | --- |
-| Identity | GitHub App `fredrir-infra-publisher`: `contents: write`, `metadata: read`; `fredrir/infra` only; no webhook; App and installation IDs in `build/publisher.json` |
-| Private key | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["publisher-app-key"]`; never in a process environment |
-| Key delivery | `PUBLISHER_APP_PRIVATE_KEY_FILE`: a regular file readable only by its owner; the CLI reads and deletes it before any child process; `apply` fails without it; the fredrir-11 supervisor writes it `0600` in the run's tmpfs secrets directory for the engine only, never for verification, and removes it after the run |
-| Key rotation | Generate a key in the App settings; `jq -Rs . < NEW_KEY.pem \| sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml '["apply"]["publisher-app-key"]'`; `ansible-playbook ansible/reconciler.yml`; after the next apply, delete the previous key |
-| Token | Minted after the `main` checks; repository `infra`, `contents: write`; revoked after the push |
-| Push | `git push --no-verify https://github.com/fredrir/infra.git REVISION:refs/heads/production`; never forced; exit 128 retried twice after 2 s and 4 s, a rejection never; token only in the push child's environment through an inline credential helper; never argv, `.git/config` or logs; global, system and other helper configuration ignored; `GIT_TRACE*` and `GIT_CURL_VERBOSE` removed, `GIT_TRACE_REDACT=1`; `::add-mask::` under GitHub Actions |
-| Runner token | `GH_TOKEN` of the runner App (repository administration on `build/runners.json` repositories, `infra` included), minted by the fredrir-11 supervisor only when `reconcile requirements` selects Ansible or tooling; removed from the CLI's environment at start; passed only to runner-fleet API calls and `build-runners.yml` and `reconcile.yml` runs; OpenTofu, Kubernetes tools, other playbooks and check-mode runs never receive it |
-| [`production`](../.github/production-ruleset.json) ruleset | Creation and update of `refs/heads/production`; bypass: publisher App only |
-| [`production-history`](../.github/production-history-ruleset.json) ruleset | Deletion and non-fast-forward of `refs/heads/production`; no bypass |
-| Two rulesets | A bypass actor skips every rule of the ruleset listing it; the history ruleset holds the publisher to fast-forwards |
-| Administrators | Not bypass actors; their pushes to `production` are rejected |
-| Drift | Hourly verification: a published revision not on `main` is a `revision` difference; live rulesets that differ from their declaration are `rulesets` differences and dispatch no repair |
-| Ruleset read | `metadata: read` (`github.token`); bypass actors are returned only with write access to the ruleset (repository administration: write); the verification runner token (`administration: read`) receives none either, so verification compares them only in administrator runs and the qualification |
-| Break-glass | An administrator publishes as the App with the SOPS key through `PUBLISHER_APP_PRIVATE_KEY_FILE`; no administrator bypass |
-| Rollback | Disable both rulesets |
-
-| `infra dev qualify publishing` | Value |
-| --- | --- |
-| Requires | `GH_TOKEN` of a repository administrator with the `workflow` scope; `PUBLISHER_APP_PRIVATE_KEY_FILE`, consumed like the CLI's |
-| Applies | Both declared rulesets, then adds `refs/heads/production-canary` to them |
-| Rejected | Administrator fast-forward; `GITHUB_TOKEN` fast-forward with `contents: write` from a throwaway push workflow on `production-canary-probe`; publisher force-push; publisher deletion |
-| Accepted | Publisher fast-forward |
-| Cleanup | Declared rulesets without the canary; `production-canary` and `production-canary-probe` deleted; also on start, so reruns are safe |
-| Result | Live rulesets equal their declarations, bypass actors included |
-
-```sh
-gh auth refresh --scopes workflow
-publisher_key() { key="$(mktemp)" && sops decrypt --extract '["apply"]["publisher-app-key"]' ansible/roles/reconciler/files/credentials.sops.yaml > "$key" && printf '%s\n' "$key"; }
-GH_TOKEN="$(gh auth token)" PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" go run ./cmd/infra dev qualify publishing -- -timeout=30m
-```
-
-### Initial activation
-
-| Order | Required action |
-| --- | --- |
-| 1 | Prepare an administrator session with OpenTofu backend/provider access, Kubernetes access, existing host SSH identities and SOPS decryption |
-| 2 | Apply the IAM policies from `tofu/reconciliation.tf` using an administrator OpenTofu session; let Flux install the Kubernetes identities |
-| 3 | Confirm the IAM users, managed policy attachments and Kubernetes service accounts exist; point Flux at `production` |
-| 4 | Create the GitHub environment `infrastructure-plan` with the six plan secrets |
-| 5 | Run `ansible-playbook reconciliation-identity.yml` with administrator SSH access |
-| 6 | Apply `tailscale/policy.hujson`; create the identities declared in `tailscale/federated-identities.json` |
-| 7 | Provision fredrir-11 ([reconciler host](#reconciler-host)) and confirm `desired_revision == applied_revision` with `stage == complete` |
-
-| GitHub environment | Secrets |
-| --- | --- |
-| `infrastructure-plan` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (`/automation/infra-reconciliation-plan`), `CLOUDFLARE_API_TOKEN` (read managed DNS zones, account tunnels, Access applications, policies and identity providers), `HCLOUD_TOKEN` (read the fleet Hetzner project), `KUBE_CONFIG` (`flux-system/infrastructure-plan`), `PLATFORM_MAIL_RECIPIENT` |
-
-| Tailscale federated identity | Value |
-| --- | --- |
-| Declaration | [`tailscale/federated-identities.json`](../tailscale/federated-identities.json): issuer, subject, custom claims, audience, scope and tags per identity; `clientIdVariable` names the GitHub variable holding the client ID, in `environment` when set |
-| Subject | Immutable form `repo:fredrir@114402558/infra@1328085692:…` |
-| Device lifetime | Ephemeral; removed after job completion |
-
-| Credential boundary | Value |
-| --- | --- |
-| Secret source | Plans: `infrastructure-plan` environment secrets; fredrir-11: host-scoped SOPS |
-| AWS identity policies | `tofu/reconciliation.tf`; attached managed policies; deployment identities cannot change their own grants |
-| AWS apply and verify identities | Every request from an address other than the required `reconciler_ipv4` is denied unless it passes through an AWS service |
-| AWS verify identity | `/automation/infra-reconciliation-verify`: the plan policy without the OpenTofu lock, plus `s3:PutObject` on `reconciliation/production/runs/*` |
-| Run report retention | `reconciliation/production/runs/` objects expire after 30 days; noncurrent versions under `reconciliation/production/` after 7 days |
-| AWS workload boundary | `policy/boundary/infra-workload-boundary` on every OpenTofu-managed IAM user outside `/automation/`; dataset S3 objects except `tofu-state/` and `reconciliation/`, SES from the alert sender; the apply identity cannot edit, remove or bypass it |
-| Kubernetes identities | `platform/components/policy/reconciliation.yaml` |
-| Kubernetes tokens | Controller-populated token Secrets in `flux-system`, bound to the service accounts declared in `platform/components/policy/reconciliation.yaml` |
-| Kubernetes API address | Reachable control-plane Tailnet address with a matching certificate; include its CA in each kubeconfig |
-| Kubernetes verify scope | Read Flux resources, workloads, runner sets, listener pods and artifacts; no writes |
-| Kubernetes apply scope | Verify scope; patch reconciliation annotations; admission rejects spec changes |
-| Tailnet plan scope | Control-plane API only |
-| Tailnet reconciler scope | `tag:infra-reconciler`: control-plane API, Gatus heartbeats and SSH to managed hosts and `fredrir-06`; reached only by Macie and Archie on SSH |
-| Host SSH key | `ansible/files/reconciliation.pub`, fredrir-11's public key; maintained by `ansible/reconciliation-identity.yml` and `ansible/volatile.yml` |
-| Provider-policy, workload-boundary or bucket-lifecycle changes, revoked credentials | Administrator repair required |
-
-```sh
-gh secret set AWS_ACCESS_KEY_ID --env infrastructure-plan
-gh secret set AWS_SECRET_ACCESS_KEY --env infrastructure-plan
-gh secret set CLOUDFLARE_API_TOKEN --env infrastructure-plan
-gh secret set HCLOUD_TOKEN --env infrastructure-plan
-gh secret set KUBE_CONFIG --env infrastructure-plan < PLAN_KUBECONFIG
-gh secret set PLATFORM_MAIL_RECIPIENT --env infrastructure-plan
-```
-
-### Recovery
-
-| Failure | Recovery |
-| --- | --- |
-| Missing credentials or private connectivity | Repair the environment identity, host enrollment or Tailnet policy; rerun the workflow |
-| Newer merge supersedes a queued run | Reconcile current `main`; runs superseded by reconciled changes cannot publish; a retry fails unless a newer push run has yet to complete its apply |
-| On-demand or hourly verification supersedes a run queued in the `infrastructure-production` concurrency group | When the superseded run carried deploying changes, the superseding hourly verification, or the next hourly one after an on-demand verification, reports the unapplied revision and dispatches a full reconciliation; dispatch `verify=true` when no apply is queued |
-| Failed apply or verification | Rerun the workflow or run `infra reconcile apply --full` from a clean current `main` checkout |
-| Published revision not on `main` | Publisher fast-forward to a commit off `main`: rotate the publisher key first. `main` force-pushed by a `main` bypass actor (repository admin role, Octo STS `801323`): no key rotation. Either way, rewind as below |
-| Rewinding `production` | `production-history` has no bypass, so nobody can force-push `production` while it is enforced; an administrator disables both rulesets, force-pushes the fork point with `main`, re-enables both, and runs a full apply |
-| Ruleset differences | Rerun `infra dev qualify publishing`; it restores the declared rulesets |
-| Process terminated without lock cleanup | Hourly verification reports the held lock until its recorded expiry, then the incomplete reconciliation as a difference |
-| Remaining OpenTofu drift | Inspect the final plan; nonzero drift keeps the run failed |
-| Image publication succeeds | Check the separate reconciliation workflow for production readiness |
-
-```sh
-git fetch origin main production
-base="$(git merge-base origin/production origin/main)"
-ruleset() { gh api repos/fredrir/infra/rulesets --jq ".[] | select(.name == \"$1\") | .id"; }
-gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production-history)" -f enforcement=disabled
-gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production)" -f enforcement=disabled
-git push --force origin "$base:refs/heads/production"
-gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production)" -f enforcement=active
-gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production-history)" -f enforcement=active
-PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile apply --full
-```
-
-Do not remove an active reconciliation or OpenTofu lock while its writer is running.
-
-## Volatile workers
-
-| Setting | Value |
-| --- | --- |
-| Hosts | Inventory group `volatile`, also in `agent`: `fredrir-10` |
-| Role | `llm/ntnu-egress` relay; fallback node for `deploy-amd64` runners |
-| Reconciliation | `ansible/volatile.yml`, linear strategy with SSH pipelining over a persistent master, run after the apply records `complete` and before its lease is released; fleet plays target `…:!volatile` |
-| Failing or unreachable host | Recorded as `volatile_failure` in the completed reconciliation status; requests no recovery |
-| Deep verification | `volatile.yml --check` beside the fleet; results under `degraded`; outcome and exit status unchanged |
-| Unenrolled host | `tailscale_ip: null`; skipped |
-| Node admission | `node-registration` policy: kubelets register only inventory nodes; volatile nodes must carry the taint; nodes cannot remove taints |
-| Shared flannel identity | Every agent holds the `system:k3s-controller` certificate, which may patch any node's status (k3s writes flannel annotations with it, not the kubelet identity). `node-flannel-writer` lets it change only flannel annotations and the `NetworkUnavailable` condition: backend type and data are write-once, public addresses must be the node's own and may not be removed, and labels, spec, owners, finalizers, addresses, capacity, allocatable, node info, daemon endpoints, images, runtime handlers, features and other conditions are pinned |
-| First-value race | `node-flannel-writer` accepts any first backend value while it is unset, which is the state at every registration and after every admin clear; the shared identity could win that race. Mitigation is operational, not in-policy: fredrir-10 is enrolled only after the fleet is on verified WireGuard (`volatile.yml` gate), and every later clear cuts fredrir-10 off the API first. The k3s role fails closed rather than clear or first-set a non-volatile node's flannel backend while any node carries the volatile taint or label (the taint survives a delete-and-re-register because `node-registration` requires it), or while any inventory `volatile` host has a `tailscale_ip` unless the run passes `-e volatile_api_cut_off=true`, so an automated repair, rollback, or fleet-node (re)registration cannot reopen the race. The inventory check covers a volatile host whose Node was deleted but which still holds its `system:k3s-controller` certificate |
-| Kubelet pod writes | `node-no-static-pods` denies pod creation by nodes; NodeRestriction already refuses label changes through `pods/status` and status writes to another node's pods |
-| Join credential | Per-node `k3s token create --ttl 30m`, deleted after join; the k3s role refuses the shared agent token and fails if any file under `/var/lib/rancher` matches its checksum; a joined agent keeps working across restarts and token deletion |
-| Scheduling | Taint `node-restriction.kubernetes.io/volatile=true:NoSchedule`, applied before labels `gvisor`, `volatile`, `infra.fredrir.com/ci-slots=3`; no `critical` or `stateful` |
-| Critical controllers | Flux, ARC controller and listeners, ci-slots: required `node-restriction.kubernetes.io/critical=true` |
-| CI pools | None tolerate it |
-| DNS cache | `node-local-dns` tolerates the taint; no API token or Secret; mounts only its Corefile ConfigMap and `/run/xtables.lock`; answers only pods on fredrir-10; the fleet scrapes it with `honorLabels: false`, `honorTimestamps: false` and sampleLimit 3000 |
-| NTNU egress | `llm/ntnu-egress`: HAProxy TCP passthrough to `llm.hpc.ntnu.no:443`, which NTNU serves only from its network; ClusterIP `10.43.0.31`, pinned by `hostAliases` in the LiteLLM pod so TLS ends in LiteLLM and the node sees only SNI; no Secret, token or pull secret |
-| Monitoring | node-exporter and the DNS cache; Alloy stays off because pod-log reads cannot be scoped to one node. fredrir-10 is dropped from the fleet kubelet and node-exporter ServiceMonitors and scraped by its own `kubelet-volatile` (sampleLimit 5000, per-container cAdvisor series dropped) and `node-exporter-volatile` (sampleLimit 3000) monitors, so it cannot grow the Prometheus head. The volatile monitors set `honorLabels: false` and `honorTimestamps: false` so fredrir-10 cannot forge another node's labels or backdate samples |
-| Volatile series labels | With `honorLabels: false`, fredrir-10's kubelet and cAdvisor series carry the target namespace `kube-system`, and their real `namespace` and `pod` move to `exported_namespace` and `exported_pod`, so namespace-keyed alerts do not attribute fredrir-10 series to the workload's namespace |
-| Kubelet scrape credential | The volatile kubelet monitors present a 1 h projected token (`bearerTokenFile`), not the chart's non-expiring `monitoring-prometheus-token`, so a hostile kubelet capturing it can replay it against the API for at most its lifetime; the token is the Prometheus pod's own `monitoring-prometheus` identity (nodes, nodes/metrics, services, endpoints, pods, endpointslices, ingresses read; no nodes/proxy, no writes). A dedicated least-privilege ServiceAccount is not achievable through the operator: projected tokens mint only for the pod's ServiceAccount, and a kubelet-only audience fails the kubelet's TokenReview against the cluster api-audiences, so the pod identity with a short lifetime is the least exposure. `monitoring-prometheus-token` is created by the kube-prometheus-stack chart (`prometheus.serviceAccount.createTokenSecret`) for the fleet kubelet monitor, not a leftover |
-| Readiness waits | `verify.yml` and `maintenance.yml` exclude `node-restriction.kubernetes.io/volatile`; `maintenance.yml` never targets volatile hosts, which take unattended patching |
-| Tailnet tag | `tag:platform-volatile`: 6443 to the control-plane routes; fleet overlay grants in [Tailnet policy](../tailscale/policy.hujson); the fleet reaches its 9100, 9253 and 10250; SSH from Macie, Archie and `tag:infra-reconciler` |
-| Inbound access | Tailnet; NTNU VPN (`~/ntnu-proxy`, `10.50.0.0/16`) is owner-only break-glass SSH with keys only, never used by the fleet |
-| Container engines | Docker, containerd.io, Podman and Buildah removed at takeover; only the k3s agent runs |
-| Trust | NTNU controls hypervisor and network; no ProxyJump, `ForwardAgent=no`, no delegated secrets; holds its node credentials; CI pools do not schedule there |
-| Removal | Delete from `agent`, `volatile` and `node-registration`; `kubectl delete node fredrir-10`; delete `fredrir-10.node-password.k3s` |
-
-| Data volume | Value |
-| --- | --- |
-| Device | `data_volume_device`; 500 GB OpenStack SSD `scsi-0QEMU_QEMU_HARDDISK_577daadf-6f2c-4cdc-8639-86108aa264b7`; partition `-part1`; ext4 label `infra-data` |
-| Performance | Per-volume QoS cap (same as root): ~1000 IOPS 4k random, ~500 MB/s sequential, p99 ~50 ms; SSD class does not raise IOPS |
-| Formatting | Only when `wipefs` finds no signature; foreign or whole-disk signatures fail closed |
-| Mount | `srv-data.mount` at `/srv/data`; `Options=nofail`; `WantedBy=local-fs.target` |
-| Layout | `data_volume_binds` (inventory-driven): `/srv/data/<name>` bound onto `/var/lib/rancher` (containerd images), `/var/lib/kubelet` (pod emptyDirs) — large mostly-sequential caches |
-| Consumers | `data_volume_consumers` get `RequiresMountsFor=` on the layout; running consumers restart once when a mount activates |
-| Missing volume | Consumers stay stopped; nothing writes the 40 GB root |
-
-| Transport | Value |
-| --- | --- |
-| Path | Direct UDP to every fleet peer through NTNU's NAT; requires inbound UDP 41641 on each peer's provider firewall; Tailscale DERP is the fallback |
-| Overlay | Tailscale's bypass-marked packets never enter the pod CIDR (host firewall output chain), so tailscaled cannot pick pod addresses as endpoints |
-| Measure | On fredrir-10: `tailscale status` (`CurAddr` per peer); `tailscale ping --c 20 fredrir-07`; `iperf3` to fredrir-09 over the Tailnet |
-
-| Flannel backend | Value |
-| --- | --- |
-| Declared | `k3s_flannel_backend: wireguard-native` in `ansible/roles/k3s/defaults/main.yml`; peers reach each other over the Tailnet on 51820/udp. Rolling back is `vxlan` there, applied by the same serial servers-then-agents play |
-| Change | The k3s role clears a node's `backend-type`, `backend-data` and `backend-v6-data` annotations through the administrator API, then restarts it, when its published backend differs or its WireGuard key file is missing |
-| Pod MTU after a backend change | Pods keep the MTU they were created with (VXLAN 1230, WireGuard 1200 over `tailscale0` 1280); once `cni0` takes the new MTU, older pods lose large packets, such as TLS handshakes with endpoints that ignore ICMP. After the change reaches every node, `kubectl rollout restart` every Deployment and delete StatefulSet and DaemonSet pods one at a time until no pod-network pod predates it |
-| WireGuard key | `WIREGUARD_KEY_FILE=/var/lib/rancher/k3s/agent/flannel-wireguard.key` in the service's `flannel.conf` drop-in; it survives restarts and reboots, and every run fails when a node publishes a key not derived from its own file |
-| Cut fredrir-10 off before any clear | Every clear reopens the write-once first-value race, so before clearing any node's flannel annotations first cut fredrir-10 off the API: remove `tag:platform-volatile`'s 6443 grant in `tailscale/policy.hujson` and reapply, or deauthorize fredrir-10 in the Tailnet. For an automated clear (a role repair, rollback, or fleet-node re-registration) the k3s role also refuses while any node carries the volatile taint or label, and while fredrir-10 has a `tailscale_ip` in the inventory, so stop fredrir-10's agent, then cordon, drain and `kubectl delete node fredrir-10`, and run the fleet play with `-e volatile_api_cut_off=true` to assert the 6443 cut-off is in place. Clear, confirm keys, then re-enroll and restore access |
-| Repair | With fredrir-10 cut off, on a server: `k3s kubectl annotate node <node> flannel.alpha.coreos.com/backend-type- flannel.alpha.coreos.com/backend-data- flannel.alpha.coreos.com/backend-v6-data-`, then restart `k3s` or `k3s-agent` on `<node>`. If the foreign key belonged to another node, restart every other node one at a time as well: peers keep the forged peer entry until their flannel restarts |
-| Rotate a key or rebuild a node | With fredrir-10 cut off, delete the key file or rejoin without it, then reconcile; the role clears the annotations and restarts the node |
-
-### fredrir-10 activation
-
-| Order | Owner action | Value |
+| Workflow | Starts on | Does |
 | --- | --- | --- |
-| 1 | Attach the OpenStack volume | The volume whose `/dev/disk/by-id` path is `data_volume_device` |
-| 2 | Apply `tailscale/policy.hujson` | Adds `tag:platform-volatile` |
-| 3 | Install the verified `infra` release at `/usr/local/bin/infra` over `ssh ntnu` | Release SHA-256 from the trusted build |
-| 4 | Deliver the enrollment key | `infra operations enrollment create-deliver --node fredrir-10 --role volatile --host ntnu --sudo` |
-| 5 | Enroll transport | Bootstrap below; prints the Tailnet IPv4 |
-| 6 | Set inventory values | `tailscale_ip` |
-| 7 | Trust the host key | `fredrir-10 ssh-ed25519 …` in `ansible/files/reconciliation_known_hosts` and the admin `known_hosts` |
-| 8 | Confirm the fleet runs WireGuard (hard gate) | Every fleet node publishes `backend-type=wireguard` with its own verified key before fredrir-10 joins. `volatile.yml` refuses to enroll otherwise, and VXLAN or an unset backend must never coexist with an enrolled fredrir-10 |
-| 9 | Merge; wait for `node-registration` | Flux applies the policy that declares `fredrir-10`; volatile runs report `volatile_failure` until step 11 |
-| 10 | Write a per-node join token | On fredrir-07: `k3s token create --ttl 30m --description fredrir-10`; on fredrir-10: `/etc/rancher/k3s/agent-token`, root `0600` |
-| 11 | First converge from Macie or Archie within the token lifetime | `ansible-playbook ansible/volatile.yml --limit fredrir-10`; installs the reconciliation key and sets the hostname |
-| 12 | Delete the join token | On fredrir-07: `k3s token delete <id>`; the agent keeps its client cert and reconnects across restarts after the token is gone (verified) |
+| `reconcile.yml` (Reconcile infrastructure) | Push to `main`, pull request | Calls `infra-cli.yml`, `check.yml`, on pull requests `reconcile-job.yml`, on pushes `images.yml` |
+| `infra-cli.yml` | Called | `go build ./cmd/infra`, uploaded as an artifact for the other jobs |
+| `check.yml` | Called | `check`: Bazel tests with the remote cache; `host-access`: Ansible through a real SSH hop and ProxyJump; `alerts`: promtool cases for the object store alerts |
+| `reconcile-job.yml` (Plan infrastructure) | Called on pull requests | `infra ci validate` and `infra reconcile plan` in the environment `infrastructure-plan`; the plan lands in the job summary. A fork gets validation and no live plan |
+| `images.yml` | Called on pushes; Mondays 04:00 UTC; manual | Builds catalog images whose inputs changed, all of them on the schedule or a manual run |
+| `build-image.yml` | Called | Dagger build, smoke test, push, tag, deploy request, Trivy report |
+| `deploy.yml` | Dispatched by `build-image.yml` | On `deploy-amd64`: writes the digest into the project and pushes to `main` |
+| `ci-release.yml` (Release shared CI) | Reconcile infrastructure finished on a push to `main` | Moves `ci-v1` |
+| `dependencies.yml` | Renovate pull request that changes `dependencies.json` | `infra deps sync`, committed to the pull request |
+| `project-ci.yml`, `project-images.yml`, `project-cli.yml`, `project-dependencies.yml` | Called by project repositories at `@ci-v1` | Project checks, image builds, the CLI for them, the runtime dependency image |
+| `rust-ci.yml`, `rust-auto-tag.yml`, `rust-release.yml`, `packages-publish.yml` | Called by Rust projects and `fredrir/packages` | [Rust projects](platform.md#rust-projects) |
+| `bazel-cache-filter.yml` | Changes under `platform/components/bazel-cache` | bazel-remote behind the shipped nginx configuration |
+| `s3-filter.yml` | Changes to the S3 filter, its test or `images/caddy` | The shipped Caddyfile against allowed and refused requests |
+| `cache-writer-cleanup.yml` | Every 15 minutes; manual | Removes tailnet nodes tagged `tag:ci-bazel-writer` that are over an hour old |
+
+## When something is red
+
+| Symptom | Look at |
+| --- | --- |
+| Red check on a commit or pull request | The Reconcile infrastructure run: `check` (Bazel test log), `host-access`, `alerts`, `reconcile / plan`, one `images` job per image |
+| Pushed, nothing happened | `ssh root@fredrir-11 journalctl -u infra-reconcile-apply.service`; `jq . /var/lib/infra-apply/ledger.json` there; `infra reconcile status` |
+| Apply failed | The journal names the stage; full log in `s3://llunde-pyparser-bucket/reconciliation/production/runs/`; Gatus group `reconciliation` |
+| Applied, cluster unchanged | `git ls-remote origin production`; `flux get kustomizations -A`; `flux logs --level=error` |
+| Mail from Gatus or Alertmanager | [Mail](mail.md); Gatus at `http://100.86.241.75:8080` on the tailnet |
+| `ci-v1` did not move | The Release shared CI run; it moves after a successful Reconcile infrastructure run on `main` |
+| Renovate pull request without synced files | `Dependencies` run in `startup_failure`: the repository Actions policy `dependencies-pull-request-target` allows `pull_request_target` for that workflow; `gh api repos/fredrir/infra/actions/policies -H 'X-GitHub-Api-Version: 2026-03-10'` |
+| Project image built, not deployed | The Deploy run in `fredrir/infra`; then the rows above |
+| Jobs queued on a scale set | [Missing ARC listener](#runners) |
+| New pods stuck in `Init:0/1` | [Egress gate](#egress-gate) |
+| Verification reports a difference | `ssh root@fredrir-11 journalctl -u infra-reconcile-verify.service`; the report under `runs/` lists each difference |
+
+## Reconciler host (fredrir-11)
+
+| Name | Value |
+| --- | --- |
+| Host | `fredrir-11`, inventory group `reconcilers`, tailnet `tag:infra-reconciler`; root SSH to every managed host |
+| Provisioning | `tofu/reconciler` and `ansible/reconciler.yml`, both run by hand; a reconciliation leaves its own host alone |
+| Wrapper | `/usr/local/libexec/infra-reconcile`: builds `./cmd/infra` from the tip of `main` into the unit's cache when the tip moved, then runs `infra reconcile run …`. With GitHub unreachable it runs the last build |
+| Apply | `infra-reconcile-apply.timer` (`*:*:0/30`) and `.service`, user `infra-apply`; state `/var/lib/infra-apply`, cache `/var/cache/infra-apply` |
+| Verify | `infra-reconcile-verify.timer` (hourly) and `.service`, user `infra-verify`; state `/var/lib/infra-verify`, cache `/var/cache/infra-verify` |
+| `/usr/local/bin/infra` | Symlink to the apply unit's build |
+| Settings | `/etc/infra-reconcile/apply.json`, `verify.json`, from `ansible/roles/reconciler/defaults/main.yml` |
+| Credentials | `ansible/roles/reconciler/files/credentials.sops.yaml`, maps `apply` and `verify`; each unit decrypts its own map into its runtime directory with the host age key |
+| Shared | `/var/lib/infra-reconcile`: `lock` (one unit at a time), `requests/apply.json`, `repairs/repair.json` |
+| Remote state | `s3://llunde-pyparser-bucket/reconciliation/production/`: `status.json`, `lock.json` (lease across machines), `runs/<utc>-<apply\|verify>-<rev12>/report.json` and `log.txt.zst` |
+| Heartbeats | Gatus `reconciliation` group: `apply`, `verification`, and `production-on-main` |
+| Publishing | GitHub App `fredrir-infra-publisher` (`build/publisher.json`) pushes the applied revision to `production` |
+| Other Apps | Runner App for registration tokens (`reconciler_apply.runner`), observer App for read access during verification (`reconciler_verify.observer`) |
+| SSH | Identity `/etc/infra-reconcile/ssh/id_ed25519`, generated on the host; public half `ansible/files/reconciliation.pub`; host keys `ansible/files/reconciliation_known_hosts` |
+| Cluster API | `https://<fredrir-07 tailnet address>:6443`, CA `ansible/roles/reconciler/files/kubernetes-ca.crt` |
+
+| Apply behaviour | Value |
+| --- | --- |
+| Runs when | `main` has a new tip; an earlier attempt is due for retry; `requests/apply.json` is new; a repair names the current tip (once per revision per 6 hours); otherwise a readiness check every 24 hours |
+| Selection | The diff against the last applied revision decides which of OpenTofu, host playbooks and Kubernetes run; `--full` runs all |
+| Retries | Checkout, build, tools and credentials failures retry with a backoff up to 30 minutes; a failed apply waits for a new commit, a repair or a request |
+| Volatile hosts | `ansible/volatile.yml` runs after the rest; its failure is recorded as `volatile_failure` and does not fail the apply |
 
 ```sh
-inventory=$(mktemp)
-printf 'tailscale_bootstrap:\n  hosts:\n    fredrir-10:\n      ansible_host: ntnu\n      ansible_user: ubuntu\n' > "$inventory"
-ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
-  -e '{"platform_tailscale_bootstrap_approved": true, "platform_tailscale_bootstrap_tags": ["tag:platform-volatile"], "platform_tailscale_auth_key_file": "/run/secrets/tailscale-auth-key", "platform_architecture": "amd64"}'
-```
-## Reconciler host
-
-| Reconciler host | Value |
-| --- | --- |
-| Host / group | `fredrir-11` / `reconcilers`, outside `ubuntu` and every group a fleet play selects |
-| Playbook | `ansible/reconciler.yml`, run only by an administrator; reconciliation selects nothing for it |
-| Provider | Dedicated Hetzner project; `tofu/reconciler/`, state `tofu-state/reconciler.tfstate`, applied only by an administrator; the reconcile plan gate runs its mock `tofu test` for full selections and when it or `keys/admin_keys` change |
-| Network | Primary IPv4; IPv6 disabled; no inbound Hetzner rules outside enrollment; tailnet `tag:infra-reconciler` |
-| Trust | Root-equivalent SSH to every managed host, `fredrir-06` and `fredrir-10`: a compromised reconciler is a compromised fleet, and checks on `fredrir-06` then catch supervisor faults, not tampering; `fredrir-10` is reached with strict host keys, no agent forwarding and no jump host |
-| Verify timer | `infra-reconcile-verify.timer`: `OnCalendar=hourly`, `Persistent=true`, `RandomizedDelaySec=5min` |
-| Verify service | `infra-reconcile-verify.service`: oneshot `infra reconcile run verify` as `infra-verify` in group `infra-reconcile`; state `/var/lib/infra-verify`; cache `/var/cache/infra-verify`; writable `/var/lib/infra-reconcile/repairs` only; the verification trigger's sandbox plus `AF_UNIX`; `TimeoutStartSec=100min`, `MemoryMax=6G` |
-| Apply timer | `infra-reconcile-apply.timer`: `OnCalendar=*:*:0/30`, `AccuracySec=1s`, no catch-up; a tick while the service runs is dropped |
-| Apply service | `infra-reconcile-apply.service`: oneshot as `infra-apply` in group `infra-reconcile`; `ExecCondition` `run pending` without credentials, then a root `ExecStartPre` decrypts only `apply`; state `/var/lib/infra-apply`; cache `/var/cache/infra-apply`; the verify unit's sandbox and no other writable path; `TimeoutStartSec=225min` covers a 100-minute lock wait, the 2-hour deadline and the 2-minute finish |
-| Supervisor | `/usr/local/bin/infra` from `build/cli-release.json` |
-| Run | Fresh clone of `production`, the revision the publisher App published after the last successful apply, never `main`; a `production` revision that is not an ancestor of `main`, or a failed `main` fetch, stops the run before any build, and the former is reported as a `revision` difference; `go build` with the Go version in `build/toolchain.json`; `infra ci install-tools flux gh kubectl tofu`; observer App token for the runner repositories, revoked after the run; `infra reconcile verify --scope=<scope>` with `scope` from `verify.json`, `full` in the role |
-| Full scope | `uv` and `uv sync --frozen --group ci` into the run's `venv`; tailnet host addresses; `ANSIBLE_SSH_EXTRA_ARGS=-F <run SSH configuration>` |
-| Run SSH configuration | `Host *`: `IdentityFile` = `--ssh-identity` in place, `IdentitiesOnly yes`, `UserKnownHostsFile` = `known_hosts`, `GlobalKnownHostsFile /dev/null`, `StrictHostKeyChecking yes`, `UpdateHostKeys no`, `ForwardAgent no`, `BatchMode yes`; `-F` also reaches `ProxyJump` children; inventory `ansible_ssh_common_args` (`HostKeyAlias`, `ProxyJump`) still apply; OpenSSH reads `~/.ssh` from the passwd home, never `$HOME` |
-| Host access check | `check.yml` job `host-access`, outside the check budget, when `//internal/reconciler:reconciler_test` is affected: `uv sync --frozen --group ci`, OpenSSH server, then `INFRA_HOST_ACCESS_TEST=required bazel run @rules_go//go -- test ./internal/reconciler/ -run '^TestHostAccessReachesHostsThroughARealSSHHopAndProxyJump$'`; mitogen reaches an unprivileged `sshd` directly and through `ProxyJump` with `HOME` unlike the passwd home; `required` turns a missing prerequisite into a failure |
-| Secrets on tmpfs | Kubeconfig, SSH configuration, publisher key and the engine's `TMPDIR` live in a `secrets-*` directory next to the credentials file (the unit's `RuntimeDirectory`), removed after the run; a run refuses a directory that is not tmpfs or ramfs |
-| Shared directory | `/var/lib/infra-reconcile`: `root:infra-reconcile` `0750`; `lock` (`0640`, created by the role, only opened); `repairs/` (`infra-verify`, `2750`); `requests/` (`root`, `2750`) |
-| Host lock | `/var/lib/infra-reconcile/lock`: reconciler units never run together; a unit waits for the running one |
-| Repair request | Differences outside `rulesets` write `repairs/repair.json` naming the `main` tip the run fetched; a verification that matches or differs only in `rulesets` withdraws it |
-| Run isolation | Checkout, `GOMODCACHE`, `GOCACHE`, extracted tools and `HOME` live in a per-run directory; the state directory is emptied before and after each run; every Git process ignores hooks, `core.fsmonitor` and replace refs |
-| Cache | `go/`: `GOPROXY` mirror of the last successful build's module and toolchain zips, verified against `go.sum` and `sum.golang.org` on every run; `tools/<sha256>`: pinned tool archives, rehashed on every install; `tofu/<sha256 of tofu/.terraform.lock.hcl>`: `TF_PLUGIN_CACHE_DIR`, verified against the lock hashes; a mismatch fails the run |
-| Reports | `s3://llunde-pyparser-bucket/reconciliation/production/runs/<utc>-verify-<rev12>/`: `report.json`, `log.txt.zst`; journal bounded to 2 GB |
-| Heartbeat | Gatus `reconciliation_verification`: `success=true` when the verification matches; otherwise the differences or the failing stage; none while a reconciliation holds the lease |
-| Credentials | `ansible/roles/reconciler/files/credentials.sops.yaml`, maps `verify` and `apply`; installed as ciphertext through `host_secrets`; each unit's root `ExecStartPre` decrypts only its own map into the unit's runtime directory, and the supervisor deletes it once read; the role refuses a map missing any credential |
-| Cluster API | `https://<fredrir-07 tailnet address>:6443`; certificate authority `ansible/roles/reconciler/files/kubernetes-ca.crt` |
-| Host age key | `/etc/age/host.key` from `host_secrets`; `reconciler.yml --tags host_key` generates it and prints its recipient; [host-scoped secrets](secrets.md#host-scoped-secrets) |
-| SSH identity | Root `0600` `/etc/infra-reconcile/ssh/id_ed25519`, generated on the host and never copied; `reconciler.yml --tags ssh_identity` generates it and prints its public key; each unit's root `ExecStartPre` installs an owner-only `0400` copy for its user in the unit's runtime directory, removed when the unit stops |
-| Host keys | `/etc/infra-reconcile/known_hosts` from `ansible/files/reconciliation_known_hosts`: verified tailnet host keys with the `fredrir-06`, `fredrir-10` and `infra-build-09` aliases and `fredrir-09`'s tailnet address for `ProxyJump`; the role refuses a file without host keys |
-| Authorized key | `ansible/files/reconciliation.pub`, installed for `root` on managed hosts by `reconciliation-identity.yml` and on `fredrir-10` by `volatile.yml`; both refuse a file that is not an Ed25519 public key |
-
-| Apply supervisor | Value |
-| --- | --- |
-| Commands | `infra reconcile run pending`: credential-free `ExecCondition`; exit 0 with work, 1 silently without, 255 when it cannot decide (broken configuration or ledger, `main` unreadable without other work); a new invalid request is work, which the apply quarantines; `run apply --credentials FILE --ssh-identity FILE`; `run request [--full]`, as root, queues an apply of the `main` tip in `requests/apply.json` |
-| Configuration | `apply.json`: `verify.json`'s site settings with `heartbeat: reconciliation_apply`, required `known_hosts` and the `runner` App |
-| Decision | New `main` tip; an unsettled attempt (`running` after a crash, `retry`, `deferred`, `superseded`) once its retry time passes, keeping its `--full` and repair; a newer `requests/apply.json`; a newer `repairs/repair.json` naming the current tip, at most once per revision every 6 hours and never after a failed repair of it; requests older than 24 hours are ignored; otherwise a readiness check every 24 hours |
-| Invalid requests | Malformed, misplaced, linked, or `requested_at` more than 5 minutes ahead: quarantined by content fingerprint in the ledger, logged to the journal and reported once as a failing `reconciliation_apply` heartbeat; replaced content is read again. Recovery: fix or remove the file |
-| Ledger | `<state>/ledger.json`: attempted `main` tip, outcome, failure, `--full` and repair intent, attempts and retry time, consumed request times, last settled repair, last check; written as `running` before a run; runs live under `<state>/runs`, emptied before and after each run |
-| Push-ignored commits | Only root Markdown, `docs/**/*.md` or `build/evidence/*.json` since a settled tip that is an ancestor: recorded without a build or report; a failure keeps naming its revision |
-| Engine | Built from the `main` checkout; `ci prepare-validation` and `ci validate` against the applied revision in `status.json`; `reconcile requirements`; `reconcile apply --wait=11m [--full]` with the publisher key as a consumed `0600` file and `INFRA_RECONCILE_TAILNET=true`; the run SSH configuration always; the runner App token (`administration: write`) only when requirements select Ansible or tooling |
-| Outcomes | `applied`, `evaluated`; exit 75 is `superseded` when `main` moved and `deferred` otherwise; `failed` (`ci validate`, engine exit ≥ 1) waits for a new tip, repair or request; `retry` (checkout, unreadable state, build, tools, `uv`, `ci prepare-validation`, requirements, token minting, credentials, a killed engine) reruns on the next tick, then after 1, 2, 4, 8, 16 and 30 minutes |
-| Reports | `s3://llunde-pyparser-bucket/reconciliation/production/runs/<utc>-apply-<rev12>/`: `report.json`, `log.txt.zst`; `production` names the last published revision; no GitHub status or Check Run; the publisher App key reaches only the engine |
-| Heartbeat | Gatus `reconciliation_apply` after `applied`, `evaluated`, `failed`, `retry` and readiness checks: failure for a failed or retrying tip or an unreadable state bucket |
-
-| Apply credential | Source |
-| --- | --- |
-| `aws-access-key-id`, `aws-secret-access-key` | `tofu -chdir=tofu/reconciler output -raw apply_aws_access_key_id`, `apply_aws_secret_access_key` |
-| `cloudflare-api-token` | `tofu -chdir=tofu/reconciler output -raw apply_cloudflare_api_token` |
-| `hcloud-token` | Read/write token of the fleet Hetzner project |
-| `platform-mail-recipient` | Same value as `verify` |
-| `kubernetes-token` | `flux-system/infrastructure-apply-token` |
-| `runner-app-key` | Runner App private key |
-| `publisher-app-key` | [Publisher App](#publishing) private key |
-| `gatus-token` | Equal to `GATUS_TOKEN_RECONCILIATION_APPLY` in `ansible/roles/gatus/files/secrets.sops.yaml` |
-
-| Verify credential | Source |
-| --- | --- |
-| `aws-access-key-id`, `aws-secret-access-key` | `tofu -chdir=tofu/reconciler output -raw verify_aws_access_key_id`, `verify_aws_secret_access_key` |
-| `cloudflare-api-token` | `tofu -chdir=tofu/reconciler output -raw verify_cloudflare_api_token` |
-| `hcloud-token` | Read-only token of the fleet Hetzner project |
-| `platform-mail-recipient` | `PLATFORM_MAIL_RECIPIENT` |
-| `kubernetes-token` | `flux-system/infrastructure-verify-credentials` |
-| `observer-app-key` | `OBSERVER_APP_PRIVATE_KEY` |
-| `gatus-token` | Set; equal to `GATUS_TOKEN_RECONCILIATION_VERIFICATION` in `ansible/roles/gatus/files/secrets.sops.yaml` |
-
-```sh
-credential() { jq -Rs 'rtrimstr("\n")' | sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml "[\"verify\"][\"$1\"]"; }
-tofu -chdir=tofu/reconciler output -raw verify_aws_secret_access_key | credential aws-secret-access-key
-kubectl -n flux-system get secret infrastructure-verify-credentials -o jsonpath='{.data.token}' | base64 -d | credential kubernetes-token
 ssh root@fredrir-11 systemctl list-timers 'infra-reconcile-*' --no-pager
-ssh root@fredrir-11 journalctl -u infra-reconcile-verify.service -u infra-reconcile-apply.service --no-pager -n 50
+ssh root@fredrir-11 journalctl -u infra-reconcile-apply.service -u infra-reconcile-verify.service -n 50 --no-pager
+ssh root@fredrir-11 'infra reconcile run request --full && systemctl start infra-reconcile-apply.service'
 ssh root@fredrir-11 systemctl start infra-reconcile-verify.service
-ssh root@fredrir-11 jq . /var/lib/infra-apply/ledger.json
+ssh root@fredrir-11 systemctl disable --now infra-reconcile-apply.timer
+ssh root@fredrir-11 systemctl clean --what=cache infra-reconcile-apply.service infra-reconcile-verify.service
 aws s3 ls s3://llunde-pyparser-bucket/reconciliation/production/runs/ | tail -n 5
 ```
 
+The one command an administrator runs for this host, after changing the wrapper, the units, the role or the credentials:
+
+```sh
+cd ansible && ansible-playbook reconciler.yml --limit fredrir-11
+```
+
+`--tags host_key,reconciler_credentials` installs only the credentials; `--tags host_key,ssh_identity` prints the host's age recipient and SSH public key.
+
 | Operation | Steps |
 | --- | --- |
-| Rebuild | `tofu -chdir=tofu/reconciler apply`; enroll; `ansible-playbook ansible/reconciler.yml --tags host_key,ssh_identity`; set the new recipient as `.sops.yaml` anchor `fredrir-11`; `sops updatekeys -y ansible/roles/reconciler/files/credentials.sops.yaml`; `ansible-playbook ansible/reconciler.yml` |
-| Rotation | `tofu -chdir=tofu/reconciler apply -replace=aws_iam_access_key.verify` or `-replace=cloudflare_account_token.verify`; set the new value; `ansible-playbook ansible/reconciler.yml` |
-| Kubernetes token rotation | The token Secret never expires; `kubectl -n flux-system delete secret infrastructure-verify-credentials`; `flux reconcile kustomization platform-policy` recreates it with a new token; set `kubernetes-token`; `ansible-playbook ansible/reconciler.yml` |
-| On-demand apply | `infra reconcile run request [--full]`; `systemctl start infra-reconcile-apply.service`, or the next tick |
-| Pause applies | `systemctl disable --now infra-reconcile-apply.timer`; the ledger keeps the last tip, and the next start applies the `main` tip |
-| Quarantined request | Journal `quarantined FINGERPRINT: REASON`; fix or remove `requests/apply.json` or `repairs/repair.json` |
-| Cache reset | `systemctl clean --what=cache infra-reconcile-verify.service infra-reconcile-apply.service` |
-| Rollback | `systemctl disable --now infra-reconcile-apply.timer infra-reconcile-verify.timer`; no other system depends on the host |
+| Apply from a workstation | `PUBLISHER_APP_PRIVATE_KEY_FILE=<key file> infra reconcile apply [--full]`, with the provider variables of a [plan](platform.md#provider-resources) and a kubeconfig; the key is `["apply"]["publisher-app-key"]` in the credentials file, and the CLI deletes the file once read |
+| Plan locally | `infra reconcile plan --base BASE_SHA` |
+| Set a credential | `jq -Rs 'rtrimstr("\n")' < VALUE \| sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml '["apply"]["NAME"]'`, then the administrator command |
+| Rebuild the host | `tofu -chdir=tofu/reconciler apply`; enroll; `ansible-playbook reconciler.yml --tags host_key,ssh_identity`; put the recipient in `.sops.yaml` as `fredrir-11` and the public key in `ansible/files/reconciliation.pub`; `sops updatekeys -y` on the credentials file; the administrator command |
+| Stale lock after a killed run | The S3 lease expires after 10 minutes on its own |
 
-| Provisioned value | File | Source | Guard |
-| --- | --- | --- | --- |
-| Runner App installation ID | `ansible/roles/reconciler/defaults/main.yml` `reconciler_apply.runner.installation_id` | `GET /repos/fredrir/infra/installation` with a runner App JWT | Role assertion |
-| Verified host keys | `ansible/files/reconciliation_known_hosts` | Tailnet host keys checked against an administrator's `known_hosts`, with the inventory's `HostKeyAlias` names and `ProxyJump` addresses | Role assertion |
-| Reconciler public key | `ansible/files/reconciliation.pub` | `ansible-playbook ansible/reconciler.yml --tags ssh_identity` | `reconciliation-identity.yml` and `volatile.yml` assertions |
-| Apply heartbeat token | `GATUS_TOKEN_RECONCILIATION_APPLY` in `ansible/roles/gatus/files/secrets.sops.yaml`, equal to `["apply"]["gatus-token"]` | Random 32-byte hex | `TestGatusPlaceholdersAgreeWithItsSecretKeys` compares the Gatus placeholders with the keys of its secrets file |
+| Credential | Source |
+| --- | --- |
+| `aws-access-key-id`, `aws-secret-access-key`, `cloudflare-api-token` | `tofu -chdir=tofu/reconciler output -raw apply_…` or `verify_…` |
+| `hcloud-token` | Fleet Hetzner project: read/write for `apply`, read for `verify` |
+| `kubernetes-token` | `flux-system/infrastructure-apply-token`, `flux-system/infrastructure-verify-credentials` |
+| `runner-app-key`, `publisher-app-key`, `observer-app-key` | Private key of each GitHub App |
+| `gatus-token` | Same value as `GATUS_TOKEN_RECONCILIATION_APPLY` or `…_VERIFICATION` in `ansible/roles/gatus/files/secrets.sops.yaml` |
+| `platform-mail-recipient` | The alert recipient |
 
-The apply qualification runs one real full apply inside `infra-reconcile-apply.service` once the provisioned values are set and `ansible/reconciler.yml` has converged.
+Pull request plans use the GitHub environment `infrastructure-plan`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDFLARE_API_TOKEN`, `HCLOUD_TOKEN`, `KUBE_CONFIG`, `PLATFORM_MAIL_RECIPIENT`, set with `gh secret set NAME --env infrastructure-plan`.
+The identities behind them are in `tofu/reconciliation.tf` and `platform/components/policy/reconciliation.yaml`.
 
-| Qualification step | Command on `fredrir-11` | Pass |
+## Hosts
+
+```sh
+export ANSIBLE_CONFIG=ansible/ansible.cfg
+uv run --frozen --group ci ansible-playbook ansible/site.yml --limit fredrir-NN
+uv run --frozen --group ci ansible-playbook ansible/k3s.yml --limit fredrir-NN -e k3s_registration_server=fredrir-08
+uv run --frozen --group ci ansible-playbook ansible/maintenance.yml
+```
+
+| Playbook | Hosts | Configures |
 | --- | --- | --- |
-| 1. Hold the timer | `systemctl stop infra-reconcile-apply.timer`; `systemctl is-active infra-reconcile-apply.service` | `inactive`; `infra reconcile status` on a workstation shows no running stage |
-| 2. Queue | `infra reconcile run request --full` | `/var/lib/infra-reconcile/requests/apply.json` names the `main` tip |
-| 3. Start | `systemctl start --no-block infra-reconcile-apply.service`; `journalctl -fu infra-reconcile-apply.service` | `Reconciling main at REVISION`, the checkout build and `reconcile apply --full`; no credential values |
-| 4. Watch temporary space | Every minute: `df -h /run`; `systemctl show -P MemoryCurrent infra-reconcile-apply.service` | `/run` below 80 % and memory below `MemoryHigh`; no `Permission denied` from an executable under `/run`, no `No space left on device`, no `oom-kill` |
-| 5. Outcome | `jq '{revision, outcome, failure}' /var/lib/infra-apply/ledger.json`; `infra reconcile status` on a workstation | `applied` at the tip; `stage == complete`; `desired_revision == applied_revision` |
-| 6. Evidence | Journal `Consumed ... memory peak`; `git ls-remote https://github.com/fredrir/infra.git refs/heads/production`; `aws s3 ls s3://llunde-pyparser-bucket/reconciliation/production/runs/ \| grep apply`; Gatus `reconciliation_apply` | Peak below 5 GB; `production` at the tip; `report.json` with `full: true` and `log.txt.zst`; a successful heartbeat |
-| 7. Cleanup | `test ! -e /run/infra-reconcile-apply`; `systemctl start infra-reconcile-apply.timer` | Runtime directory removed; timer `active (waiting)` |
-| Failure | `systemctl disable --now infra-reconcile-apply.timer`; the journal and the S3 report name the stage | Workstation applies ([reconciliation](#reconciliation)) until the unit is fixed and requalified |
+| `site.yml` | `ubuntu` without `volatile` | `baseline.yml`, `firewall.yml`, `k3s.yml` |
+| `transport.yml` | Cluster nodes | Tailscale on enrolled hosts |
+| `ci-runtimes.yml` | Agents | gVisor and Kata |
+| `build-vms.yml`, `build-runners.yml` | `fredrir-09`, `infra-build-09` | Build VM, Dagger engines, runner listeners |
+| `control-backup.yml` | `fredrir-07` | Control-plane backup timer |
+| `external.yml` | `fredrir-06` | Gatus |
+| `volatile.yml` | `fredrir-10` | Everything for the volatile worker |
+| `reconcile.yml` |  | The list a reconciliation runs |
+| `maintenance.yml` | Cluster nodes, one at a time | OS updates and reboots |
+| `reconciler.yml` | `fredrir-11` | By hand, see above |
 
-## CI execution and runner admission
+Hosts that run `infra` (`fredrir-07`, the build VM) get it from the `infra_binary` role, which builds the CLI on the controller from the checkout the play runs from.
+`tailscale/policy.hujson` is the tailnet policy of record; no workflow or command here applies it, so a change is pasted into the admin console or sent with the policy OAuth client.
 
-Pushes and pull requests enter through `reconcile.yml`, which shares one verified CLI build with reusable checks and image planning.
-Reconciliation starts independently and installs the pinned release when the checkout's CLI input digest matches; changed CLI inputs wait for the shared build and verify its input digest and binary checksum.
-Apply retains declaration validation and live preflight, and the parent retains the existing Tailscale `workflow_ref` identity.
-`infra reconcile requirements` compares the durable applied revision with the checkout before setup; application-only changes skip OpenTofu, Ansible, SSH and runner-registration setup, while tooling-only changes and incomplete or failed reconciliation require full tooling.
-Native signed S3 state requests retain conditional lease creation, takeover and release, server-side encryption and durable status updates; AWS CLI credential resolution remains available when environment credentials are absent.
-`performance.yml` records completed attempt timings, including failures, without checking out or executing the observed revision.
+### Add a node
 
-| Runner admission | Value |
+| Step | Command or file |
 | --- | --- |
-| Capacity | `build_runner_job_slots` complete jobs across all repository listeners while `build_runner_admission_enabled` is true |
-| Broker | `infra-runner-admission.socket`: one socket per repository, `/run/infra-runner-admission.d/<repository>/admission.sock` in a `root:runner-<repository>` `0750` directory, so one repository's connections cannot fill another's queue; one sandboxed `infra platform runner-admission serve` daemon, restarted when its unit or the installed CLI changes; callers retry refused, full or unanswered connections until their timeout |
-| Identity | Caller PID from `SO_PEERCRED`; listener unit from its cgroup below `infra-runners.slice`; nearest `Runner.Worker` ancestor of the same account; one lease per listener unit, replaced by its next acquire; at most two open requests per unit, 5 s to send the request |
-| Leases | `/run/infra-runner-admission`, root `0700`; later requests reclaim leases of exited workers; a disconnected waiter stops waiting |
-| Hooks | Start hook `acquire` waits within the job timeout and reports its wait; completion hook `release --timeout=30s` |
-| CLI | The role fails before touching hooks or leases unless the installed CLI serves the broker; bump `build/cli-release.json` in the same change as broker changes and apply it with `INFRA_VM_POOL_QUALIFIED=false`, since hooks of the previous release fail against the new CLI until the role rewrites them |
-| Corrupt state | Admission fails until an operator repairs `leases.json` with listeners drained |
+| Machine | Hetzner: `tofu/production.tfvars.json`; anything else: a machine reachable over SSH |
+| CLI on the machine | `GOOS=linux go build -o infra ./cmd/infra`, copied to `/usr/local/bin/infra` |
+| Tailscale key | `infra operations enrollment create-deliver --node fredrir-NN --role control\|worker\|volatile --host <ssh alias>`, with `TAILSCALE_ENROLL_CLIENT_ID` and `TAILSCALE_ENROLL_CLIENT_SECRET` from `secrets/operator.sops.yaml` |
+| Enroll | `ansible/tailscale-bootstrap.yml` with a one-host inventory, as below |
+| Inventory | Host entry with `tailscale_ip` in `ansible/inventory/production.yml`; host key in `ansible/files/reconciliation_known_hosts` and your own `known_hosts` |
+| Admission | Node name in `node-registration` in `platform/components/policy/nodes.yaml` |
+| Converge | Push; or `ansible/site.yml --limit fredrir-NN` |
 
-Drain active jobs before changing runner service overrides.
-A change to `build_vm_system_reserved_memory` restarts the build VM and `k3s-agent` on its host: set `INFRA_VM_POOL_QUALIFIED=false` in every repository of `build/runners.json`, wait until its runners are idle, apply, then restore the variable.
+```sh
+inventory=$(mktemp)
+printf 'tailscale_bootstrap:\n  hosts:\n    fredrir-NN:\n      ansible_host: <ssh alias>\n      ansible_user: ubuntu\n' > "$inventory"
+ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
+  -e '{"platform_tailscale_bootstrap_approved": true, "platform_tailscale_bootstrap_tags": ["tag:platform-worker"], "platform_tailscale_auth_key_file": "/run/secrets/tailscale-auth-key", "platform_architecture": "amd64"}'
+```
 
-| Runner upgrade | Value |
+## Runners
+
+| Pool | Where | Used by |
+| --- | --- | --- |
+| `deploy-amd64` | ARC scale set, `platform/components/runners/infra`; prefers the shared workers, tolerates `fredrir-10` | `deploy.yml` |
+| `rust-pr-amd64`, `rust-amd64`, `rust-tag-amd64`, `rust-release-amd64` | ARC scale sets, `platform/components/runners/rust`, gVisor | Rust workflows |
+| `dagger-amd64`, `infra-trusted` | Listeners on the VM `infra-build-09` on `fredrir-09`; counts per repository in [`build/runners.json`](../build/runners.json) | Image and package builds on `main`, when the repository variable `INFRA_VM_POOL_QUALIFIED` is `true`; otherwise `ubuntu-24.04` |
+| GitHub-hosted |  | Everything else |
+
+| Build VM | Value |
 | --- | --- |
-| Pin update | Renovate pull request with the release's published sha256; digest-only updates disabled |
-| Drain | Replaced runner's custom labels removed; waits until GitHub reports it idle and its `Runner.Worker` exits |
-| Drain deadline | `build_runner_drain_minutes` (50), shared by all runners in one play |
-| Busy at deadline | Play fails; runner keeps its job and binaries |
-| Labels restored | After its replacement, including failed replacements |
-| Retirement | Listener roots under `/home` other than the declared `/home/runner-<repository>/<name>` lose their labels, drain like replacements and are deregistered before any registration; their root is removed afterwards |
-| Engines | Undeclared `infra-dagger*` units, containers, cache volumes and configuration are removed after the listeners converge |
-| Job routing | `dagger-amd64` or `infra-trusted`; `self-hosted`, `Linux` and `X64` stay during a drain |
+| Size, reservations, limits | `build_vm_hosts` and `build_engines` in the inventory; roles `build_vm`, `build_engine`, `build_runner` |
+| Engines | One `infra-dagger-<repository>` engine and cache volume per repository |
+| Job slots | `build_runner_job_slots` jobs at a time across all listeners; `infra-runner-admission.socket` hands out the slots, state in `/run/infra-runner-admission` |
+| Runner upgrade | `hosts.actions-runner` in `dependencies.json`; the play drains a listener (up to `build_runner_drain_minutes`) before replacing it |
+| Pause the pool | Set `INFRA_VM_POOL_QUALIFIED` to `false` in the repositories of `build/runners.json`; jobs go to hosted runners |
+| Registration | GitHub App `fredrir-infra-runners`; credentials in the ARC namespaces and the reconciler's `apply` map |
 
-A changed digest for an unchanged version is not proposed; investigate it before editing the pin.
+Missing ARC listener: jobs for one label stay queued, the `AutoscalingRunnerSet` is `Pending` and the controller logs `waiting for the running and pending runners to finish`.
 
-| Missing ARC listener | Value |
-| --- | --- |
-| Symptom | Jobs for one scale-set label stay queued; `AutoscalingRunnerSet` phase `Pending`; controller log `waiting for the running and pending runners to finish`; verification reports `has no running listener` |
-| Cause | A release change outside the runner template deletes the listener, and `updateStrategy: eventual` waits for a warm idle runner that cannot finish without one |
-| Prevention | Warm scale sets carry a hash of their Helm values file in the runner template annotation `infra.fredrir.com/values`, so ARC replaces idle runners |
-| Remediation | `kubectl -n <namespace> get ephemeralrunnersets`, then `kubectl -n <namespace> patch ephemeralrunnerset <name> --type=merge -p '{"spec":{"replicas":0}}'`; ARC recreates the listener |
+```sh
+kubectl -n <namespace> get ephemeralrunnersets
+kubectl -n <namespace> patch ephemeralrunnerset <name> --type=merge -p '{"spec":{"replicas":0}}'
+```
 
-The Rust reusable workflow accepts `build-output-cache: false` to skip target archive restore and publication while retaining compiler `sccache`.
-`nsql` uses this setting because the measured archive refresh cost exceeded the compilation saved; identical-output reruns benefited from archive reuse.
-Compare `rust-cache-restore`, `rust-preparation`, `rust-cache-save` and total job duration before changing this setting.
-The aggregate check budget is 60 seconds, and cache publication still requires a successful trusted build.
-
-Use the workflow performance artifact's attempt number and job queue timestamps when investigating latency, and retain failed attempts when joining build, deployment and reconciliation runs.
-A successful recovery rerun against an already-serving revision does not replace the original delivery duration or its failed serving deadline.
-Frontend deployment records `publication-wait` until `production` contains the promoted infrastructure commit, then starts the 60-second exact served-revision check.
-Publication has an eight-minute budget within the existing ten-minute deployment job; total delivery latency includes both stages, and divergent production history fails immediately.
-Measured results and scope limits are recorded in [CI performance](ci-performance.md#qualification-evidence).
-
-## Egress policy gate
-
-| Egress policy gate | Value |
-| --- | --- |
-| Scope | Pods in `ci` and `project` tier namespaces; MutatingAdmissionPolicy `netpol-gate` inserts init container 0; ValidatingAdmissionPolicy `netpol-gate` rejects pods without the exact gate and init container image changes; `netpol-gate-ephemeral` rejects ephemeral containers until the gate has passed |
-| Proof | Per canary replica `10.43.0.21` and `10.43.0.22` (Services `canary-0` and `canary-1` in `netpol-canary`): `8080` open, `8081` refused with `ECONNREFUSED`, `8080` open; the namespace's `netpol-gate` NetworkPolicy allows only `8080`. Timeouts and other errors hold |
-| Deadline | None; the pod's own `activeDeadlineSeconds` or rollout progress deadline applies. The gate logs why it holds once a minute |
-| Symptom | New pods in `Init:0/1`; `kubectl -n <namespace> logs <pod> -c netpol-gate` |
-| Canary | StatefulSet `canary`, one replica per critical node; `kubectl -n netpol-canary get pods -o wide`; running pods are unaffected by an outage |
-| Ownership | Admission policies and `ci-job-credentials` reconcile together in `platform-policy`; the canary in `platform-netpol-gate`, which depends only on `platform-policy` |
-| Image update | Publish, confirm an anonymous pull, re-pin the canary and both `netpol-gate` policies in one commit |
-| Emergency bypass | `flux suspend kustomization platform-policy`, `kubectl delete mutatingadmissionpolicybinding netpol-gate`, `kubectl delete validatingadmissionpolicybinding netpol-gate`; resume after the fix lands |
-| Tightened policy | Established connections survive a NetworkPolicy change; restart the affected pods |
-| Removal trigger | A k3s release that exposes kube-router's `--netpol-default-deny` ([k3s#14711](https://github.com/k3s-io/k3s/issues/14711)) |
-| Removal | Upgrade to that release with the flag enabled on every server and qualify the start race in a k3d lab (gVisor and runc pods, 2 s API lag, held connections). Then, in one commit, delete `platform/components/policy/netpol-gate.yaml`, `platform/components/netpol-gate`, Flux `platform-netpol-gate`, every `netpol-gate/egress` component reference and its `internal/fluxartifacts` entries, the canary clause in `project-network-boundary`, `netpol-gate` in `project-baseline-owner`, the gate init-container rule in `ci-job-credentials`, the `ghcr.io/fredrir/netpol-gate` catalog entry, `images/netpol-gate`, `cmd/netpol-gate`, `internal/netpolgate`, their tests and this section. The host link-local drop stays |
+The Rust workflow takes `build-output-cache: false` to skip the `target/` archive and keep sccache; `nsql` sets it because refreshing the archive cost more than it saved.
 
 ## Bazel cache
 
-| Setting | Value |
+| Name | Value |
 | --- | --- |
-| Server | bazel-remote in StatefulSet `bazel-cache/bazel-cache` on `fredrir-09`; `max_size` 60 GiB LRU on an 80 Gi `local-retain` PVC; blobs up to 256 MiB; zstd storage; loss costs speed only |
-| Listeners | `hostNetwork`; nginx `filter` binds only `fredrir-09`'s tailnet address: 9092 read-only gRPC, 9093 read-write gRPC, 9095 gRPC health; bazel-remote serves only Unix sockets inside the pod |
-| Clients | Composite action [`bazel-cache`](../.github/actions/bazel-cache/action.yml) joins as an ephemeral tagged node without MagicDNS and probes `100.87.168.66` on the role's port; a failed join or probe leaves the build without the cache; job run scripts use `env -u` to omit `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, and the script after the join checks that environment; the audited Tailscale action mints single-use, ephemeral, preauthorized keys and logs out in its post step |
-| OIDC exposure | Shell environment clearing limits accidental inheritance; actions and the privileged runner remain outside that boundary, and the pinned Tailscale action preserves the request variables in its daemon environment; privileged job code can recover credentials and mint another writer node, and the scheduled writer cleanup removes nodes older than one hour |
-| Tailnet | Host `bazel-cache`; `tag:ci-bazel-reader`, Macie and Archie reach 9092; `tag:ci-bazel-writer` reaches 9092 and 9093; nothing reaches 9095 |
-| Filter | [`nginx.conf`](../platform/components/bazel-cache/nginx.conf): HTTP/2 gRPC only; exact unnormalized request paths, POST and `application/grpc` or `application/grpc+proto` content; sources in `100.64.0.0/10` except the node itself; every other request 403 |
-| Admission | Namespace pod security `privileged` for `hostNetwork`; `bazel-cache-host-network` checks pods and `kubectl debug` containers for the two pinned images, non-root users, runtime-default seccomp and AppArmor, no SELinux options, sysctls, capabilities, host paths, ports, PID or IPC, and read-only roots; debug containers mount no volumes and share no processes; a cache nginx or bazel-remote bump updates `bazel-cache.yaml` and `admission.yaml` together |
-| Behavioural test | [`bazel-cache-filter.yml`](../.github/workflows/bazel-cache-filter.yml): bazel-remote behind the shipped nginx configuration; every write, execution, asset and health RPC on each port, path, method, content-type and protocol variants, cache-miss status, concurrent clients with cancelled streams, and 24 MiB writes with the filter's production CPU, memory and temporary-volume limits |
-| Logs | nginx access log for every write-port request and every refused read-port request |
+| Server | bazel-remote, StatefulSet `bazel-cache/bazel-cache` on `fredrir-09`; 60 GiB LRU on an 80 Gi volume; losing it costs speed |
+| Ports | On `fredrir-09`'s tailnet address `100.87.168.66`, through the nginx `filter` container: 9092 read, 9093 read and write, 9095 health |
+| Tailnet | `tag:ci-bazel-reader`, Macie and Archie reach 9092; `tag:ci-bazel-writer` reaches 9092 and 9093 |
+| CI access | Action [`bazel-cache`](../.github/actions/bazel-cache/action.yml) joins the tailnet as an ephemeral node; pushes to `main` write, pull requests read; without the cache the build runs uncached |
+| Identities | `tailscale/federated-identities.json`; each client ID is in the repository variable the entry names |
+| Writer cleanup | `cache-writer-cleanup.yml`, OAuth client `bazel-cache-writer-cleanup` in `TAILSCALE_CACHE_CLEANUP_CLIENT_ID` and `TAILSCALE_CACHE_CLEANUP_CLIENT_SECRET`; a manual run previews, `-f apply=true` deletes |
+| Filter | [`nginx.conf`](../platform/components/bazel-cache/nginx.conf); tested by `bazel-cache-filter.yml` |
 
 | Operation | Steps |
 | --- | --- |
-| Wipe | `kubectl -n bazel-cache scale statefulset/bazel-cache --replicas=0`; delete PVC `data-bazel-cache-0` and its released PV; scale to 1 |
-| Resize | Change `--max_size` and the PVC request together; `--max_size` stays at most three quarters of the volume |
-| Readiness | `kubectl -n bazel-cache get pod bazel-cache-0`; bazel-remote's probes call its health RPC through the filter; the filter's liveness probe opens TCP port 9095 |
-| Grant CI access | Apply `tailscale/policy.hujson`; create `bazel-cache-reader`, `bazel-cache-release-reader`, `bazel-cache-check-writer` and `bazel-cache-cli-writer` from `tailscale/federated-identities.json`; set each Audience explicitly to its `audience` value and store each client ID in the repository variable it names |
-| Writer expiry | `cache-writer-cleanup.yml` runs every 15 minutes; removes nodes at least one hour old whose only tag is `tag:ci-bazel-writer`; writer jobs time out within 30 minutes; connected old writers are also removed |
-| Cleanup credential | Dedicated OAuth client `bazel-cache-writer-cleanup`: only `devices:core`, tag `tag:ci-bazel-writer`; repository variable `TAILSCALE_CACHE_CLEANUP_CLIENT_ID` and secret `TAILSCALE_CACHE_CLEANUP_CLIENT_SECRET`; [API scope](https://tailscale.com/docs/reference/trust-credentials#scopes) |
-| Cleanup checks | Validate complete inventory, then process the oldest 100 candidates and defer the rest; re-read each candidate before deletion; preserve young, external, reader and mixed-tag nodes; invalid dates, IDs, pagination and API errors stop the sweep; persist each result |
-| Cleanup preview | `gh workflow run cache-writer-cleanup.yml --ref main`; inspect `cache-writer-cleanup-<run>-<attempt>` artifact; `-f apply=true` deletes eligible nodes; scheduled runs delete automatically |
-| Cleanup failure | Failed Actions run and JSON receipt; repair credential/API availability and rerun preview; Actions schedule delays extend writer lifetime |
-| Disable cleanup | Remove `TAILSCALE_CACHE_CLEANUP_CLIENT_ID` repository variable; revoke only its dedicated OAuth client when retiring the sweep |
+| Wipe | `kubectl -n bazel-cache scale statefulset/bazel-cache --replicas=0`; delete PVC `data-bazel-cache-0` and its PV; scale to 1 |
+| Resize | `--max_size` and the PVC request in `platform/components/bazel-cache/bazel-cache.yaml`; today 60 of 80 |
+
+## Egress gate
+
+Pods in the CI and project namespaces get an init container, `netpol-gate`, that waits until the namespace's NetworkPolicy is in effect: it probes a canary on an allowed and a refused port.
+It exists because kube-router applies policies a moment after a pod starts; [k3s#14711](https://github.com/k3s-io/k3s/issues/14711) tracks the flag that would make it unnecessary.
+
+| Name | Value |
+| --- | --- |
+| Policies | `platform/components/policy/netpol-gate.yaml` |
+| Canary | StatefulSet `canary` in `netpol-canary`, Services `10.43.0.21` and `10.43.0.22`; `platform/components/netpol-gate` |
+| Stuck pod | `kubectl -n <namespace> logs <pod> -c netpol-gate`; `kubectl -n netpol-canary get pods -o wide` |
+| Bypass | `flux suspend kustomization platform-policy`; `kubectl delete mutatingadmissionpolicybinding netpol-gate`; `kubectl delete validatingadmissionpolicybinding netpol-gate`; resume when fixed |
+| Image | `ghcr.io/fredrir/netpol-gate`, from `images/netpol-gate` and `cmd/netpol-gate` |
 
 ## Object store
 
-| Setting | Value |
+| Name | Value |
 | --- | --- |
-| Cells | `seaweedfs-hel1` on `fredrir-04` (CI caches, primary backup repositories), `seaweedfs-nl` on `fredrir-09` (`parser-dataset`); namespace `object-store`; one `weed server` per node, no cross-node cluster |
+| Cells | `seaweedfs-hel1` on `fredrir-04`: CI caches, primary backup repositories. `seaweedfs-nl` on `fredrir-09`: `parser-dataset`, `rif`. Namespace `object-store`; one `weed server` per cell, no replication between them |
 | Endpoint | `https://seaweedfs-<cell>.object-store.svc.cluster.local:8333`, region `<cell>` |
-| Listeners | Pod IP: S3 TCP 8333 (TLS, HTTP/1.1 and HTTP/2, `s3-filter`), metrics 9327, worker metrics 9328, admin gRPC 33646 (mTLS, client name allow-list); NetworkPolicy admits only 8333, 9327 and 9328; SeaweedFS S3 on 127.0.0.1:8334 with its gRPC, master, volume, filer and admin HTTP on loopback |
-| Trust | CA `platform/components/object-store-trust/ca.crt`, content-hashed ConfigMap `object-store-ca-<hash>` wherever the component is included, so a new CA restarts every consumer; the `runner-rust` and backup tools images bake it at `/usr/local/share/object-store/ca.crt`, so a new CA also needs both rebuilt and promoted; name-constrained to `object-store.svc`, `object-store.svc.cluster.local`, `localhost`, `127.0.0.1`; CA key `pki/ca.sops.yaml` (Macie, Archie) |
-| In-cell security | gRPC mTLS per cell certificate; `weed.sh` refuses to start a process without its gRPC CA, certificates, keys and client name allow-list; JWT-signed volume writes; bucket-default SSE-S3 with `WEED_S3_SSE_KEK` |
-| Identities | Actions `<cell>-identities.json`; credentials `<cell>-identities.secret.sops.yaml`, referenced as `${NAME}`; writers hold `Write:<bucket>/*` |
-| Buckets | `buckets.yaml`; `object-store-provisioner` hourly: create, then write versioning, COMPLIANCE lock, SSE, lifecycle and quota only where they drift; never deletes |
-| S3 filter | `s3-filter` (platform-caddy, `s3-filter.caddyfile`) terminates TLS and rejects malformed queries (`;`, bad `%` escapes); reads and requests with exactly one SigV4 `Authorization` header for the cell's provisioner key pass; any other write must be an object PUT or DELETE, a multipart step (`uploads`, `uploadId`, `partNumber`) or a bucket `POST ?delete` outside the locked `restic-*` buckets (a batch delete names versions in its body, and could erase versions whose retention has lapsed), with no other query key, no duplicate key, no object-lock or governance-bypass header and no form upload; SeaweedFS 4.47 would otherwise authorize `?prefix=` requests as object writes; `Seaweed-*` and `X-Seaweedfs-*` request headers are dropped, since SeaweedFS copies some of them, such as the legal hold, into object metadata |
-| Configuration drift | Versioning or a lock on a bucket that declares neither fails the provisioner; on an existing locked bucket the provisioner restores changed or deleted versioning, lock or lifecycle and fails the run, which a declared change to such a bucket also does once |
-| Lifecycle | `seaweedfs-hel1` worker `s3_lifecycle,admin_script`, daily; `seaweedfs-nl` has no admin or worker and no lifecycle buckets; master scripts `fs.log.purge`, `volume.deleteEmpty`, `s3.clean.uploads` |
-| Logs | stderr only (`-logtostderr=true`) |
-| Parser dataset | `parser-dataset` on `seaweedfs-nl`; application credentials and endpoint use `PYPARSER_STORAGE_*`; backups include every dataset object alongside PostgreSQL and local files |
-| Backup primaries | `backup-parser`, `backup-y`, `backup-portfolio` on `seaweedfs-hel1`; unversioned, encrypted Restic repositories; quotas in `buckets.yaml`; first successful preflight initializes an empty repository |
+| Ports | 8333 S3 over TLS, through the `s3-filter` container; 9327 and 9328 metrics |
+| Buckets | [`buckets.yaml`](../platform/components/object-store/buckets.yaml) with quotas; CronJob `object-store-provisioner` creates and corrects them hourly and deletes nothing |
+| Identities | `<cell>-identities.json`; credentials in `<cell>-identities.secret.sops.yaml` |
+| CA | `platform/components/object-store-trust/ca.crt`; also baked into the Rust runner and backup tools images at `/usr/local/share/object-store/ca.crt`; key in `pki/ca.sops.yaml` |
+| Certificates expire | 2029-09-26; alert `ObjectStoreCertificateExpiring` from 2029-08-27 |
+| S3 filter | Caddy with [`s3-filter.caddyfile`](../platform/components/object-store/s3-filter.caddyfile): ends TLS and passes reads, object writes and multipart steps; bucket configuration passes for the provisioner's key. It is there because SeaweedFS authorized some bucket-level requests as object writes (seen on 4.47) |
 | Metadata replica | `meta-backup` container, PVC `meta-seaweedfs-<cell>-0` |
-| Disk guard | 1 GiB volumes; `hel1` `-volume.max=76` (76 GiB), `nl` `-volume.max=200` (200 GiB); every cell keeps its quota sum × 1.3 within `-volume.max` (per-bucket partial volumes and garbage below the 30% vacuum threshold) and `-volume.max` + 4 GiB within its `data` PVC (one compaction copy, writes past the 1 GiB volume limit, filer store and indexes); read-only below 15% free node disk |
-| Memory | `hel1` server GOMEMLIMIT 512MiB, request 384Mi, limit 768Mi; `nl` server GOMEMLIMIT 320MiB, request 224Mi, limit 512Mi; `meta-backup` GOMEMLIMIT 160MiB, request 64Mi, limit 256Mi; `s3-filter` GOMEMLIMIT 96MiB, request 32Mi, limit 128Mi |
-| Certificates expire | 2029-09-26; `ObjectStoreCertificateExpiring` from 2029-08-27 |
-
-The promtool cases are in `internal/policy/testdata/object-store-alerts.yaml`; the check workflow's `alerts` job runs them.
-
-| Alert | Fires |
-| --- | --- |
-| `ObjectStoreBackupBucketFilling` | A `backup-*` bucket above 70% of its quota for 1 h |
-| `ObjectStoreVolumesNearLimit` | A cell above 85% of its volume slots for 30 min |
-| `ObjectStoreProvisionerFailing` | No successful provisioner run for 2 h |
-| `ObjectStoreProvisionerNeverSucceeded` | Enabled provisioner without any successful run for 90 min |
-| `ObjectStoreProvisionerRunFailed` | The latest provisioner run failed for 30 min; clears after the next successful run |
-| `ObjectStoreWorkerDown` | Lifecycle worker metrics unreachable for 15 min |
-| `ObjectStoreLifecycleStalled` | Any shard without a lifecycle walk, or no lifecycle metrics, for 2 days |
-| `ParserDatasetShrinking` | Live dataset bytes fall 5% below their six-hour maximum for 15 minutes; investigate unintended deletions before the next backup |
+| Capacity | 1 GiB volumes; `-volume.max` 76 on `hel1`, 200 on `nl`; the sum of quotas times 1.3 fits within that |
+| Alerts | `ObjectStore*` and `ParserDatasetShrinking` in [`monitoring.yaml`](../platform/components/object-store/monitoring.yaml); their promtool cases in `internal/policy/testdata/object-store-alerts.yaml` |
+| Logs | stderr |
 
 | Operation | Steps |
 | --- | --- |
-| Add an identity | Entry in `<cell>-identities.json`; credentials through `sops set`; merge; the identity ConfigMap hash restarts the cell |
-| Rotate a credential | `sops set` the cell credential and its consumer copy; merge; `kubectl -n object-store rollout restart statefulset/seaweedfs-<cell>` |
-| Add a bucket | Entry in `buckets.yaml`; merge; provisioner applies within an hour |
-| Raise a backup quota | Update `quotaGiB` in `buckets.yaml`; keep total quota × 1.3 within volume slots and the PVC capacity |
-| Volume slots near the limit | `volume.list` in `weed shell` shows which collections hold them; lower a cache bucket's quota or raise `-volume.max` within the PVC; prune unused backup data before increasing capacity |
-| Restore the filer store | Commands below: scale to 0, copy `/meta/filerldb` over `/data/filerldb` in a helper pod that mounts both PVCs, scale to 1 |
-| Reissue certificates | Decrypt the CA key on Macie or Archie; issue each cell's two leaves with the SANs below; replace `pki/<cell>-*.crt` and the `s3.key`/`internal.key` values; update the alert threshold |
-| Resolve versioning or lock drift on a cache bucket | Remove the bucket with the forced `weed shell` commands below, which skip lock checks; the provisioner recreates it empty |
-| Failed provisioner run | Read `kubectl -n object-store logs job/<job>`; for drift restored on a locked bucket, find who changed it, since the filter admits bucket configuration only from the provisioner key |
-| Restore the parser dataset | Stop production and development writers; restore the selected Restic snapshot; verify `SHA256SUMS`; restore PostgreSQL and local files, then `rclone copy /restore/work/source/dataset dataset:parser-dataset --checksum` and `rclone check` before resuming writers |
-| Run restic on a primary repository | Job below in the project namespace with the `repository-maintenance` label, which carries the egress to `seaweedfs-hel1`; `ARGS` such as `[init]`, `[snapshots]` or `[check]` |
-
-| Leaf | Subject | SAN | Usage |
-| --- | --- | --- | --- |
-| `<cell>-s3.crt` | `seaweedfs-<cell>.object-store.svc` | `seaweedfs-<cell>.object-store.svc`, `….svc.cluster.local` | serverAuth |
-| `<cell>-internal.crt` | `seaweedfs-<cell>-internal` | `localhost`, `127.0.0.1` | serverAuth, clientAuth |
+| Add a bucket | Entry in `buckets.yaml`; push; or `kubectl -n object-store create job --from=cronjob/object-store-provisioner provision-now` |
+| Add an identity | Entry in `<cell>-identities.json`, credentials with `sops set` as below; push |
+| Rotate a credential | `sops set` the cell credential and its consumer copy; push; `kubectl -n object-store rollout restart statefulset/seaweedfs-<cell>` |
+| Volume slots near the limit | `volume.list` in `weed shell` shows what holds them; lower a cache quota or raise `-volume.max` within the PVC |
+| Failed provisioner run | `kubectl -n object-store logs job/<job>` |
+| Reissue certificates | With the CA key: two leaves per cell, `<cell>-s3.crt` (SAN `seaweedfs-<cell>.object-store.svc` and `.svc.cluster.local`, serverAuth) and `<cell>-internal.crt` (SAN `localhost`, `127.0.0.1`, serverAuth and clientAuth); replace `pki/<cell>-*.crt` and the key values; move the alert date |
 
 ```sh
 openssl rand -hex 10 | tr a-f A-F | jq -R . | sops set --value-stdin platform/components/object-store/hel1-identities.secret.sops.yaml '["stringData"]["NAME_ACCESS_KEY_ID"]'
 openssl rand -hex 32 | jq -R . | sops set --value-stdin platform/components/object-store/hel1-identities.secret.sops.yaml '["stringData"]["NAME_SECRET_ACCESS_KEY"]'
-kubectl -n object-store create job --from=cronjob/object-store-provisioner provision-now
 kubectl -n object-store exec -i seaweedfs-hel1-0 -c server -- /usr/bin/weed shell -master=127.0.0.1:9333 <<<'s3.bucket.list'
 ```
 
-Remove a drifted bucket, even while it holds locked objects:
+Remove a cache bucket whose versioning or lock drifted, even while it holds locked objects; the provisioner recreates it empty:
 
 ```sh
 CELL=hel1 BUCKET=ci-nsql-main
@@ -563,7 +268,49 @@ EOF
 kubectl -n object-store create job --from=cronjob/object-store-provisioner provision-now
 ```
 
-Run restic on the primary repository of `llunde-pyparser`, `y` or `portfolio`:
+Restore the filer store of `seaweedfs-hel1` from its metadata replica:
+
+```sh
+image=$(jq -r '.images.seaweedfs | "\(.name):\(.version)@\(.digest)"' dependencies.json)
+kubectl -n object-store scale statefulset/seaweedfs-hel1 --replicas=0
+kubectl -n object-store wait --for=delete pod/seaweedfs-hel1-0 --timeout=180s
+kubectl -n object-store apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata: {name: meta-restore}
+spec:
+  restartPolicy: Never
+  nodeSelector: {kubernetes.io/hostname: fredrir-04}
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: restore
+      image: $image
+      command: [/bin/sh, -c, "mv /data/filerldb /data/filerldb.corrupt && cp -a /meta/filerldb /data/filerldb"]
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      volumeMounts: [{name: data, mountPath: /data}, {name: meta, mountPath: /meta}]
+  volumes:
+    - {name: data, persistentVolumeClaim: {claimName: data-seaweedfs-hel1-0}}
+    - {name: meta, persistentVolumeClaim: {claimName: meta-seaweedfs-hel1-0}}
+EOF
+kubectl -n object-store wait --for=jsonpath='{.status.phase}'=Succeeded pod/meta-restore --timeout=300s
+kubectl -n object-store delete pod meta-restore
+kubectl -n object-store scale statefulset/seaweedfs-hel1 --replicas=1
+```
+
+## Restore data
+
+| Step | Result |
+| --- | --- |
+| Stop the old writer | No second writer to the database or media |
+| Pick a Restic snapshot | `restic snapshots` with the project's repository credentials |
+| Restore into separate storage | `restic restore`; then `pg_restore`, `mongorestore`, or for the parser dataset `rclone copy /restore/work/source/dataset dataset:parser-dataset --checksum` and `rclone check` |
+| Check | Row counts, media hashes, the application itself |
+| Point the deployment at it | A commit; Flux health checks pass |
+| Resume | One writer; a fresh backup succeeds |
+
+An etcd snapshot restores with the K3s version and server token it was taken with, and holds no application volumes.
+
+Run restic against a primary repository (`llunde-pyparser`, `y`, `portfolio`, `rif`); `ARGS` such as `[snapshots]`, `[check]` or `[init]`:
 
 ```sh
 NAMESPACE=y JOB=restic-snapshots ARGS='[snapshots]'
@@ -571,17 +318,13 @@ IMAGE=$(kubectl -n "$NAMESPACE" get cronjob repository-maintenance -o jsonpath='
 kubectl apply -f - <<EOF
 apiVersion: batch/v1
 kind: Job
-metadata:
-  name: "$JOB"
-  namespace: "$NAMESPACE"
+metadata: {name: "$JOB", namespace: "$NAMESPACE"}
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 900
   ttlSecondsAfterFinished: 86400
   template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: repository-maintenance
+    metadata: {labels: {app.kubernetes.io/name: repository-maintenance}}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
@@ -607,44 +350,58 @@ until kubectl -n "$NAMESPACE" get job "$JOB" -o jsonpath='{.status.succeeded}{.s
 kubectl -n "$NAMESPACE" logs "job/$JOB"
 ```
 
-Restore the filer store of `seaweedfs-hel1` from its metadata replica:
+## Volatile worker (fredrir-10)
 
-```sh
-image=$(jq -r '.images.seaweedfs | "\(.name):\(.version)@\(.digest)"' dependencies.json)
-kubectl -n object-store scale statefulset/seaweedfs-hel1 --replicas=0
-kubectl -n object-store wait --for=delete pod/seaweedfs-hel1-0 --timeout=180s
-kubectl -n object-store apply -f - <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: meta-restore
-spec:
-  restartPolicy: Never
-  nodeSelector:
-    kubernetes.io/hostname: fredrir-04
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    runAsGroup: 1000
-    seccompProfile:
-      type: RuntimeDefault
-  containers:
-  - name: restore
-    image: $image
-    command: [/bin/sh, -c, "mv /data/filerldb /data/filerldb.corrupt && cp -a /meta/filerldb /data/filerldb"]
-    securityContext:
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-      capabilities:
-        drop: [ALL]
-    volumeMounts:
-    - {name: data, mountPath: /data}
-    - {name: meta, mountPath: /meta}
-  volumes:
-  - {name: data, persistentVolumeClaim: {claimName: data-seaweedfs-hel1-0}}
-  - {name: meta, persistentVolumeClaim: {claimName: meta-seaweedfs-hel1-0}}
-EOF
-kubectl -n object-store wait --for=jsonpath='{.status.phase}'=Succeeded pod/meta-restore --timeout=300s
-kubectl -n object-store delete pod meta-restore
-kubectl -n object-store scale statefulset/seaweedfs-hel1 --replicas=1
-```
+A VM at NTNU, where NTNU controls the hypervisor and the network. It is in the cluster because `llm.hpc.ntnu.no` answers only from NTNU's network.
+
+| Name | Value |
+| --- | --- |
+| Inventory | Groups `agent` and `volatile`; playbook `ansible/volatile.yml`; fleet plays skip it |
+| Runs | `llm/ntnu-egress` (HAProxy passthrough to `llm.hpc.ntnu.no:443`, ClusterIP `10.43.0.31`), node-exporter, the DNS cache; `deploy-amd64` runners as a fallback |
+| Scheduling | Taint `node-restriction.kubernetes.io/volatile=true:NoSchedule`; labels `gvisor`, `volatile`; workloads opt in with a toleration |
+| Admission | `platform/components/policy/nodes.yaml`: `node-registration`, `node-flannel-writer`, `node-no-static-pods` |
+| Join | A per-node token, `k3s token create --ttl 30m`, deleted after the join |
+| Tailnet | `tag:platform-volatile`: 6443 to the control plane; the fleet reaches its 9100, 9253 and 10250; SSH from Macie, Archie and the reconciler |
+| Other access | NTNU VPN (`~/ntnu-proxy`, `10.50.0.0/16`) for SSH when the tailnet is down |
+| Network path | Direct UDP to the fleet through NTNU's NAT (inbound UDP 41641 on each peer's provider firewall), DERP as fallback; `tailscale ping --c 20 fredrir-07` |
+| Data volume | `data_volume_device` in the inventory, ext4 label `infra-data`, mounted at `/srv/data` and bound onto `/var/lib/rancher` and `/var/lib/kubelet`; without it `k3s-agent` stays stopped |
+| Metrics | Its own `kubelet-volatile` and `node-exporter-volatile` monitors with sample limits; `namespace` and `pod` arrive as `exported_namespace` and `exported_pod` |
+| In a reconciliation | Runs last; an unreachable host is recorded and does not fail the run |
+| Remove | Delete it from the inventory groups and `node-registration`; `kubectl delete node fredrir-10`; delete `fredrir-10.node-password.k3s` |
+
+### Flannel and the API cut-off
+
+Every K3s agent holds a certificate that can write any node's flannel annotations, and the admission policy lets a backend value be set once.
+While a node's annotations are empty, at registration or after a clear, fredrir-10 could set them first.
+So the k3s role stops before clearing or first-setting a fleet node's flannel backend while fredrir-10 is enrolled, and `volatile.yml` enrolls it once every fleet node publishes its WireGuard key.
+
+To clear a node's flannel annotations (backend change, key rotation, node rebuild):
+
+| Step | Command |
+| --- | --- |
+| Cut fredrir-10 off the API | Remove the 6443 grant of `tag:platform-volatile` in `tailscale/policy.hujson` and apply it, or deauthorize the node in the tailnet |
+| Take it out of the cluster | Stop `k3s-agent` on fredrir-10; `kubectl drain fredrir-10`; `kubectl delete node fredrir-10` |
+| Run the fleet play | `ansible-playbook ansible/k3s.yml -e volatile_api_cut_off=true` |
+| Or clear by hand, on a server | `k3s kubectl annotate node <node> flannel.alpha.coreos.com/backend-type- flannel.alpha.coreos.com/backend-data- flannel.alpha.coreos.com/backend-v6-data-`, then restart `k3s` or `k3s-agent` on `<node>` |
+| Bring fredrir-10 back | Restore the grant; join as below |
+
+The backend is `k3s_flannel_backend` in `ansible/roles/k3s/defaults/main.yml`; the WireGuard key is `/var/lib/rancher/k3s/agent/flannel-wireguard.key`.
+After a backend change pods keep their old MTU, so restart Deployments and delete StatefulSet and DaemonSet pods one at a time.
+
+### Join or rejoin
+
+| Step | Command |
+| --- | --- |
+| Volume | Attach the OpenStack volume named by `data_volume_device` |
+| Tailscale | [Add a node](#add-a-node) with `--role volatile --host ntnu --sudo` and `tag:platform-volatile` |
+| Token | On fredrir-07: `k3s token create --ttl 30m --description fredrir-10`; on fredrir-10: `/etc/rancher/k3s/agent-token`, root `0600` |
+| Converge | `ansible-playbook ansible/volatile.yml --limit fredrir-10` |
+| Clean up | On fredrir-07: `k3s token delete <id>` |
+
+## Open items
+
+- fredrir-11 runs the previous supervisor until `ansible-playbook reconciler.yml --limit fredrir-11` has been run once; the first apply after it covers everything on `main` since `production`.
+- `apply.provenance-token` in `ansible/roles/reconciler/files/credentials.sops.yaml` and `GHCR_PROVENANCE_PAT` in `secrets/operator.sops.yaml` have no reader left.
+- GitHub rulesets 23732515 (`infra-v*` tags), 24024709 (`production`) and 24024710 (`production-history`) are live and no longer declared here; 24024710 rejects a forced push to `production`.
+- Releases `infra-v0.2.45`, `infra-v0.2.43`, `gh-v2.103.3-infra.1` and `cosign-v3.1.4-infra.1` are kept until every project repository has run on the current workflows.
+- Tailscale identities `bazel-cache-cli-writer` and `bazel-cache-release-reader`, and their repository variables, have no workflow using them.
