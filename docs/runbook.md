@@ -13,7 +13,7 @@ infra reconcile status
 
 | Step | Where | What |
 | --- | --- | --- |
-| 1 | GitHub, [`reconcile.yml`](../.github/workflows/reconcile.yml) | Builds the CLI, runs the checks, builds the images in `images/catalog.yaml` whose inputs changed |
+| 1 | GitHub, [`reconcile.yml`](../.github/workflows/reconcile.yml) | Builds the CLI, runs the checks, builds the images in `images/catalog.yaml` whose inputs changed, and commits their new digests to `main` as `Pin rebuilt images` (`infra ci pin-images`) |
 | 2 | `fredrir-11`, every 30 s | Sees the new tip, clones `main`, builds `infra` and runs `infra reconcile apply`: plan, OpenTofu, host playbooks, publish `production`, Kubernetes, monitor, verify. It does not wait for step 1 |
 | 3 | Cluster | Flux reconciles from `production` |
 | 4 | GitHub, [`ci-release.yml`](../.github/workflows/ci-release.yml) | After step 1 succeeds, moves the tag `ci-v1` to the commit |
@@ -26,7 +26,7 @@ A push in a project repository builds its images and asks [`deploy.yml`](../.git
 
 | Workflow | Starts on | Does |
 | --- | --- | --- |
-| `reconcile.yml` (Reconcile infrastructure) | Push to `main`, pull request | Calls `infra-cli.yml`, `check.yml`, on pull requests `reconcile-job.yml`, on pushes `images.yml` |
+| `reconcile.yml` (Reconcile infrastructure) | Push to `main`, pull request | Calls `infra-cli.yml`, `check.yml`, on pull requests `reconcile-job.yml`, on pushes `images.yml` and then the `pin` job |
 | `infra-cli.yml` | Called | `go build ./cmd/infra`, uploaded as an artifact for the other jobs |
 | `check.yml` | Called | `check`: Bazel tests with the remote cache; `host-access`: Ansible through a real SSH hop and ProxyJump; `alerts`: promtool cases for the object store alerts |
 | `reconcile-job.yml` (Plan infrastructure) | Called on pull requests | `infra ci validate` and `infra reconcile plan` in the environment `infrastructure-plan`; the plan lands in the job summary. A fork gets validation and no live plan |
@@ -35,7 +35,7 @@ A push in a project repository builds its images and asks [`deploy.yml`](../.git
 | `deploy.yml` | Dispatched by `build-image.yml` | On `deploy-amd64`: writes the digest into the project and pushes to `main` |
 | `ci-release.yml` (Release shared CI) | Reconcile infrastructure finished on a push to `main` | Moves `ci-v1` |
 | `dependencies.yml` | Renovate pull request that changes `dependencies.json` | `infra deps sync`, committed to the pull request |
-| `project-ci.yml`, `project-images.yml`, `project-cli.yml`, `project-dependencies.yml` | Called by project repositories at `@ci-v1` | Project checks, image builds, the CLI for them, the runtime dependency image |
+| `project-ci.yml`, `project-images.yml`, `project-dependencies.yml` | Called by project repositories at `@ci-v1` | Project checks, image builds, the runtime dependency image; the CLI comes from `infra-cli.yml` |
 | `rust-ci.yml`, `rust-auto-tag.yml`, `rust-release.yml`, `packages-publish.yml` | Called by Rust projects and `fredrir/packages` | [Rust projects](platform.md#rust-projects) |
 | `bazel-cache-filter.yml` | Changes under `platform/components/bazel-cache` | bazel-remote behind the shipped nginx configuration |
 | `s3-filter.yml` | Changes to the S3 filter, its test or `images/caddy` | The shipped Caddyfile against allowed and refused requests |
@@ -404,4 +404,4 @@ After a backend change pods keep their old MTU, so restart Deployments and delet
 - `apply.provenance-token` in `ansible/roles/reconciler/files/credentials.sops.yaml` and `GHCR_PROVENANCE_PAT` in `secrets/operator.sops.yaml` have no reader left.
 - GitHub rulesets 23732515 (`infra-v*` tags), 24024709 (`production`) and 24024710 (`production-history`) are live and no longer declared here; 24024710 rejects a forced push to `production`.
 - Releases `infra-v0.2.45`, `infra-v0.2.43`, `gh-v2.103.3-infra.1` and `cosign-v3.1.4-infra.1` are kept until every project repository has run on the current workflows.
-- Tailscale identities `bazel-cache-cli-writer` and `bazel-cache-release-reader`, and their repository variables, have no workflow using them.
+- Tailscale identities `bazel-cache-cli-writer` and `bazel-cache-release-reader` and the repository variables `TAILSCALE_BAZEL_CACHE_CLI_WRITER_CLIENT_ID` and `TAILSCALE_BAZEL_CACHE_RELEASE_READER_CLIENT_ID` still exist on the Tailscale and GitHub side; nothing here uses them.
