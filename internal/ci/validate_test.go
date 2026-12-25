@@ -380,7 +380,6 @@ func TestGeneratedOverlaysValidateOnEveryGeneratorInput(t *testing.T) {
 		"platform/clusters/production/root.yaml",
 		"platform/clusters/production/settings.yaml",
 		"platform/clusters/production/artifacts/kustomization.yaml",
-		"platform/generate/main.go",
 		"internal/fluxartifacts/generate.go",
 		"internal/ci/validate.go",
 	} {

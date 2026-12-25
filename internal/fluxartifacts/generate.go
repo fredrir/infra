@@ -160,7 +160,7 @@ func generate(root string, check bool) error {
 				return err
 			}
 			if !bytes.Equal(current, output.Bytes()) {
-				return fmt.Errorf("stale %s; run go -C platform/generate run .", path)
+				return fmt.Errorf("stale %s; infra deps sync writes it", path)
 			}
 		} else {
 			if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0755); err != nil {

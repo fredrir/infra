@@ -45,7 +45,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return err
 		},
 	})
-	root.AddCommand(newReconcileCommand(), newKataCommand(), newPlatformCommand(), newArtifactCommand(), newOperationsCommand(), newDevCommand(), newPinnedDependenciesCommand(), newUpgradeCommand())
+	root.AddCommand(newReconcileCommand(), newKataCommand(), newPlatformCommand(), newOperationsCommand(), newDevCommand(), newPinnedDependenciesCommand(), newUpgradeCommand())
 	registerAutomationCommands(root, ci)
 	registerCompletions(root)
 	colorHelp(root)
