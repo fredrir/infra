@@ -208,33 +208,44 @@ func readHyperfine(path string, scenario Scenario) (BenchResult, error) {
 	if err != nil {
 		return BenchResult{}, err
 	}
+	// The export of hyperfine 2: one entry per run under measurements, and the statistics under summary.
+	type quantity struct {
+		Value float64 `json:"value"`
+	}
+	type statistics struct {
+		Mean   float64 `json:"mean"`
+		Median float64 `json:"median"`
+		Min    float64 `json:"min"`
+		Max    float64 `json:"max"`
+	}
 	var export struct {
 		Results []struct {
-			Command   string    `json:"command"`
-			Mean      float64   `json:"mean"`
-			Median    float64   `json:"median"`
-			Min       float64   `json:"min"`
-			Max       float64   `json:"max"`
-			User      float64   `json:"user"`
-			System    float64   `json:"system"`
-			Times     []float64 `json:"times"`
-			ExitCodes []int     `json:"exit_codes"`
-			Memory    []int64   `json:"memory_usage_byte"`
+			Measurements []struct {
+				Wall     quantity `json:"time_wall_clock"`
+				Memory   quantity `json:"memory_peak_resident"`
+				ExitCode int      `json:"exit_code"`
+			} `json:"measurements"`
+			Summary struct {
+				Wall   statistics `json:"time_wall_clock"`
+				User   statistics `json:"time_user"`
+				System statistics `json:"time_system"`
+			} `json:"summary"`
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(data, &export); err != nil || len(export.Results) != 1 {
 		return BenchResult{}, fmt.Errorf("hyperfine export %s: %v", path, err)
 	}
 	measured := export.Results[0]
-	result := BenchResult{Name: scenario.Name, Command: scenario.Command, Runs: len(measured.Times), MeanSeconds: measured.Mean, MedianSeconds: measured.Median, MinSeconds: measured.Min, MaxSeconds: measured.Max, UserSeconds: measured.User, SystemSeconds: measured.System, P95Seconds: percentile(measured.Times, 0.95)}
-	for _, memory := range measured.Memory {
-		result.PeakMemoryBytes = max(result.PeakMemoryBytes, memory)
-	}
-	for _, code := range measured.ExitCodes {
-		if code != 0 {
+	times := make([]float64, len(measured.Measurements))
+	result := BenchResult{Name: scenario.Name, Command: scenario.Command, Runs: len(times), MeanSeconds: measured.Summary.Wall.Mean, MedianSeconds: measured.Summary.Wall.Median, MinSeconds: measured.Summary.Wall.Min, MaxSeconds: measured.Summary.Wall.Max, UserSeconds: measured.Summary.User.Mean, SystemSeconds: measured.Summary.System.Mean}
+	for index, run := range measured.Measurements {
+		times[index] = run.Wall.Value
+		result.PeakMemoryBytes = max(result.PeakMemoryBytes, int64(run.Memory.Value))
+		if run.ExitCode != 0 {
 			result.Failed = true
 		}
 	}
+	result.P95Seconds = percentile(times, 0.95)
 	return result, nil
 }
 

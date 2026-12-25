@@ -49,15 +49,20 @@ func (f *benchFake) runner() process.Runner {
 			name := command[slices.Index(command, "--command-name")+1]
 			export := command[slices.Index(command, "--export-json")+1]
 			times := f.times[name]
-			codes := make([]int, len(times))
+			second := func(value float64) map[string]any { return map[string]any{"value": value, "unit": "second"} }
+			measurements := make([]map[string]any, len(times))
+			for index, wall := range times {
+				measurements[index] = map[string]any{"time_wall_clock": second(wall), "memory_peak_resident": map[string]any{"value": float64(1000 * (index + 1)), "unit": "byte"}, "exit_code": 0}
+			}
 			if name == "slow" {
-				codes[len(codes)-1] = 1
+				measurements[len(measurements)-1]["exit_code"] = 1
 			}
-			memory := make([]int64, len(times))
-			for index := range memory {
-				memory[index] = int64(1000 * (index + 1))
+			summary := map[string]any{
+				"time_wall_clock": map[string]any{"mean": 0.5, "median": times[len(times)/2], "min": times[0], "max": times[len(times)-1]},
+				"time_user":       map[string]any{"mean": 0.4},
+				"time_system":     map[string]any{"mean": 0.1},
 			}
-			payload := map[string]any{"results": []map[string]any{{"command": name, "mean": 0.5, "median": times[len(times)/2], "min": times[0], "max": times[len(times)-1], "user": 0.4, "system": 0.1, "times": times, "exit_codes": codes, "memory_usage_byte": memory}}}
+			payload := map[string]any{"schema_version": 2, "results": []map[string]any{{"command": name, "name": name, "measurements": measurements, "summary": summary}}}
 			data, _ := json.Marshal(payload)
 			if err := os.WriteFile(export, data, 0o644); err != nil {
 				f.t.Fatal(err)
