@@ -77,13 +77,13 @@ func TestPlanWritesJSONAndAppendsGitHubOutput(t *testing.T) {
 }
 
 func TestCommandValidation(t *testing.T) {
-	for _, args := range [][]string{{"unknown"}, {"ci"}, {"ci", "plan-images", "extra"}, {"ci", "plan-images", "--unknown"}, {"ci", "plan-images", "--timeout=0s"}, {"dev"}, {"dev", "doctor", "extra"}, {"dev", "setup", "--timeout=0s"}, {"dev", "engine"}, {"dev", "engine", "status", "--profile=other"}, {"dev", "qualify"}, {"dev", "cluster"}, {"dev", "hosts"}, {"dev", "hosts", "play"}, {"dev", "bench"}, {"dev", "bench", "compare", "one"}, {"reconcile", "apply", "--deep"}, {"reconcile", "verify", "--wait=1m"}, {"reconcile", "provenance", "--full"}, {"reconcile", "provenance", "--wait=1m"}, {"reconcile", "run"}, {"reconcile", "run", "verify", "extra"}, {"reconcile", "run", "verify", "--config", "/nonexistent/verify.json"}, {"reconcile", "run", "apply", "--credentials=/run/credentials.json"}, {"reconcile", "run", "apply", "--ssh-identity=/run/ssh"}, {"reconcile", "run", "apply", "extra"}, {"reconcile", "run", "pending", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--revision=main"}} {
+	for _, args := range [][]string{{"unknown"}, {"ci"}, {"ci", "plan-images", "extra"}, {"ci", "plan-images", "--unknown"}, {"ci", "plan-images", "--timeout=0s"}, {"dev"}, {"dev", "doctor", "extra"}, {"dev", "setup", "--timeout=0s"}, {"dev", "engine"}, {"dev", "engine", "status", "--profile=other"}, {"dev", "qualify"}, {"dev", "cluster"}, {"dev", "hosts"}, {"dev", "hosts", "play"}, {"dev", "bench"}, {"dev", "bench", "compare", "one"}, {"reconcile", "apply", "--deep"}, {"reconcile", "verify", "--wait=1m"}, {"reconcile", "run"}, {"reconcile", "run", "verify", "extra"}, {"reconcile", "run", "verify", "--config", "/nonexistent/verify.json"}, {"reconcile", "run", "apply", "--credentials=/run/credentials.json"}, {"reconcile", "run", "apply", "--ssh-identity=/run/ssh"}, {"reconcile", "run", "apply", "extra"}, {"reconcile", "run", "pending", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--revision=main"}} {
 		var output bytes.Buffer
 		if err := cli.Run(context.Background(), args, &output, &output); err == nil {
 			t.Errorf("accepted invalid command %q", args)
 		}
 	}
-	for _, args := range [][]string{nil, {"--help"}, {"version"}, {"ci", "plan-images", "--help"}, {"dev", "--help"}, {"dev", "doctor", "--help"}, {"reconcile", "verify", "--scope=cloud", "--help"}, {"reconcile", "apply", "--wait=30m", "--help"}, {"reconcile", "provenance", "--provenance-base=" + strings.Repeat("a", 40), "--help"}, {"reconcile", "run", "verify", "--help"}, {"reconcile", "run", "apply", "--help"}, {"reconcile", "run", "pending", "--help"}, {"reconcile", "run", "request", "--full", "--help"}} {
+	for _, args := range [][]string{nil, {"--help"}, {"version"}, {"ci", "plan-images", "--help"}, {"dev", "--help"}, {"dev", "doctor", "--help"}, {"reconcile", "verify", "--scope=cloud", "--help"}, {"reconcile", "apply", "--wait=30m", "--help"}, {"reconcile", "run", "verify", "--help"}, {"reconcile", "run", "apply", "--help"}, {"reconcile", "run", "pending", "--help"}, {"reconcile", "run", "request", "--full", "--help"}} {
 		var output bytes.Buffer
 		if err := cli.Run(context.Background(), args, &output, &output); err != nil || output.Len() == 0 {
 			t.Errorf("command %q: %v, output=%q", args, err, &output)
@@ -132,28 +132,6 @@ func TestErrorMessageShowsFailedCommandOutput(t *testing.T) {
 	}
 }
 
-func TestProvenanceReportsItsFailureAndDropsItsToken(t *testing.T) {
-	t.Setenv("PROVENANCE_TOKEN", "attestation-secret")
-	t.Setenv("PATH", t.TempDir())
-	t.Setenv("AWS_ACCESS_KEY_ID", "")
-	report := filepath.Join(t.TempDir(), "provenance.json")
-	var output bytes.Buffer
-	if err := cli.Run(context.Background(), []string{"reconcile", "provenance", "--root", t.TempDir(), "--report", report}, &output, &output); err == nil {
-		t.Fatal("provenance without reconciliation state succeeded")
-	}
-	if token := os.Getenv("PROVENANCE_TOKEN"); token != "" {
-		t.Fatal("provenance token left in the environment of child processes")
-	}
-	data, err := os.ReadFile(report)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var outcome struct{ Base, Error string }
-	if err := json.Unmarshal(data, &outcome); err != nil || outcome.Base != "" || !strings.Contains(outcome.Error, "aws") {
-		t.Fatalf("provenance failure reported as %s: %v", data, err)
-	}
-}
-
 func TestReconcileConsumesThePublisherKeyFileAndRunnerToken(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("AWS_ACCESS_KEY_ID", "")
@@ -162,7 +140,7 @@ func TestReconcileConsumesThePublisherKeyFileAndRunnerToken(t *testing.T) {
 	if err := cli.Run(context.Background(), []string{"reconcile", "apply", "--root", t.TempDir()}, &output, &output); err == nil || err.Error() != "PUBLISHER_APP_PRIVATE_KEY_FILE required" {
 		t.Fatalf("apply without the publisher key returned %v", err)
 	}
-	for _, action := range []string{"plan", "apply", "verify", "status", "requirements", "provenance"} {
+	for _, action := range []string{"plan", "apply", "verify", "status", "requirements"} {
 		key := filepath.Join(t.TempDir(), "key.pem")
 		if err := os.WriteFile(key, []byte("publisher-secret\n"), 0o600); err != nil {
 			t.Fatal(err)

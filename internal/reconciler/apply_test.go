@@ -31,11 +31,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const (
-	supervisorBinary = "/opt/supervisor/infra"
-	provenanceSecret = "ghp_provenance-secret"
-	runnerInstall    = 4242
-)
+const runnerInstall = 4242
 
 type appIdentity struct {
 	issuer string
@@ -44,13 +40,11 @@ type appIdentity struct {
 
 type githubAPI struct {
 	mu         sync.Mutex
-	expiration string
 	failMint   bool
 	apps       map[string]appIdentity
 	minted     map[string][]map[string]any
 	revoked    []string
 	unexpected []string
-	rateReads  int
 }
 
 func (g *githubAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -77,12 +71,6 @@ func (g *githubAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodDelete && r.URL.Path == "/installation/token":
 		g.revoked = append(g.revoked, authorization)
 		w.WriteHeader(http.StatusNoContent)
-	case r.URL.Path == "/rate_limit" && authorization == "Bearer "+provenanceSecret:
-		g.rateReads++
-		if g.expiration != "" {
-			w.Header().Set("Github-Authentication-Token-Expiration", g.expiration)
-		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"resources": map[string]any{}})
 	default:
 		g.unexpected = append(g.unexpected, r.Method+" "+r.URL.Path)
 		w.WriteHeader(http.StatusNotFound)
@@ -116,7 +104,15 @@ func appIdentityOf(t *testing.T, app App, privateKey string) appIdentity {
 type stateBucket struct {
 	mu      sync.Mutex
 	applied string
+	denied  bool
+	reads   int
 	puts    map[string][]byte
+}
+
+func (s *stateBucket) deny(denied bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.denied = denied
 }
 
 func (s *stateBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +125,11 @@ func (s *stateBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/llunde-pyparser-bucket/reconciliation/production/status.json":
+		s.reads++
+		if s.denied {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		w.Header().Set("ETag", `"status"`)
 		_ = json.NewEncoder(w).Encode(reconcile.Status{Desired: s.applied, Applied: s.applied, Stage: "complete"})
 	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/llunde-pyparser-bucket/reconciliation/production/runs/") && r.Header.Get("X-Amz-Server-Side-Encryption") == "AES256":
@@ -172,7 +173,6 @@ type applyHarness struct {
 	mu          sync.Mutex
 	commands    []string
 	selection   reconcile.Selection
-	gate        func(t *testing.T, call engineCall) (int, string)
 	engine      func(t *testing.T, call engineCall) (int, string)
 	step        func(t *testing.T, name string, call engineCall) (process.Result, error)
 	applies     []engineCall
@@ -208,7 +208,6 @@ func applyCredentialValues(t *testing.T) map[string]string {
 		KubernetesToken:       "kubernetes-apply-secret",
 		RunnerAppKey:          privateKey(t, "runner"),
 		PublisherAppKey:       privateKey(t, "publisher"),
-		ProvenanceToken:       provenanceSecret,
 		GatusToken:            strings.Repeat("apply-gatus-", 3),
 	}
 }
@@ -225,7 +224,7 @@ func validApplyConfig() ApplyConfig {
 func newApplyHarness(t *testing.T) *applyHarness {
 	t.Helper()
 	origin, applied := originRepository(t)
-	h := &applyHarness{origin: origin, applied: applied, tip: branchTip(t, origin, "main"), credentials: applyCredentialValues(t), github: &githubAPI{minted: map[string][]map[string]any{}, expiration: "2027-09-26 12:00:00 UTC"}, bucket: &stateBucket{applied: applied, puts: map[string][]byte{}}, gatus: &applyHeartbeats{}, selection: reconcile.Selection{Tofu: true, Ansible: true, HostScope: reconcile.HostScopeFull}}
+	h := &applyHarness{origin: origin, applied: applied, tip: branchTip(t, origin, "main"), credentials: applyCredentialValues(t), github: &githubAPI{minted: map[string][]map[string]any{}}, bucket: &stateBucket{applied: applied, puts: map[string][]byte{}}, gatus: &applyHeartbeats{}, selection: reconcile.Selection{Tofu: true, Ansible: true, HostScope: reconcile.HostScopeFull}}
 	urls, clients := map[string]string{}, map[string]*http.Client{}
 	for name, handler := range map[string]http.Handler{"github": h.github, "s3": h.bucket, "gatus": h.gatus} {
 		server := httptest.NewServer(handler)
@@ -244,14 +243,11 @@ func newApplyHarness(t *testing.T) *applyHarness {
 	config.Repository, config.State, config.Cache, config.Shared, config.Endpoint, config.Gatus, config.KnownHosts = "file://"+origin, t.TempDir(), t.TempDir(), sharedDirectory(t), urls["s3"], urls["gatus"], knownHosts
 	config.Kubernetes.CertificateAuthority = authority
 	config.Runner.API = urls["github"]
-	h.gate = func(t *testing.T, call engineCall) (int, string) {
-		return 0, fmt.Sprintf(`{"base":%q,"revision":%q}`, h.applied, h.tip)
-	}
 	h.engine = func(t *testing.T, call engineCall) (int, string) {
 		return 0, fmt.Sprintf(`{"desired_revision":%q,"applied_revision":%q,"stage":"complete"}`, h.tip, h.tip)
 	}
 	h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) { return process.Result{}, nil }
-	h.applier = Applier{Config: config, Identity: identity, Self: supervisorBinary, Now: func() time.Time { return time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC) }, LockPoll: time.Millisecond, HTTP: clients["s3"], Execute: h.execute(t)}
+	h.applier = Applier{Config: config, Identity: identity, Now: func() time.Time { return time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC) }, LockPoll: time.Millisecond, HTTP: clients["s3"], Execute: h.execute(t)}
 	h.github.apps = map[string]appIdentity{fmt.Sprint(runnerInstall): appIdentityOf(t, config.Runner, h.credentials[RunnerAppKey])}
 	h.writeCredentials(t)
 	return h
@@ -285,14 +281,11 @@ func (h *applyHarness) secretFiles(t *testing.T) []string {
 func (h *applyHarness) execute(t *testing.T) func(context.Context, process.Options) (process.Result, error) {
 	return func(ctx context.Context, options process.Options) (process.Result, error) {
 		name := filepath.Base(options.Name)
-		if options.Name == supervisorBinary {
-			name = "supervisor"
-		}
 		command := name + " " + strings.Join(options.Args, " ")
 		h.mu.Lock()
 		h.commands = append(h.commands, command)
 		h.mu.Unlock()
-		if name == "git" || name == "infra" || name == "supervisor" {
+		if name == "git" || name == "infra" {
 			for _, variable := range hardenedGit {
 				if !slices.Contains(options.Env, variable) {
 					t.Errorf("%s %q runs without %s", name, options.Args, variable)
@@ -307,12 +300,10 @@ func (h *applyHarness) execute(t *testing.T) func(context.Context, process.Optio
 		}
 		allowed := map[string]bool{}
 		switch {
-		case name == "supervisor" && options.Args[0] == "reconcile":
-			allowed = map[string]bool{AWSAccessKeyID: true, AWSSecretAccessKey: true, ProvenanceToken: true}
 		case name == "infra" && slices.Equal(options.Args[:2], []string{"reconcile", "requirements"}):
 			allowed = map[string]bool{AWSAccessKeyID: true, AWSSecretAccessKey: true}
 		case name == "infra" && slices.Equal(options.Args[:2], []string{"reconcile", "apply"}):
-			allowed = map[string]bool{AWSAccessKeyID: true, AWSSecretAccessKey: true, CloudflareAPIToken: true, HcloudToken: true, PlatformMailRecipient: true, ProvenanceToken: true}
+			allowed = map[string]bool{AWSAccessKeyID: true, AWSSecretAccessKey: true, CloudflareAPIToken: true, HcloudToken: true, PlatformMailRecipient: true}
 		}
 		for _, variable := range options.Env {
 			for credential, secret := range h.credentials {
@@ -350,19 +341,6 @@ func (h *applyHarness) execute(t *testing.T) func(context.Context, process.Optio
 				}
 			}
 			return process.Run(ctx, options)
-		case "supervisor":
-			if options.Args[0] == "ci" {
-				if !slices.Contains(options.Env, "INFRA_TOOL_CACHE="+filepath.Join(call.work, "gate", "tools")) || !slices.Contains(options.Env, "INFRA_TOOL_DOWNLOADS="+filepath.Join(h.applier.Config.Cache, "gate-tools")) || !slices.Equal(options.Args[4:], gateTools) {
-					t.Errorf("gate tools installed with %q %q", options.Args, options.Env)
-				}
-				return h.step(t, "gate-tools", call)
-			}
-			if !slices.Contains(options.Env, "PATH="+filepath.Join(call.work, "gate", "tools")+":/usr/local/bin:/usr/bin:/bin") || !slices.ContainsFunc(options.Env, func(variable string) bool {
-				return strings.HasPrefix(variable, "TMPDIR="+filepath.Join(h.runtime(), "secrets-"))
-			}) {
-				t.Errorf("gate runs without its own tools and private TMPDIR: %q", options.Env)
-			}
-			return report(h.gate(t, call))
 		case "go":
 			downloadModules(t, filepath.Join(call.work, "go", "mod", "cache", "download"))
 			if result, err := h.step(t, "build", call); err != nil {
@@ -416,7 +394,7 @@ func (h *applyHarness) inspectApply(t *testing.T, call engineCall) {
 		runnerToken = fmt.Sprintf("ghs_%d", runnerInstall)
 	}
 	secrets := filepath.Dir(environment["KUBECONFIG"])
-	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "PROVENANCE_TOKEN": provenanceSecret, "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
+	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
 		if environment[name] != want {
 			t.Errorf("engine %s = %q, want %q", name, environment[name], want)
 		}
@@ -521,14 +499,14 @@ func (h *applyHarness) reset(t *testing.T) {
 	h.writeCredentials(t)
 }
 
-func TestApplyGatesTheMainTipBeforeBuildingAndPublishesThroughTheEngine(t *testing.T) {
+func TestApplyBuildsTheMainTipAndPublishesThroughTheEngine(t *testing.T) {
 	t.Parallel()
 	h := newApplyHarness(t)
 	if err := h.applier.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	gate, build, validate, apply := h.index(t, "supervisor reconcile provenance"), h.index(t, "go build"), h.index(t, "infra ci validate --before="+h.applied), h.index(t, "infra reconcile apply")
-	if gate < 0 || h.index(t, "supervisor ci install-tools") > gate || gate > build || build > validate || validate > apply || h.index(t, "uv sync") > validate || h.index(t, "infra ci prepare-validation --before="+h.applied) > validate {
+	build, validate, apply := h.index(t, "go build"), h.index(t, "infra ci validate --before="+h.applied), h.index(t, "infra reconcile apply")
+	if build < 0 || build > validate || validate > apply || h.index(t, "uv sync") > validate || h.index(t, "infra ci prepare-validation --before="+h.applied) > validate {
 		t.Fatalf("commands ran in order %q", h.commands)
 	}
 	source := filepath.Join(h.applies[0].work, "source")
@@ -538,11 +516,8 @@ func TestApplyGatesTheMainTipBeforeBuildingAndPublishesThroughTheEngine(t *testi
 	if requirements := h.commands[h.index(t, "infra reconcile requirements")]; requirements != "infra reconcile requirements --root="+source+" --state-bucket=llunde-pyparser-bucket --state-prefix=reconciliation/production" || h.index(t, "infra reconcile requirements") < validate {
 		t.Errorf("requirements ran as %q", requirements)
 	}
-	if gate := h.commands[h.index(t, "supervisor reconcile provenance")]; gate != "supervisor reconcile provenance --root="+source+" --state-bucket=llunde-pyparser-bucket --state-prefix=reconciliation/production --report="+filepath.Join(h.applies[0].work, "provenance.json") {
-		t.Errorf("gate ran %q", gate)
-	}
 	if len(h.github.unexpected) != 0 {
-		t.Errorf("supervisor called GitHub beyond the runner token and token lifetime: %q", h.github.unexpected)
+		t.Errorf("supervisor called GitHub beyond the runner token: %q", h.github.unexpected)
 	}
 	wantMinted := map[string][]map[string]any{
 		fmt.Sprint(runnerInstall): {{"repositories": []any{"Y", "infra"}, "permissions": map[string]any{"administration": "write", "metadata": "read"}}},
@@ -551,7 +526,7 @@ func TestApplyGatesTheMainTipBeforeBuildingAndPublishesThroughTheEngine(t *testi
 		t.Errorf("minted %v and revoked %v", h.github.minted, h.github.revoked)
 	}
 	run, log := h.uploaded(t)
-	if run.Kind != "apply" || run.Outcome != OutcomeApplied || run.Revision != h.tip || run.Stage != "apply" || !strings.HasPrefix(run.Reason, "main at ") || !json.Valid(run.Status) || !json.Valid(run.Provenance) {
+	if run.Kind != "apply" || run.Outcome != OutcomeApplied || run.Revision != h.tip || run.Stage != "apply" || !strings.HasPrefix(run.Reason, "main at ") || !json.Valid(run.Status) {
 		t.Errorf("uploaded run %+v", run)
 	}
 	if !strings.Contains(log, "Reconciling main at "+h.tip) {
@@ -600,95 +575,6 @@ func TestApplyMintsTheRunnerTokenOnlyWhenHostsAreSelected(t *testing.T) {
 	}
 }
 
-func TestGateReportsBindTheCheckedRevision(t *testing.T) {
-	t.Parallel()
-	for _, test := range []struct {
-		name     string
-		report   func(h *applyHarness) (int, string)
-		want     string
-		terminal bool
-	}{
-		{name: "another revision", report: func(h *applyHarness) (int, string) {
-			return 0, fmt.Sprintf(`{"base":%q,"revision":%q}`, h.applied, h.applied)
-		}, want: "provenance report covers", terminal: true},
-		{name: "invalid base", report: func(h *applyHarness) (int, string) {
-			return 0, fmt.Sprintf(`{"base":"main","revision":%q}`, h.tip)
-		}, want: `invalid base "main"`, terminal: true},
-		{name: "rejected commit", report: func(h *applyHarness) (int, string) {
-			return 1, fmt.Sprintf(`{"base":%q,"revision":%q,"error":"commit %s is not SSH-signed by an administrator"}`, h.applied, h.tip, h.tip[:12])
-		}, want: "is not SSH-signed", terminal: true},
-		{name: "state unreadable", report: func(h *applyHarness) (int, string) {
-			return 1, `{"base":"","revision":"","error":"read reconciliation status: 503 Slow Down"}`
-		}, want: "503 Slow Down"},
-		{name: "gate crashed", report: func(h *applyHarness) (int, string) { return -1, "" }, want: "no such file"},
-		{name: "attestation outage", report: func(h *applyHarness) (int, string) {
-			return 1, fmt.Sprintf(`{"base":%q,"revision":%q,"error":"unverified commits: deploy: source unavailable: HTTP 502","unavailable":true}`, h.applied, h.tip)
-		}, want: "source unavailable: HTTP 502"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			h := newApplyHarness(t)
-			h.gate = func(t *testing.T, call engineCall) (int, string) { return test.report(h) }
-			err := h.applier.Apply(context.Background())
-			if err == nil || !strings.Contains(err.Error(), test.want) {
-				t.Fatalf("apply returned %v, want %q", err, test.want)
-			}
-			if h.index(t, "go ") >= 0 || h.index(t, "infra ") >= 0 || h.index(t, "uv ") >= 0 {
-				t.Fatalf("checkout tooling ran after a failed gate: %q", h.commands)
-			}
-			run, _ := h.uploaded(t)
-			want := OutcomeRetry
-			if test.terminal {
-				want = reconcile.OutcomeFailed
-			}
-			if run.Outcome != want || run.Stage != "provenance" || h.ledger(t).Outcome != want || len(h.github.unexpected) != 0 {
-				t.Errorf("uploaded run %+v, GitHub calls %q", run, h.github.unexpected)
-			}
-			if len(h.gatus.received) != 1 || h.gatus.received[0].Get("success") != "false" || !strings.Contains(h.gatus.received[0].Get("error"), test.want) {
-				t.Errorf("heartbeats %v", h.gatus.received)
-			}
-			decision, err := h.applier.Pending(context.Background())
-			if err != nil || decision.Run == test.terminal {
-				t.Errorf("after a %s gate failure pending decided %+v, %v", map[bool]string{true: "terminal", false: "transient"}[test.terminal], decision, err)
-			}
-		})
-	}
-}
-
-func TestGateOutagesRetryABoundedNumberOfTimes(t *testing.T) {
-	t.Parallel()
-	h := newApplyHarness(t)
-	h.gate = func(t *testing.T, call engineCall) (int, string) {
-		return 1, fmt.Sprintf(`{"base":%q,"revision":%q,"error":"unverified commits: deploy: source unavailable: HTTP 503","unavailable":true}`, h.applied, h.tip)
-	}
-	now := time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC)
-	for attempt := 1; attempt <= gateOutageRetries+1; attempt++ {
-		h.reset(t)
-		h.applier.Now = func() time.Time { return now }
-		if err := h.applier.Apply(context.Background()); err == nil {
-			t.Fatalf("attempt %d succeeded", attempt)
-		}
-		ledger := h.ledger(t)
-		want := OutcomeRetry
-		if attempt > gateOutageRetries {
-			want = reconcile.OutcomeFailed
-		}
-		if ledger.Outcome != want || ledger.Attempts != attempt && want == OutcomeRetry {
-			t.Fatalf("attempt %d left %+v, want %s", attempt, ledger, want)
-		}
-		if h.index(t, "go ") >= 0 {
-			t.Fatalf("attempt %d built after an unverified gate: %q", attempt, h.commands)
-		}
-		now = ledger.RetryAt
-		if want == reconcile.OutcomeFailed {
-			decision, err := h.applier.Pending(context.Background())
-			if err != nil || decision.Run {
-				t.Fatalf("a settled outage still retries: %+v, %v", decision, err)
-			}
-		}
-	}
-}
-
 func TestTransientFailuresRetryAndDeterministicFailuresWait(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
@@ -721,14 +607,7 @@ func TestTransientFailuresRetryAndDeterministicFailuresWait(t *testing.T) {
 				return process.Result{}, nil
 			}
 		}},
-		{name: "gate tool download", stage: "provenance", prepare: func(h *applyHarness) {
-			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) {
-				if name == "gate-tools" {
-					return process.Result{ExitCode: 1}, errors.New("download cosign: 503")
-				}
-				return process.Result{}, nil
-			}
-		}},
+		{name: "applied revision unreadable", stage: "state", prepare: func(h *applyHarness) { h.bucket.deny(true) }},
 		{name: "PyPI down", stage: "tools", prepare: func(h *applyHarness) {
 			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) {
 				if name == "uv" {
@@ -810,6 +689,7 @@ func TestTransientFailuresRetryAndDeterministicFailuresWait(t *testing.T) {
 			h.applier.Now = func() time.Time { return time.Date(2026, 9, 26, 3, 0, 1, 0, time.UTC) }
 			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) { return process.Result{}, nil }
 			h.github.failMint = false
+			h.bucket.deny(false)
 			h.credentials = applyCredentialValues(t)
 			h.writeCredentials(t)
 			h.engine = func(t *testing.T, call engineCall) (int, string) {
@@ -917,7 +797,7 @@ func TestPushIgnoredCommitsAreSkippedOnlyAfterASettledAncestor(t *testing.T) {
 		if err := h.applier.Apply(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if h.index(t, "supervisor ") >= 0 || h.index(t, "go ") >= 0 || len(h.github.unexpected) != 0 || len(h.gatus.received) != 0 || len(h.bucket.puts) != 0 {
+		if h.index(t, "go ") >= 0 || len(h.github.unexpected) != 0 || len(h.gatus.received) != 0 || len(h.bucket.puts) != 0 {
 			t.Fatalf("a push-ignored commit ran %q", h.commands)
 		}
 		if ledger := h.ledger(t); ledger.Revision != documented || ledger.Outcome != OutcomeApplied {
@@ -967,24 +847,22 @@ func TestPushIgnoredCommitsAreSkippedOnlyAfterASettledAncestor(t *testing.T) {
 	})
 }
 
-func TestReadinessReportsTheLedgerAndExpiringCredentialsDaily(t *testing.T) {
+func TestReadinessReportsTheLedgerAndStateAccessDaily(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
-		name       string
-		expiration string
-		outcome    string
-		want       url.Values
+		name    string
+		denied  bool
+		outcome string
+		want    url.Values
 	}{
-		{name: "ready", expiration: "2027-09-26 12:00:00 UTC", outcome: OutcomeApplied, want: url.Values{"success": {"true"}}},
-		{name: "offset expiry", expiration: "2027-09-26 12:00:00 +0200", outcome: OutcomeApplied, want: url.Values{"success": {"true"}}},
-		{name: "expiring token", expiration: "2026-10-10 12:00:00 UTC", outcome: OutcomeApplied, want: url.Values{"success": {"false"}, "error": {"provenance token: expires 2026-10-10"}}},
-		{name: "token without expiry", outcome: OutcomeApplied, want: url.Values{"success": {"true"}}},
-		{name: "failed tip", expiration: "2027-09-26 12:00:00 UTC", outcome: reconcile.OutcomeFailed, want: url.Values{"success": {"false"}, "error": {"reconciliation failed"}}},
+		{name: "ready", outcome: OutcomeApplied, want: url.Values{"success": {"true"}}},
+		{name: "state unreadable", denied: true, outcome: OutcomeApplied, want: url.Values{"success": {"false"}, "error": {"state bucket: "}}},
+		{name: "failed tip", outcome: reconcile.OutcomeFailed, want: url.Values{"success": {"false"}, "error": {"reconciliation failed"}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			h := newApplyHarness(t)
-			h.github.expiration = test.expiration
+			h.bucket.deny(test.denied)
 			h.settle(t, Ledger{Revision: h.tip, Outcome: test.outcome, Failure: "reconciliation failed", Checked: h.applier.Now().Add(-readinessInterval)})
 			err := h.applier.Apply(context.Background())
 			if (err == nil) != (test.want.Get("success") == "true") {
@@ -993,7 +871,7 @@ func TestReadinessReportsTheLedgerAndExpiringCredentialsDaily(t *testing.T) {
 			if len(h.applies) != 0 || h.index(t, "go ") >= 0 || len(h.github.unexpected) != 0 {
 				t.Fatalf("readiness reconciled: %q", h.commands)
 			}
-			if !reflect.DeepEqual(h.gatus.received, []url.Values{test.want}) {
+			if len(h.gatus.received) != 1 || h.gatus.received[0].Get("success") != test.want.Get("success") || !strings.HasPrefix(h.gatus.received[0].Get("error"), test.want.Get("error")) || !test.denied && !reflect.DeepEqual(h.gatus.received[0], test.want) {
 				t.Errorf("heartbeats %v, want %v", h.gatus.received, test.want)
 			}
 			if ledger := h.ledger(t); !ledger.Checked.Equal(h.applier.Now()) || ledger.Outcome != test.outcome {
@@ -1057,7 +935,7 @@ func TestPendingNeedsNoCredentials(t *testing.T) {
 	if !slices.Equal(h.commands, []string{"git ls-remote --exit-code file://" + h.origin + " refs/heads/main"}) {
 		t.Errorf("pending ran %q", h.commands)
 	}
-	if len(h.github.minted)+h.github.rateReads+len(h.bucket.puts)+len(h.gatus.received) != 0 {
+	if len(h.github.minted)+h.bucket.reads+len(h.bucket.puts)+len(h.gatus.received) != 0 {
 		t.Error("pending reached a credentialed service")
 	}
 	if entries, err := os.ReadDir(h.applier.Config.State); err != nil || len(entries) != 0 {
@@ -1146,7 +1024,7 @@ func TestSecretsStayOnAMemoryBackedFileSystem(t *testing.T) {
 	if err := h.applier.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "is not on a memory-backed file system") {
 		t.Fatalf("apply returned %v", err)
 	}
-	if len(h.applies) != 0 || h.index(t, "supervisor ") >= 0 {
+	if len(h.applies) != 0 || h.index(t, "go ") >= 0 || h.bucket.reads != 0 {
 		t.Fatalf("ran with secrets on disk: %q", h.commands)
 	}
 	if entries, err := os.ReadDir(persistent); err != nil || len(entries) != 0 {

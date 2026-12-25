@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/provenance"
 )
 
 type memoryStore struct {
@@ -51,7 +50,6 @@ type fakeOps struct {
 	selection       Selection
 	drift           []Plan
 	plans           []Plan
-	provenance      []provenance.ProvenanceRange
 	volatile        int
 	volatileFailure error
 }
@@ -68,13 +66,6 @@ func (o *fakeOps) Select(_ context.Context, base string, full bool) (Selection, 
 	o.base = base
 	o.full = full
 	return o.selection, nil
-}
-func (o *fakeOps) Provenance(_ context.Context, checked provenance.ProvenanceRange) error {
-	o.provenance = append(o.provenance, checked)
-	if o.fail == "provenance" {
-		return cmp.Or(o.failure, errors.New("unverified commits"))
-	}
-	return nil
 }
 func (o *fakeOps) Preflight(_ context.Context, plan Plan) (Plan, error) { return plan, nil }
 func (o *fakeOps) Plan(_ context.Context, plan Plan) error {

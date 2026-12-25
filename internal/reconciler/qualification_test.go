@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,7 +37,6 @@ import (
 	"github.com/fredrir/infra/internal/dev"
 	"github.com/fredrir/infra/internal/objectstore"
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/provenance"
 	"github.com/fredrir/infra/internal/reconcile"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/klauspost/compress/zstd"
@@ -485,7 +485,6 @@ func TestReconcilerQualification(t *testing.T) {
 			KubernetesToken:       "qualification-" + randomHex(t, 8),
 			RunnerAppKey:          string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
 			PublisherAppKey:       string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})),
-			ProvenanceToken:       "ghp_" + randomHex(t, 18),
 			GatusToken:            q.token,
 		},
 	}
@@ -726,10 +725,10 @@ func TestReconcilerQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("apply run %s", applied.String())
-	if applyRun.Kind != "apply" || applyRun.Revision != q.revision || applyRun.Stage != "provenance" || applyRun.Outcome != OutcomeRetry || !strings.Contains(applyRun.Error, provenance.ErrNoProvenanceBase.Error()) {
+	if applyRun.Kind != "apply" || applyRun.Revision != q.revision || slices.Contains([]string{"credentials", "checkout", "state"}, applyRun.Stage) || !slices.Contains([]string{OutcomeRetry, reconcile.OutcomeFailed}, applyRun.Outcome) || applyRun.Error == "" {
 		t.Errorf("apply report %+v", applyRun)
 	}
-	if ledger, err := q.guest("sudo", "cat", "/var/lib/infra-apply/ledger.json"); err != nil || !strings.Contains(ledger, `"outcome": "retry"`) {
+	if ledger, err := q.guest("sudo", "cat", "/var/lib/infra-apply/ledger.json"); err != nil || !strings.Contains(ledger, `"outcome": "`+applyRun.Outcome+`"`) {
 		t.Errorf("apply ledger %q: %v", ledger, err)
 	}
 	if output, err := q.guest("sudo", "systemctl", "stop", "infra-reconcile-apply.timer"); err != nil {

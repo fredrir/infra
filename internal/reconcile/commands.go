@@ -16,21 +16,18 @@ import (
 	"github.com/fredrir/infra/internal/fluxartifacts"
 	"github.com/fredrir/infra/internal/kustomize"
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/provenance"
 	"github.com/google/go-github/v88/github"
 )
 
 type Commands struct {
-	Runner        process.Runner
-	Work          string
-	Retained      []string
-	RequireMain   bool
-	ProvenanceEnv []string
-	Publisher     *Publisher
-	GitHub        *github.Client
-	PullRequests  provenance.PullRequests
-	RunnerToken   string
-	kubernetes    *kubernetesState
+	Runner      process.Runner
+	Work        string
+	Retained    []string
+	RequireMain bool
+	Publisher   *Publisher
+	GitHub      *github.Client
+	RunnerToken string
+	kubernetes  *kubernetesState
 
 	repairedRunners bool
 }
@@ -302,10 +299,6 @@ func (c *Commands) currentMain(ctx context.Context, revision string) error {
 		}
 	}
 	return nil
-}
-
-func (c *Commands) Provenance(ctx context.Context, checked provenance.ProvenanceRange) error {
-	return (&provenance.Verifier{Runner: c.Runner, Work: c.Work, Env: c.ProvenanceEnv, PullRequests: c.PullRequests}).Verify(ctx, checked)
 }
 
 func (c *Commands) contains(ctx context.Context, descendant, ancestor string) (bool, error) {

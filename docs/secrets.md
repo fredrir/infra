@@ -101,17 +101,6 @@ jq -Rs 'rtrimstr("\n")' < NEW_PASSWORD | sops set --value-stdin ansible/roles/co
 
 `restic key add` and `restic key remove` replace the password that unlocks the repository master key, not the master key; replacing that requires a new repository and is only needed after a suspected compromise.
 
-## Provenance token
-
-| Name | Value |
-| --- | --- |
-| Kind | Personal access token (classic), scope `read:packages` only; GitHub Packages accepts neither fine-grained tokens nor App installation tokens outside Actions |
-| Use | `PROVENANCE_TOKEN` of the fredrir-11 gate and engine: public pull request reads, `gh attestation verify`, `cosign verify` of private GHCR deployment images |
-| Location | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["provenance-token"]` |
-| Lifetime | No expiry |
-| Alert | Gatus `reconciliation_apply` fails daily from 30 days before an expiring token's expiry |
-| Rotate | Generate a replacement with the same scope; `sops set`; `(cd ansible && ansible-playbook reconciler.yml --tags host_key,reconciler_credentials)`; confirm the next readiness check or apply; revoke the previous token |
-
 ## Credential rotation
 
 Keep the previous credential active until every consumer authenticates with the replacement; then revoke it at its issuer and confirm it is rejected. Reconciler credentials require `(cd ansible && ansible-playbook reconciler.yml --tags host_key,reconciler_credentials)`; ordinary reconciliation does not install that role.
@@ -131,7 +120,6 @@ Keep the previous credential active until every consumer authenticates with the 
 | Linode token | Operator `LINODE_TOKEN` | Cloud Manager → Profile → API Tokens; retain `linodes:read_write`, verify the managed instance and any external consumers |
 | Enrollment OAuth | Operator `TAILSCALE_ENROLL_CLIENT_ID`, `TAILSCALE_ENROLL_CLIENT_SECRET` | `auth_keys`, owner tag `tag:platform-enrollment`; replace ID and secret together, verify control, worker and volatile enrollment |
 | Policy OAuth | Operator `TAILSCALE_POLICY_CLIENT_ID`, `TAILSCALE_POLICY_CLIENT_SECRET` | `policy_file`, `devices:core:read`, `devices:posture_attributes`; replace ID and secret together, verify policy validation and device inventory |
-| Provenance PAT | Reconciler `apply.provenance-token`; operator `GHCR_PROVENANCE_PAT` | Update both copies and install reconciler credentials; verify private image provenance; [token requirements](#provenance-token) |
 | Private image reader | Operator `GHCR_READ_PACKAGES_TOKEN` | Dedicated classic `read:packages` token; verify authenticated private image preflight |
 | Package signing and AUR keys | Operator `PACKAGES_GPG_KEY`, `PACKAGES_APK_KEY`, `AUR_SSH_KEY`; `fredrir/packages` environment `publish` | Distribute replacement public signing keys before publication; verify package signatures and AUR publishing before retiring previous keys |
 

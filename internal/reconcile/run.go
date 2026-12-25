@@ -7,8 +7,6 @@ import (
 	"io"
 	"slices"
 	"time"
-
-	"github.com/fredrir/infra/internal/provenance"
 )
 
 type Plan struct {
@@ -21,7 +19,6 @@ type Plan struct {
 type Operations interface {
 	Revision(context.Context) (string, error)
 	Select(context.Context, string, bool) (Selection, error)
-	Provenance(context.Context, provenance.ProvenanceRange) error
 	Preflight(context.Context, Plan) (Plan, error)
 	Plan(context.Context, Plan) error
 	Expand(context.Context, Plan) error
@@ -42,13 +39,12 @@ const (
 )
 
 type Reconciler struct {
-	Store          Store
-	Ops            Operations
-	Host           string
-	Report         func(Status) error
-	LockWait       time.Duration
-	Log            io.Writer
-	ProvenanceBase string
+	Store    Store
+	Ops      Operations
+	Host     string
+	Report   func(Status) error
+	LockWait time.Duration
+	Log      io.Writer
 }
 
 func (r Reconciler) Apply(ctx context.Context, full bool) (err error) {
@@ -87,7 +83,7 @@ func (r Reconciler) Apply(ctx context.Context, full bool) (err error) {
 	plan := Plan{Revision: revision, Base: status.Applied, Affected: selected, Host: r.Host}
 	skip := !full && !recovery && status.Applied != "" && !selected.Tofu && !selected.Ansible && !selected.Kubernetes
 	status.Evaluated, status.Selection = revision, selected
-	status.Failure, status.HostsReusedFrom, status.HostScope, status.Provenance, status.VolatileFailure = "", "", "", nil, ""
+	status.Failure, status.HostsReusedFrom, status.HostScope, status.VolatileFailure = "", "", "", ""
 	status.Durations = map[string]float64{}
 	if !skip {
 		status.Desired = revision
@@ -129,16 +125,6 @@ func (r Reconciler) Apply(ctx context.Context, full bool) (err error) {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		return nil
-	}
-	if err = stage("provenance", func() error {
-		checked, err := provenance.NewProvenanceRange(status.Applied, r.ProvenanceBase, revision)
-		if err != nil {
-			return err
-		}
-		status.Provenance = &checked
-		return r.Ops.Provenance(ctx, checked)
-	}); err != nil {
-		return err
 	}
 	if skip {
 		if selected.ReconcilerTofu {

@@ -10,10 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fredrir/infra/internal/ci"
 	"github.com/fredrir/infra/internal/objectstore"
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/provenance"
 	"github.com/fredrir/infra/internal/reconcile"
 	"github.com/fredrir/infra/internal/reconciler"
 	"github.com/fredrir/infra/internal/terminal"
@@ -21,28 +19,23 @@ import (
 )
 
 func newReconcileCommand() *cobra.Command {
-	var root, bucket, prefix, base, report, provenanceBase, scope string
+	var root, bucket, prefix, base, report, scope string
 	var full bool
 	var wait time.Duration
 	command := &cobra.Command{Use: "reconcile", Short: "Plan, apply, and verify managed infrastructure", RunE: missingCommand}
 	command.AddCommand(newRunCommand())
-	for _, action := range []string{"plan", "apply", "verify", "status", "requirements", "provenance"} {
+	for _, action := range []string{"plan", "apply", "verify", "status", "requirements"} {
 		child := &cobra.Command{Use: action, Args: cobra.NoArgs}
 		child.Flags().StringVar(&root, "root", ".", "Source checkout")
 		child.Flags().StringVar(&bucket, "state-bucket", "llunde-pyparser-bucket", "Reconciliation state bucket")
 		child.Flags().StringVar(&prefix, "state-prefix", "reconciliation/production", "Reconciliation state prefix")
-		child.Flags().StringVar(&report, "report", "", "Status, verification or provenance outcome report path")
-		if action != "provenance" {
-			child.Flags().BoolVar(&full, "full", false, "Reconcile all systems, including external drift")
-		}
+		child.Flags().StringVar(&report, "report", "", "Status or verification outcome report path")
+		child.Flags().BoolVar(&full, "full", false, "Reconcile all systems, including external drift")
 		if action == "plan" {
 			child.Flags().StringVar(&base, "base", "", "Comparison revision")
 		}
 		if action == "apply" {
 			child.Flags().DurationVar(&wait, "wait", 0, "Wait up to this long for another reconciliation to release its lease")
-		}
-		if action == "apply" || action == "provenance" {
-			child.Flags().StringVar(&provenanceBase, "provenance-base", "", "Verify commit provenance from this revision instead of the applied one")
 		}
 		if action == "verify" {
 			child.Flags().StringVar(&scope, "scope", "", "cloud: without host access; full: also host plays in check mode")
@@ -96,19 +89,6 @@ func newReconcileCommand() *cobra.Command {
 				}
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(status)
 			}
-			token, attestations, removeCredentials, err := githubCredentials()
-			if err != nil {
-				return err
-			}
-			defer removeCredentials()
-			client, err := reconcile.GitHubClient(reconcile.GitHubAPI, token)
-			if err != nil {
-				return err
-			}
-			pullRequests := provenance.GitHubPullRequests{Client: client, Owner: "fredrir", Name: "infra"}
-			if action == "provenance" {
-				return verifyProvenance(cmd, store, &reconcile.Commands{Runner: runner, ProvenanceEnv: attestations, PullRequests: pullRequests}, provenanceBase, report)
-			}
 			if action == "requirements" {
 				status, err := store.Read(cmd.Context())
 				if err != nil {
@@ -130,7 +110,7 @@ func newReconcileCommand() *cobra.Command {
 				return err
 			}
 			defer os.RemoveAll(work)
-			ops := &reconcile.Commands{Runner: runner, Work: work, RequireMain: action == "apply", ProvenanceEnv: attestations, GitHub: client, PullRequests: pullRequests, RunnerToken: runnerToken}
+			ops := &reconcile.Commands{Runner: runner, Work: work, RequireMain: action == "apply", RunnerToken: runnerToken}
 			if action == "apply" {
 				publisher, err := reconcile.ReadPublisher(absolute)
 				if err != nil {
@@ -138,7 +118,7 @@ func newReconcileCommand() *cobra.Command {
 				}
 				publisher.PrivateKey = publisherKey
 				ops.Publisher = &publisher
-				engine := reconcile.Reconciler{Store: store, Ops: ops, Host: host, LockWait: wait, Log: cmd.ErrOrStderr(), ProvenanceBase: provenanceBase, Report: func(status reconcile.Status) error {
+				engine := reconcile.Reconciler{Store: store, Ops: ops, Host: host, LockWait: wait, Log: cmd.ErrOrStderr(), Report: func(status reconcile.Status) error {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s desired=%s applied=%s\n", status.Stage, status.Desired, status.Applied)
 					if report == "" {
 						return nil
@@ -170,41 +150,6 @@ func newReconcileCommand() *cobra.Command {
 	return command
 }
 
-func githubCredentials() (string, []string, func(), error) {
-	token := os.Getenv("PROVENANCE_TOKEN")
-	if err := os.Unsetenv("PROVENANCE_TOKEN"); err != nil || token == "" {
-		return "", nil, func() {}, err
-	}
-	directory, err := ci.RegistryConfig(cmp.Or(os.Getenv("GITHUB_ACTOR"), "provenance"), token)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	return token, []string{"GH_TOKEN=" + token, "DOCKER_CONFIG=" + directory}, func() { os.RemoveAll(directory) }, nil
-}
-
-func verifyProvenance(cmd *cobra.Command, store reconcile.S3Store, ops *reconcile.Commands, override, report string) (err error) {
-	var checked provenance.ProvenanceRange
-	defer func() {
-		outcome := provenance.NewProvenanceOutcome(checked, err)
-		err = errors.Join(err, json.NewEncoder(cmd.OutOrStdout()).Encode(outcome))
-		if report != "" {
-			err = errors.Join(err, writeReport(report, outcome))
-		}
-	}()
-	status, err := store.Read(cmd.Context())
-	if err != nil {
-		return err
-	}
-	revision, err := ops.Revision(cmd.Context())
-	if err != nil {
-		return err
-	}
-	if checked, err = provenance.NewProvenanceRange(status.Applied, override, revision); err != nil {
-		return err
-	}
-	return ops.Provenance(cmd.Context(), checked)
-}
-
 var ErrNothingPending = errors.New("nothing to reconcile")
 
 type conditionFailure struct{ error }
@@ -222,7 +167,7 @@ func newRunCommand() *cobra.Command {
 		}
 		return reconciler.Supervisor{Config: loaded, Credentials: credentials, Identity: identity, Log: cmd.OutOrStdout()}.Verify(cmd.Context())
 	}}
-	apply := &cobra.Command{Use: "apply", Short: "Gate and apply the main tip, and report to GitHub, S3 and Gatus", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	apply := &cobra.Command{Use: "apply", Short: "Apply the main tip, and report to GitHub, S3 and Gatus", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		loaded, err := reconciler.LoadApplyConfig(config)
 		if err != nil {
 			return err

@@ -3,7 +3,7 @@
 | Stage | Requirement | Action |
 | --- | --- | --- |
 | Source | Reviewed, owner-signed changes; relevant local checks pass | Push to `main` |
-| Reconciliation | Hosted checks and images pass; provenance and apply gates pass | `fredrir-11` reconciles `main` and publishes `production`; [runbook](runbook.md#reconciler-host) |
+| Reconciliation | Hosted checks and images pass; validation and the apply plan pass | `fredrir-11` reconciles `main` and publishes `production`; [runbook](runbook.md#reconciler-host) |
 | CLI release | Source belongs to `main`; protected, signed `infra-v*` tag | Publish four platform binaries through `cli-release.yml` |
 | Binary trust | Hosted provenance binds the asset to the expected workflow, source and tag; SHA-256 matches | Verify before installation; retain a verified recovery copy until qualification completes |
 | CLI pin | Verified tag, revision, Linux amd64 SHA-256 and matching input digest | Update [`build/cli-release.json`](../build/cli-release.json); use the [input producer](../.github/actions/cli-inputs/action.yml) |

@@ -34,7 +34,7 @@ Etcd recovery requires the snapshot's matching K3s version and server token. App
 | Stage | Entry point | Result |
 | --- | --- | --- |
 | Pull request | `infra ci prepare-validation`, `infra ci validate`, `infra reconcile plan --base BASE_SHA` | Affected declarations, OpenTofu tests, expansion and final-state plans, Flux rendering, Ansible task lists |
-| Merge to `main` | `infra-reconcile-apply.timer` on `fredrir-11` → `infra reconcile run apply` → `infra reconcile apply` | Within 30 s of the push: gate, then a fresh plan for the exact checkout, gated on OpenTofu tests; apply against the last successful revision; [apply supervisor](#reconciler-host) |
+| Merge to `main` | `infra-reconcile-apply.timer` on `fredrir-11` → `infra reconcile run apply` → `infra reconcile apply` | Within 30 s of the push: a fresh plan for the exact checkout, gated on OpenTofu tests; apply against the last successful revision; [apply supervisor](#reconciler-host) |
 | Hourly verification | `infra-reconcile-verify.timer` on `fredrir-11` → `infra reconcile verify --scope=full` of `production` | Read-only verification and check-mode comparison of OpenTofu and each host playbook; differences outside `rulesets` request one capped full reconciliation of `main` |
 | On-demand verification | `ssh root@fredrir-11 systemctl start infra-reconcile-verify.service` | The hourly verification on demand |
 | On-demand reconciliation | `ssh root@fredrir-11 'infra reconcile run request --full && systemctl start infra-reconcile-apply.service'` | A full apply of the `main` tip |
@@ -73,23 +73,7 @@ Etcd recovery requires the snapshot's matching K3s version and server token. App
 | Lease wait | `infra reconcile apply --wait DURATION`; default fails fast; the fredrir-11 supervisor waits 11 minutes to outlast an abandoned lease |
 | Run deadline / supervisor deadline | 90 minutes / 2 hours after the host lock |
 | Exit codes | 0 success; 75 retry: lease held (`apply`, `verify`), or `main` advanced beyond root Markdown, `docs/**/*.md` and `build/evidence/*.json`; 1 failure |
-| Provenance gate | Before any checkout tooling runs, including drift verification, each commit after the applied revision is SSH-signed by a key in `keys/admin_keys` at the applied revision, is a deployment, belongs to a reviewed merge, or is named by a later owner-signed `Provenance-Acknowledged: SHA` trailer |
-| Deployment commit | Reproduces the `infra ci deploy` rewrite of its parent byte for byte, and its image digest is attested for the receipt's revision, run and attempt by the mapped repository's approved `build-image.yml` revision |
-| Reviewed merge | A pull request merged into `main` whose head was approved before the merge by a person other than its author who is a `@user` owner of every landed path in `.github/CODEOWNERS` at the applied revision |
-| Reviewed merge commits | Merge or squash commit: signed by `keys/github-web-flow.asc` at the applied revision; a merge commit also covers the pull request's commits. Rebase merge: unsigned; the linear chain ending at its merge commit is as long as the pull request's non-merge, non-empty commits |
-| Reviewed merge content | The landed tree equals `merge-tree` of the approved head onto the commit below the merge, squash or rebased chain; the head is fetched by SHA when absent |
-| Automated merge | A pull request by `renovate[bot]` or `octo-sts[bot]` merged without an owner approval is admitted when every check run on its head completed before the merge without failure, `reconcile / plan` succeeded, and its content is one of: commits by Renovate and the `dependencies.yml` synchronization whose diff changes only 64-hex digests of tagged image references in existing files; the `ci channel prepare` rewrite reproduced byte for byte for a release tag that points at the promoted revision on `main` |
-| Bot pull requests | Renovate edits only `dependencies.json`; `dependencies.yml` runs `infra deps sync` from `main` on the pull request and commits the consumers as `octo-sts[bot]`. Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else still need an owner approval before merging, or a `Provenance-Acknowledged` trailer afterwards |
-| Reviewed merge failures | Any API, fetch or merge failure leaves the commit unverified; outages are reported as `unavailable`; owner-authored pull requests have no approval and need an acknowledgement or an owner-signed push |
-| Attestation tools | `gh attestation verify` for public repositories, `cosign verify` for private ones; both on `PATH` |
-| Attestation credentials | `PROVENANCE_TOKEN`, a GitHub token with `packages: read` and `pull-requests: read`; unset uses the ambient `gh` login and Docker configuration; removed from the environment before any child process; also reads pull requests and, during verification, rulesets, anonymously when unset |
-| Owner-signed | Authenticates the owner's workstation key: any process on that workstation can sign; the gate blocks remote writers (Octo STS, stolen deploy tokens, other machines), not a compromised workstation |
-| Provenance base | Applied revision; none or not an ancestor refuses; `--provenance-base SHA` overrides and must precede `HEAD`; base, revision and override are recorded in `status.json` |
-| Standalone gate | `infra reconcile provenance [--provenance-base SHA] [--report PATH]`; reads the applied revision without the lease |
-| Reconciler gate | The fredrir-11 apply supervisor is the release pinned in `build/cli-release.json` and runs `infra reconcile provenance` itself before building the checkout |
-| CI gate | The `Verify commit provenance` step of the hosted `verify` job in `reconcile-job.yml` runs a release CLI pinned in that workflow before any composite action, checkout-built CLI or checkout tooling; workflow files need the `workflows` permission, which Octo STS lacks |
-| CI gate release | `GATE_RELEASE` and `GATE_SHA256` in `reconcile-job.yml`; a changed pin is a workflow change |
-| Workstation apply | Run `infra reconcile provenance` with an installed release CLI before building or running anything from the checkout; a CLI built from an unverified checkout can skip its own gate |
+| Bot pull requests | Renovate edits only `dependencies.json`; `dependencies.yml` runs `infra deps sync` from `main` on the pull request and commits the consumers as `octo-sts[bot]`. Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else wait for the owner to merge them |
 | OpenTofu locking | S3 lockfile retained; acquisition timeout 5 minutes |
 | Failed verification | Old routes retained; applied revision unchanged |
 | Failed retirement | Applied revision unchanged; the next attempt reads actual OpenTofu state |
@@ -98,7 +82,6 @@ Etcd recovery requires the snapshot's matching K3s version and server token. App
 | Fork pull requests | Declaration validation only; live-plan check fails until changes are on a trusted repository branch |
 
 ```sh
-infra reconcile provenance
 go build -o .infra/bin/infra ./cmd/infra
 .infra/bin/infra reconcile plan --base BASE_SHA
 publisher_key() { key="$(mktemp)" && sops decrypt --extract '["apply"]["publisher-app-key"]' ansible/roles/reconciler/files/credentials.sops.yaml > "$key" && printf '%s\n' "$key"; }
@@ -114,7 +97,7 @@ PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile app
 | --- | --- |
 | Identity | GitHub App `fredrir-infra-publisher`: `contents: write`, `metadata: read`; `fredrir/infra` only; no webhook; App and installation IDs in `build/publisher.json` |
 | Private key | `ansible/roles/reconciler/files/credentials.sops.yaml` `["apply"]["publisher-app-key"]`; never in a process environment |
-| Key delivery | `PUBLISHER_APP_PRIVATE_KEY_FILE`: a regular file readable only by its owner; the CLI reads and deletes it before any child process; `apply` fails without it; the fredrir-11 supervisor writes it `0600` in the run's tmpfs secrets directory for the engine only, never for the gate or verification, and removes it after the run |
+| Key delivery | `PUBLISHER_APP_PRIVATE_KEY_FILE`: a regular file readable only by its owner; the CLI reads and deletes it before any child process; `apply` fails without it; the fredrir-11 supervisor writes it `0600` in the run's tmpfs secrets directory for the engine only, never for verification, and removes it after the run |
 | Key rotation | Generate a key in the App settings; `jq -Rs . < NEW_KEY.pem \| sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml '["apply"]["publisher-app-key"]'`; `ansible-playbook ansible/reconciler.yml`; after the next apply, delete the previous key |
 | Token | Minted after the `main` checks; repository `infra`, `contents: write`; revoked after the push |
 | Push | `git push --no-verify https://github.com/fredrir/infra.git REVISION:refs/heads/production`; never forced; exit 128 retried twice after 2 s and 4 s, a rejection never; token only in the push child's environment through an inline credential helper; never argv, `.git/config` or logs; global, system and other helper configuration ignored; `GIT_TRACE*` and `GIT_CURL_VERBOSE` removed, `GIT_TRACE_REDACT=1`; `::add-mask::` under GitHub Actions |
@@ -200,9 +183,8 @@ gh secret set PLATFORM_MAIL_RECIPIENT --env infrastructure-plan
 | Newer merge supersedes a queued run | Reconcile current `main`; runs superseded by reconciled changes cannot publish; a retry fails unless a newer push run has yet to complete its apply |
 | On-demand or hourly verification supersedes a run queued in the `infrastructure-production` concurrency group | When the superseded run carried deploying changes, the superseding hourly verification, or the next hourly one after an on-demand verification, reports the unapplied revision and dispatches a full reconciliation; dispatch `verify=true` when no apply is queued |
 | Failed apply or verification | Rerun the workflow or run `infra reconcile apply --full` from a clean current `main` checkout |
-| Unverified commits | Revert unwanted changes; push an owner-signed commit with one `Provenance-Acknowledged: SHA` trailer per listed commit |
 | Published revision not on `main` | Publisher fast-forward to a commit off `main`: rotate the publisher key first. `main` force-pushed by a `main` bypass actor (repository admin role, Octo STS `801323`): no key rotation. Either way, rewind as below |
-| Rewinding `production` | `production-history` has no bypass, so nobody can force-push `production` while it is enforced; an administrator disables both rulesets, force-pushes the fork point with `main`, re-enables both, and applies from that base |
+| Rewinding `production` | `production-history` has no bypass, so nobody can force-push `production` while it is enforced; an administrator disables both rulesets, force-pushes the fork point with `main`, re-enables both, and runs a full apply |
 | Ruleset differences | Rerun `infra dev qualify publishing`; it restores the declared rulesets |
 | Process terminated without lock cleanup | Hourly verification reports the held lock until its recorded expiry, then the incomplete reconciliation as a difference |
 | Remaining OpenTofu drift | Inspect the final plan; nonzero drift keeps the run failed |
@@ -217,7 +199,7 @@ gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production)" -f enfo
 git push --force origin "$base:refs/heads/production"
 gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production)" -f enforcement=active
 gh api --method PUT "repos/fredrir/infra/rulesets/$(ruleset production-history)" -f enforcement=active
-PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile apply --full --provenance-base "$base"
+PUBLISHER_APP_PRIVATE_KEY_FILE="$(publisher_key)" .infra/bin/infra reconcile apply --full
 ```
 
 Do not remove an active reconciliation or OpenTofu lock while its writer is running.
@@ -315,11 +297,11 @@ ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
 | Apply timer | `infra-reconcile-apply.timer`: `OnCalendar=*:*:0/30`, `AccuracySec=1s`, no catch-up; a tick while the service runs is dropped |
 | Apply service | `infra-reconcile-apply.service`: oneshot as `infra-apply` in group `infra-reconcile`; `ExecCondition` `run pending` without credentials, then a root `ExecStartPre` decrypts only `apply`; state `/var/lib/infra-apply`; cache `/var/cache/infra-apply`; the verify unit's sandbox and no other writable path; `TimeoutStartSec=225min` covers a 100-minute lock wait, the 2-hour deadline and the 2-minute finish |
 | Supervisor | `/usr/local/bin/infra` from `build/cli-release.json` |
-| Run | Fresh clone of `production`, the revision the provenance gate admitted and the publisher App published, never `main`; a `production` revision that is not an ancestor of `main`, or a failed `main` fetch, stops the run before any build, and the former is reported as a `revision` difference; `go build` with the Go version in `build/toolchain.json`; `infra ci install-tools flux gh kubectl tofu`; observer App token for the runner repositories, revoked after the run; `infra reconcile verify --scope=<scope>` with `scope` from `verify.json`, `full` in the role |
+| Run | Fresh clone of `production`, the revision the publisher App published after the last successful apply, never `main`; a `production` revision that is not an ancestor of `main`, or a failed `main` fetch, stops the run before any build, and the former is reported as a `revision` difference; `go build` with the Go version in `build/toolchain.json`; `infra ci install-tools flux gh kubectl tofu`; observer App token for the runner repositories, revoked after the run; `infra reconcile verify --scope=<scope>` with `scope` from `verify.json`, `full` in the role |
 | Full scope | `uv` and `uv sync --frozen --group ci` into the run's `venv`; tailnet host addresses; `ANSIBLE_SSH_EXTRA_ARGS=-F <run SSH configuration>` |
 | Run SSH configuration | `Host *`: `IdentityFile` = `--ssh-identity` in place, `IdentitiesOnly yes`, `UserKnownHostsFile` = `known_hosts`, `GlobalKnownHostsFile /dev/null`, `StrictHostKeyChecking yes`, `UpdateHostKeys no`, `ForwardAgent no`, `BatchMode yes`; `-F` also reaches `ProxyJump` children; inventory `ansible_ssh_common_args` (`HostKeyAlias`, `ProxyJump`) still apply; OpenSSH reads `~/.ssh` from the passwd home, never `$HOME` |
 | Host access check | `check.yml` job `host-access`, outside the check budget, when `//internal/reconciler:reconciler_test` is affected: `uv sync --frozen --group ci`, OpenSSH server, then `INFRA_HOST_ACCESS_TEST=required bazel run @rules_go//go -- test ./internal/reconciler/ -run '^TestHostAccessReachesHostsThroughARealSSHHopAndProxyJump$'`; mitogen reaches an unprivileged `sshd` directly and through `ProxyJump` with `HOME` unlike the passwd home; when `//internal/reconcile:reconcile_test` is affected, `TestFleetPlaybooksNeverListADeclaredReconciler` runs with the same Ansible environment, which the Bazel sandbox lacks; `required` turns a missing prerequisite into a failure |
-| Secrets on tmpfs | Kubeconfig, SSH configuration, publisher key and the gate's and engine's `TMPDIR` live in a `secrets-*` directory next to the credentials file (the unit's `RuntimeDirectory`), removed after the run; a run refuses a directory that is not tmpfs or ramfs |
+| Secrets on tmpfs | Kubeconfig, SSH configuration, publisher key and the engine's `TMPDIR` live in a `secrets-*` directory next to the credentials file (the unit's `RuntimeDirectory`), removed after the run; a run refuses a directory that is not tmpfs or ramfs |
 | Shared directory | `/var/lib/infra-reconcile`: `root:infra-reconcile` `0750`; `lock` (`0640`, created by the role, only opened); `repairs/` (`infra-verify`, `2750`); `requests/` (`root`, `2750`) |
 | Host lock | `/var/lib/infra-reconcile/lock`: reconciler units never run together; a unit waits for the running one |
 | Repair request | Differences outside `rulesets` write `repairs/repair.json` naming the `main` tip the run fetched; a verification that matches or differs only in `rulesets` withdraws it |
@@ -337,16 +319,15 @@ ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
 | Apply supervisor | Value |
 | --- | --- |
 | Commands | `infra reconcile run pending`: credential-free `ExecCondition`; exit 0 with work, 1 silently without, 255 when it cannot decide (broken configuration or ledger, `main` unreadable without other work); a new invalid request is work, which the apply quarantines; `run apply --credentials FILE --ssh-identity FILE`; `run request [--full]`, as root, queues an apply of the `main` tip in `requests/apply.json` |
-| Configuration | `apply.json`: `verify.json`'s site settings with `heartbeat: reconciliation_apply`, required `known_hosts`, and the `runner` App, whose API also reports the provenance token's expiry |
+| Configuration | `apply.json`: `verify.json`'s site settings with `heartbeat: reconciliation_apply`, required `known_hosts` and the `runner` App |
 | Decision | New `main` tip; an unsettled attempt (`running` after a crash, `retry`, `deferred`, `superseded`) once its retry time passes, keeping its `--full` and repair; a newer `requests/apply.json`; a newer `repairs/repair.json` naming the current tip, at most once per revision every 6 hours and never after a failed repair of it; requests older than 24 hours are ignored; otherwise a readiness check every 24 hours |
 | Invalid requests | Malformed, misplaced, linked, or `requested_at` more than 5 minutes ahead: quarantined by content fingerprint in the ledger, logged to the journal and reported once as a failing `reconciliation_apply` heartbeat; replaced content is read again. Recovery: fix or remove the file |
 | Ledger | `<state>/ledger.json`: attempted `main` tip, outcome, failure, `--full` and repair intent, attempts and retry time, consumed request times, last settled repair, last check; written as `running` before a run; runs live under `<state>/runs`, emptied before and after each run |
-| Push-ignored commits | Only root Markdown, `docs/**/*.md` or `build/evidence/*.json` since a settled tip that is an ancestor: recorded without a gate, build or report; a failure keeps naming its revision |
-| Gate | The supervisor's own `infra reconcile provenance` with its pinned `gh` and `cosign`, before any checkout build; `PROVENANCE_TOKEN` and state credentials only; the report marks a rejection `unavailable` when every unverified commit failed on an outage (GitHub API 5xx or 429, rate limits, network errors, attestation or registry 5xx, a failed head fetch) |
-| Engine | Built from the gated checkout; `ci prepare-validation` and `ci validate` against the applied revision; `reconcile requirements`; `reconcile apply --wait=11m [--full]` with the publisher key as a consumed `0600` file, the provenance token and `INFRA_RECONCILE_TAILNET=true`; the run SSH configuration always; the runner App token (`administration: write`) only when requirements select Ansible or tooling |
-| Outcomes | `applied`, `evaluated`; exit 75 is `superseded` when `main` moved and `deferred` otherwise; `failed` (gate rejection, `ci validate`, engine exit ≥ 1) waits for a new tip, repair or request; an `unavailable` gate rejection retries three times before it counts as `failed`; `retry` (checkout, gate tools or unreadable state, build, tools, `uv`, `ci prepare-validation`, requirements, token minting, credentials, a killed engine) reruns on the next tick, then after 1, 2, 4, 8, 16 and 30 minutes |
+| Push-ignored commits | Only root Markdown, `docs/**/*.md` or `build/evidence/*.json` since a settled tip that is an ancestor: recorded without a build or report; a failure keeps naming its revision |
+| Engine | Built from the `main` checkout; `ci prepare-validation` and `ci validate` against the applied revision in `status.json`; `reconcile requirements`; `reconcile apply --wait=11m [--full]` with the publisher key as a consumed `0600` file and `INFRA_RECONCILE_TAILNET=true`; the run SSH configuration always; the runner App token (`administration: write`) only when requirements select Ansible or tooling |
+| Outcomes | `applied`, `evaluated`; exit 75 is `superseded` when `main` moved and `deferred` otherwise; `failed` (`ci validate`, engine exit ≥ 1) waits for a new tip, repair or request; `retry` (checkout, unreadable state, build, tools, `uv`, `ci prepare-validation`, requirements, token minting, credentials, a killed engine) reruns on the next tick, then after 1, 2, 4, 8, 16 and 30 minutes |
 | Reports | `s3://llunde-pyparser-bucket/reconciliation/production/runs/<utc>-apply-<rev12>/`: `report.json`, `log.txt.zst`; `production` names the last published revision; no GitHub status or Check Run; the publisher App key reaches only the engine |
-| Heartbeat | Gatus `reconciliation_apply` after `applied`, `evaluated`, `failed`, `retry` and readiness checks: failure for a failed or retrying tip, an unreadable state bucket, or a provenance token expiring within 30 days |
+| Heartbeat | Gatus `reconciliation_apply` after `applied`, `evaluated`, `failed`, `retry` and readiness checks: failure for a failed or retrying tip or an unreadable state bucket |
 
 | Apply credential | Source |
 | --- | --- |
@@ -357,7 +338,6 @@ ansible-playbook -i "$inventory" ansible/tailscale-bootstrap.yml \
 | `kubernetes-token` | `flux-system/infrastructure-apply-token` |
 | `runner-app-key` | Runner App private key |
 | `publisher-app-key` | [Publisher App](#publishing) private key |
-| `provenance-token` | [Provenance token](secrets.md#provenance-token) |
 | `gatus-token` | Equal to `GATUS_TOKEN_RECONCILIATION_APPLY` in `ansible/roles/gatus/files/secrets.sops.yaml` |
 
 | Verify credential | Source |
@@ -405,7 +385,7 @@ The apply qualification runs one real full apply inside `infra-reconcile-apply.s
 | --- | --- | --- |
 | 1. Hold the timer | `systemctl stop infra-reconcile-apply.timer`; `systemctl is-active infra-reconcile-apply.service` | `inactive`; `infra reconcile status` on a workstation shows no running stage |
 | 2. Queue | `infra reconcile run request --full` | `/var/lib/infra-reconcile/requests/apply.json` names the `main` tip |
-| 3. Start | `systemctl start --no-block infra-reconcile-apply.service`; `journalctl -fu infra-reconcile-apply.service` | `Reconciling main at REVISION`, the gate, the checkout build and `reconcile apply --full`; no credential values |
+| 3. Start | `systemctl start --no-block infra-reconcile-apply.service`; `journalctl -fu infra-reconcile-apply.service` | `Reconciling main at REVISION`, the checkout build and `reconcile apply --full`; no credential values |
 | 4. Watch temporary space | Every minute: `df -h /run`; `systemctl show -P MemoryCurrent infra-reconcile-apply.service` | `/run` below 80 % and memory below `MemoryHigh`; no `Permission denied` from an executable under `/run`, no `No space left on device`, no `oom-kill` |
 | 5. Outcome | `jq '{revision, outcome, failure}' /var/lib/infra-apply/ledger.json`; `infra reconcile status` on a workstation | `applied` at the tip; `stage == complete`; `desired_revision == applied_revision` |
 | 6. Evidence | Journal `Consumed ... memory peak`; `git ls-remote https://github.com/fredrir/infra.git refs/heads/production`; `aws s3 ls s3://llunde-pyparser-bucket/reconciliation/production/runs/ \| grep apply`; Gatus `reconciliation_apply` | Peak below 5 GB; `production` at the tip; `report.json` with `full: true` and `log.txt.zst`; a successful heartbeat |

@@ -27,13 +27,12 @@ const (
 	ObserverAppKey        = "observer-app-key"
 	RunnerAppKey          = "runner-app-key"
 	PublisherAppKey       = "publisher-app-key"
-	ProvenanceToken       = "provenance-token"
 	GatusToken            = "gatus-token"
 )
 
 var (
 	VerifyCredentials = []string{AWSAccessKeyID, AWSSecretAccessKey, CloudflareAPIToken, HcloudToken, PlatformMailRecipient, KubernetesToken, ObserverAppKey, GatusToken}
-	ApplyCredentials  = []string{AWSAccessKeyID, AWSSecretAccessKey, CloudflareAPIToken, HcloudToken, PlatformMailRecipient, KubernetesToken, RunnerAppKey, PublisherAppKey, ProvenanceToken, GatusToken}
+	ApplyCredentials  = []string{AWSAccessKeyID, AWSSecretAccessKey, CloudflareAPIToken, HcloudToken, PlatformMailRecipient, KubernetesToken, RunnerAppKey, PublisherAppKey, GatusToken}
 	privateKeys       = []string{ObserverAppKey, RunnerAppKey, PublisherAppKey}
 )
 

@@ -18,27 +18,20 @@ import (
 	"github.com/fredrir/infra/internal/objectstore"
 	"github.com/fredrir/infra/internal/platformops"
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/provenance"
 	"github.com/fredrir/infra/internal/reconcile"
 )
 
 const (
-	applyDeadline     = 2 * time.Hour
-	leaseWait         = "11m"
-	tokenExpiryAlert  = 30 * 24 * time.Hour
-	gateOutageRetries = 3
+	applyDeadline = 2 * time.Hour
+	leaseWait     = "11m"
 )
 
-var (
-	applyTools = []string{"flux", "gh", "kubectl", "tofu", "helm", "actionlint", "uv", "cosign"}
-	gateTools  = []string{"gh", "cosign"}
-)
+var applyTools = []string{"flux", "gh", "kubectl", "tofu", "helm", "actionlint", "uv", "cosign"}
 
 type Applier struct {
 	Config      ApplyConfig
 	Credentials string
 	Identity    string
-	Self        string
 	Execute     func(context.Context, process.Options) (process.Result, error)
 	HTTP        *http.Client
 	Now         func() time.Time
@@ -135,7 +128,7 @@ func (a Applier) Apply(ctx context.Context) error {
 	if credentialErr != nil {
 		failure = &stageFailure{stage: "credentials", err: credentialErr}
 	} else {
-		ignored, failure = a.reconcile(ctx, credentials, decision, ledger, started.Attempts, run, log)
+		ignored, failure = a.reconcile(ctx, credentials, decision, ledger, run, log)
 	}
 	if ignored {
 		ledger.Revision, ledger.Checked, ledger.Consumed = run.Revision, a.now(), decision.Consumed
@@ -152,7 +145,7 @@ func (a Applier) Apply(ctx context.Context) error {
 	return errors.Join(quarantined, a.finish(ctx, credentials, started, run, log))
 }
 
-func (a Applier) reconcile(ctx context.Context, credentials Credentials, decision Decision, ledger Ledger, attempt int, run *applyRun, log *runLog) (bool, *stageFailure) {
+func (a Applier) reconcile(ctx context.Context, credentials Credentials, decision Decision, ledger Ledger, run *applyRun, log *runLog) (bool, *stageFailure) {
 	transient := func(stage string, err error) (bool, *stageFailure) {
 		return false, &stageFailure{stage: stage, err: err}
 	}
@@ -182,17 +175,11 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 		}
 	}
 	fmt.Fprintf(log, "Reconciling %s at %s\n", reviewedBranch, revision)
-	base, err := a.gate(ctx, current, credentials, run)
+	recorded, err := a.state(credentials).Read(ctx)
 	if err != nil {
-		var rejected rejection
-		switch {
-		case !errors.As(err, &rejected):
-			return transient("provenance", err)
-		case rejected.unavailable && attempt <= gateOutageRetries:
-			return transient("provenance", err)
-		}
-		return terminal("provenance", err)
+		return transient("state", err)
 	}
+	base := recorded.Applied
 	engine := filepath.Join(work, "infra")
 	if err := commands.buildEngine(ctx, work, a.Config.Cache, source, engine); err != nil {
 		return transient("build", err)
@@ -250,7 +237,7 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 	if decision.Full {
 		arguments = append(arguments, "--full")
 	}
-	environment = append(append(append(credentials.engineEnvironment(a.Config.Site, kubeconfig, token), environment...), current.secretEnvironment()...), "PUBLISHER_APP_PRIVATE_KEY_FILE="+key, "PROVENANCE_TOKEN="+credentials[ProvenanceToken], "INFRA_RECONCILE_TAILNET=true", "TF_PLUGIN_CACHE_DIR="+plugins)
+	environment = append(append(append(credentials.engineEnvironment(a.Config.Site, kubeconfig, token), environment...), current.secretEnvironment()...), "PUBLISHER_APP_PRIVATE_KEY_FILE="+key, "INFRA_RECONCILE_TAILNET=true", "TF_PLUGIN_CACHE_DIR="+plugins)
 	result, applyErr := commands.run(ctx, source, environment, engine, arguments...)
 	if data, err := os.ReadFile(status); err == nil && json.Valid(data) {
 		run.Status = data
@@ -292,72 +279,14 @@ func (a Applier) hostsSelected(ctx context.Context, commands executor, engine, s
 	return selection.Ansible || selection.Tooling, nil
 }
 
-type rejection struct {
-	error
-	unavailable bool
-}
-
-func (a Applier) gate(ctx context.Context, current session, credentials Credentials, run *applyRun) (string, error) {
-	self := a.Self
-	if self == "" {
-		executable, err := os.Executable()
-		if err != nil {
-			return "", err
-		}
-		self = executable
-	}
-	tools := filepath.Join(current.work, "gate", "tools")
-	gate := executor{execute: a.Execute, env: append([]string{"PATH=" + tools + ":/usr/local/bin:/usr/bin:/bin", "HOME=" + current.home, "LANG=C.UTF-8"}, hardenedGit...), log: current.commands.log}
-	if _, err := gate.run(ctx, current.work, []string{"INFRA_TOOL_CACHE=" + tools, "INFRA_TOOL_DOWNLOADS=" + filepath.Join(a.Config.Cache, "gate-tools")}, self, append([]string{"ci", "install-tools", "--temporary", current.work}, gateTools...)...); err != nil {
-		return "", fmt.Errorf("install gate tools: %w", err)
-	}
-	report := filepath.Join(current.work, "provenance.json")
-	environment := append(append(credentials.stateEnvironment(a.Config.Site), current.secretEnvironment()...), "PROVENANCE_TOKEN="+credentials[ProvenanceToken])
-	_, gateErr := gate.run(ctx, current.source, environment, self, "reconcile", "provenance", "--root="+current.source, "--state-bucket="+a.Config.Bucket, "--state-prefix="+a.Config.Prefix, "--report="+report)
-	data, readErr := os.ReadFile(report)
-	var checked provenance.ProvenanceOutcome
-	if readErr == nil {
-		readErr = json.Unmarshal(data, &checked)
-		run.Provenance = data
-	}
-	switch {
-	case readErr != nil:
-		return "", errors.Join(gateErr, readErr)
-	case checked.Revision == "" && checked.Base == "":
-		return "", cmp.Or(errorText(checked.Error), gateErr, errors.New("provenance report names no range"))
-	case checked.Revision != run.Revision:
-		return "", rejection{error: fmt.Errorf("provenance report covers %s..%s, not %s", checked.Base, checked.Revision, run.Revision)}
-	case !revisionPattern.MatchString(checked.Base):
-		return "", rejection{error: fmt.Errorf("provenance report has an invalid base %q", checked.Base)}
-	case gateErr != nil || checked.Error != "":
-		return "", rejection{error: cmp.Or(errorText(checked.Error), gateErr), unavailable: checked.Unavailable}
-	}
-	return checked.Base, nil
+func (a Applier) state(credentials Credentials) reconcile.S3Store {
+	client := objectstore.Client{Endpoint: cmp.Or(a.Config.Endpoint, "https://s3."+a.Config.Region+".amazonaws.com"), Region: a.Config.Region, AccessKey: credentials[AWSAccessKeyID], SecretKey: credentials[AWSSecretAccessKey], HTTP: a.HTTP}
+	return reconcile.S3Store{Client: &client, Bucket: a.Config.Bucket, Prefix: a.Config.Prefix}
 }
 
 func (a Applier) readiness(ctx context.Context, credentials Credentials) error {
-	client := objectstore.Client{Endpoint: cmp.Or(a.Config.Endpoint, "https://s3."+a.Config.Region+".amazonaws.com"), Region: a.Config.Region, AccessKey: credentials[AWSAccessKeyID], SecretKey: credentials[AWSSecretAccessKey], HTTP: a.HTTP}
-	var problems []error
-	if _, err := (reconcile.S3Store{Client: &client, Bucket: a.Config.Bucket, Prefix: a.Config.Prefix}).Read(ctx); err != nil {
-		problems = append(problems, fmt.Errorf("state bucket: %w", err))
-	}
-	if err := a.provenanceTokenLifetime(ctx, credentials[ProvenanceToken]); err != nil {
-		problems = append(problems, fmt.Errorf("provenance token: %w", err))
-	}
-	return errors.Join(problems...)
-}
-
-func (a Applier) provenanceTokenLifetime(ctx context.Context, token string) error {
-	client, err := reconcile.GitHubClient(a.Config.Runner.API, token)
-	if err != nil {
-		return err
-	}
-	_, response, err := client.RateLimit.Get(ctx)
-	if err != nil {
-		return err
-	}
-	if expires := response.TokenExpiration.Time; !expires.IsZero() && expires.Sub(a.now()) < tokenExpiryAlert {
-		return fmt.Errorf("expires %s", expires.UTC().Format(time.DateOnly))
+	if _, err := a.state(credentials).Read(ctx); err != nil {
+		return fmt.Errorf("state bucket: %w", err)
 	}
 	return nil
 }

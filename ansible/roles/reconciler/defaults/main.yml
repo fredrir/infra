@@ -44,7 +44,6 @@ reconciler_apply_credentials:
   - kubernetes-token
   - runner-app-key
   - publisher-app-key
-  - provenance-token
   - gatus-token
 reconciler_apply_schedule: "*:*:0/30"
 reconciler_apply:

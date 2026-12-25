@@ -32,7 +32,6 @@ type Run struct {
 	Reason       string                  `json:"reason,omitempty"`
 	Full         bool                    `json:"full,omitempty"`
 	Verification *reconcile.Verification `json:"verification,omitempty"`
-	Provenance   json.RawMessage         `json:"provenance,omitempty"`
 	Status       json.RawMessage         `json:"status,omitempty"`
 }
 
