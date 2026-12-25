@@ -10,7 +10,7 @@ spec:
           to: '@artifact/platform/components/policy/'
         - from: '@repo/platform/clusters/production/settings.yaml'
           to: '@artifact/platform/clusters/production/settings.yaml'
-      name: platform-policy-8273da6ac39e7f4317d85dbe6adf6dc8eec4c538
+      name: platform-policy-786b8f5881005f8a2038afa17867664348e6442d
       originRevision: '@repo'
     - copy:
         - from: '@repo/platform/projects/llunde/**'

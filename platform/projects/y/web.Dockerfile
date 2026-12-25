@@ -7,7 +7,7 @@ ENV VITE_BACKEND_URL=/api
 RUN npm run test:fast
 RUN npm run build
 
-FROM ghcr.io/fredrir/platform-caddy@sha256:7d675b3fb868bf961c9295764964830ff0c60db653ef8b69e3c33ca040491ebd
+FROM ghcr.io/fredrir/platform-caddy@sha256:08de233d72fc3a9994a5c1a5d409bb1ccb5af13e7c6e68ef0e147238d5ba18ee
 ARG REVISION
 LABEL org.opencontainers.image.source="https://github.com/fredrir/Y"
 LABEL org.opencontainers.image.revision=$REVISION
