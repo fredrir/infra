@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   cli:
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   check:
     needs: cli
     uses: ./.github/workflows/project-ci.yml

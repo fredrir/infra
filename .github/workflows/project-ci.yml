@@ -16,7 +16,7 @@ concurrency:
 jobs:
   cli:
     if: inputs.cli-artifact == ''
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   plan:
     needs: cli
     if: ${{ !cancelled() && (needs.cli.result == 'success' || inputs.cli-artifact != '') }}

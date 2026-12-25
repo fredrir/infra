@@ -15,7 +15,7 @@ permissions:
 jobs:
   cli:
     if: github.repository == 'fredrir/packages' && github.ref == 'refs/heads/main' && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event_name)
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   build:
     needs: cli
     runs-on: ${{ github.repository == 'fredrir/packages' && github.ref == 'refs/heads/main' && github.ref_protected && contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && vars.INFRA_VM_POOL_QUALIFIED == 'true' && 'dagger-amd64' || 'ubuntu-24.04' }}

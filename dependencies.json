@@ -860,8 +860,8 @@
       "revision": "9000827ccba6bdab643e8b6fd33ac0654aef8333"
     },
     "actions/setup-go": {
-      "version": "v6.5.0",
-      "revision": "924ae3a1cded613372ab5595356fb5720e22ba16"
+      "version": "v7.1.0",
+      "revision": "d8cbb8045d7f43706b9177cceb36c1f91a6644d5"
     },
     "actions/upload-artifact": {
       "version": "v7.0.2",

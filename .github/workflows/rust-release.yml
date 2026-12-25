@@ -9,7 +9,7 @@ env:
   MACOS_SDK_SHA256: 206f0ccf404784e98b1d1040fef4dbefce00273b1a4a668f4483c8b0370b52ab
 jobs:
   cli:
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   build:
     needs: cli
     if: github.repository_owner == 'fredrir' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))

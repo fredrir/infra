@@ -36,7 +36,7 @@ permissions:
 jobs:
   cli:
     if: inputs.cli-artifact == ''
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   check:
     needs: cli
     if: ${{ !cancelled() && (needs.cli.result == 'success' || inputs.cli-artifact != '') && github.repository_owner == 'fredrir' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}

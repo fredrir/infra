@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   cli:
-    uses: ./.github/workflows/project-cli.yml
+    uses: ./.github/workflows/infra-cli.yml
   tag:
     needs: cli
     if: github.repository_owner == 'fredrir' && github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message, 'release:')
