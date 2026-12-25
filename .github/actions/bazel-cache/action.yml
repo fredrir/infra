@@ -25,9 +25,9 @@ runs:
         esac >> "$GITHUB_OUTPUT"
     - id: join
       continue-on-error: true
-      uses: tailscale/github-action@306e68a486fd2350f2bfc3b19fcd143891a4a2d8
+      uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
       with:
-        version: 1.102.4
+        version: 1.106.6
         sha256sum: 50748df1045e60b5b695f19f4c56b0da36c019948b440fb456b6584a50f0d8b9
         oauth-client-id: ${{ inputs.client-id }}
         audience: ${{ inputs.identity }}

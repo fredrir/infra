@@ -1,8 +1,8 @@
-ci_gvisor_version: release-20261224.0
-ci_gvisor_sha256: be511e7dd51b981c9510ffe35afc4978c2ebd1fd6777c56eac3d6435e988a3cb
-ci_gvisor_directory: /opt/gvisor/release-20261224.0
+ci_gvisor_version: release-20261225.0
+ci_gvisor_sha256: 5915b31394f93d0fc05d6e925c0adb136d189b5547a53639be1218dd9c13c7c7
+ci_gvisor_directory: /opt/gvisor/release-20261225.0
 ci_gvisor_binaries_sha256:
-  runsc: 3e8ef96229c99a5a4588669c9c06083e00f706c7c8439986a99c88a5d6498122
+  runsc: f6c60f73abd02a2e7e61736da179fd0260b76bf8566d04e62031e47c3ce7350b
   containerd-shim-runsc-v1: 275897c132031bbd4aa6bee0a098542149eee49eaab2e504971604cda9c1a1bd
 ci_gvisor_checksums: "{% for name, checksum in ci_gvisor_binaries_sha256.items() %}{{ checksum }}  {{ ci_gvisor_directory }}/{{ name }}\n{% endfor %}"
 ci_kata_archive: ""

@@ -139,8 +139,8 @@
       }
     },
     "rclone": {
-      "version": "1.75.1",
-      "sha256": "982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab",
+      "version": "1.76.1",
+      "sha256": "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31",
       "sources": {
         "version": "git+https://github.com/rclone/rclone#v{version}",
         "sha256": "https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-linux-amd64.zip"
@@ -153,8 +153,8 @@
       }
     },
     "restic": {
-      "version": "0.19.1",
-      "sha256": "f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c",
+      "version": "0.20.0",
+      "sha256": "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7",
       "sources": {
         "version": "git+https://github.com/restic/restic#v{version}",
         "sha256": "https://github.com/restic/restic/releases/download/v{version}/restic_{version}_linux_amd64.bz2"
@@ -281,9 +281,9 @@
       }
     },
     "gatus": {
-      "version": "5.36.0",
-      "archive_sha256": "02712d9cc6130a8a8bfd734988c9703b66e827d1cd90a2ddb24b2571983b65f8",
-      "binary_sha256": "99c60412a77edd1dd887e68a49754d4ba9e06a48e1812e32fde155fd092815f6",
+      "version": "5.38.0",
+      "archive_sha256": "86d22cc627ae841f7ac62a1186ea701d6c3d978cdab32b94a5dacf6e1b110fc0",
+      "binary_sha256": "ae014cd995470c5995aec9b05ac155ebd03f242b7cc746f37de322783814f94a",
       "sources": {
         "version": "oci://docker.io/twinproduction/gatus:v{version}",
         "archive_sha256": "oci+layer://docker.io/twinproduction/gatus:v{version}#gatus",
@@ -297,9 +297,9 @@
       }
     },
     "gvisor": {
-      "version": "20261224.0",
-      "sha256": "be511e7dd51b981c9510ffe35afc4978c2ebd1fd6777c56eac3d6435e988a3cb",
-      "runsc_sha256": "3e8ef96229c99a5a4588669c9c06083e00f706c7c8439986a99c88a5d6498122",
+      "version": "20261225.0",
+      "sha256": "5915b31394f93d0fc05d6e925c0adb136d189b5547a53639be1218dd9c13c7c7",
+      "runsc_sha256": "f6c60f73abd02a2e7e61736da179fd0260b76bf8566d04e62031e47c3ce7350b",
       "shim_sha256": "275897c132031bbd4aa6bee0a098542149eee49eaab2e504971604cda9c1a1bd",
       "sources": {
         "version": "git+https://github.com/google/gvisor#release-{version}",
@@ -384,9 +384,9 @@
       }
     },
     "gh": {
-      "version": "2.103.3",
+      "version": "2.108.0",
       "url": "https://github.com/cli/cli/releases/download/v{version}/gh_{version}_linux_amd64.tar.gz",
-      "sha256": "4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d",
+      "sha256": "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e",
       "binaries": {
         "gh": "gh_{version}_linux_amd64/bin/gh"
       }
@@ -408,9 +408,9 @@
       }
     },
     "helm": {
-      "version": "4.3.0",
+      "version": "4.3.3",
       "url": "https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz",
-      "sha256": "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb",
+      "sha256": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
       "sources": {
         "version": "git+https://github.com/helm/helm#v{version}"
       },
@@ -452,9 +452,9 @@
       }
     },
     "kustomize": {
-      "version": "5.8.1",
+      "version": "5.8.3",
       "url": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version}/kustomize_v{version}_linux_amd64.tar.gz",
-      "sha256": "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d",
+      "sha256": "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61",
       "binaries": {
         "kustomize": "kustomize"
       }
@@ -482,10 +482,10 @@
       }
     },
     "tailscale": {
-      "version": "1.102.4",
+      "version": "1.106.6",
       "url": "https://pkgs.tailscale.com/stable/tailscale_{version}_amd64.tgz",
-      "sha256": "50748df1045e60b5b695f19f4c56b0da36c019948b440fb456b6584a50f0d8b9",
-      "sha256_arm64": "9dd1e6a592a014bbaea0103167ffe299adeda4ba14e078ce9c2895364f6c4c3f",
+      "sha256": "c5913f5e0ffe507759df6bdc318c6668b808dd798dd48ccdb085403c3b702eb7",
+      "sha256_arm64": "76acc25127c51ea02241030e996e986144d8b9e1097140bba84bd37853ed0c28",
       "sources": {
         "version": "https://pkgs.tailscale.com/stable/?mode=json#tailscale_{version}_amd64.tgz",
         "sha256_arm64": "https://pkgs.tailscale.com/stable/tailscale_{version}_arm64.tgz"
@@ -512,9 +512,9 @@
       }
     },
     "tofu": {
-      "version": "1.12.6",
+      "version": "1.13.13",
       "url": "https://github.com/opentofu/opentofu/releases/download/v{version}/tofu_{version}_linux_amd64.tar.gz",
-      "sha256": "50a6106fa4de523d09c87af85f3db1dd47535fc005727fdca6852146476b88ec",
+      "sha256": "a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f",
       "binaries": {
         "tofu": "tofu"
       }
@@ -645,8 +645,8 @@
     },
     "litellm": {
       "name": "ghcr.io/berriai/litellm",
-      "version": "v1.115.0",
-      "digest": "sha256:985c86adab944dc7d8dc88ff8a1b8d325c221b196c965ab1747f29eb5a33fc07"
+      "version": "v1.115.1",
+      "digest": "sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110"
     },
     "llama-cpp": {
       "name": "ghcr.io/ggml-org/llama.cpp",
@@ -880,8 +880,8 @@
       "revision": "3268eb413133e2960fa4ae0e963ca76380c54cd9"
     },
     "tailscale/github-action": {
-      "version": "v4.1.2",
-      "revision": "306e68a486fd2350f2bfc3b19fcd143891a4a2d8"
+      "version": "v4.4.0",
+      "revision": "064b10558093f38325e838ddea35486bdc6b1d5c"
     }
   },
   "providers": {
