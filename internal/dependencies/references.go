@@ -18,11 +18,9 @@ var (
 	lockedProvider    = regexp.MustCompile(`provider "registry\.opentofu\.org/([a-z0-9-]+/[a-z0-9-]+)" \{\n\s*version\s*=\s*"([^"]+)"`)
 	digits            = regexp.MustCompile(`[0-9]+`)
 
-	imageRoots = []string{".github", "ansible", "build/projects", "build/toolchain.json", "build/tools", "charts", "cmd", "dev", "images", "internal", "platform"}
+	imageRoots = []string{".github", "ansible", "build/projects", "build/toolchain.json", "charts", "cmd", "dev", "images", "internal", "platform"}
 	recorded   = []string{
 		"ansible/roles/ci_runtime/files/kata-runtime.json",
-		"images/source-watcher/qualification.json",
-		"images/source-watcher/upstream-scan.json",
 		"platform/clusters/production/flux-system/gotk-components.yaml",
 	}
 )

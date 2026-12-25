@@ -1,11 +1,7 @@
-FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
-WORKDIR /src
-RUN printf 'package main\n\nimport (\n\tcaddycmd "github.com/caddyserver/caddy/v2/cmd"\n\t_ "github.com/caddyserver/caddy/v2/modules/standard"\n)\n\nfunc main() { caddycmd.Main() }\n' > main.go \
-    && go mod init caddy \
-    && go get github.com/caddyserver/caddy/v2@v2.11.9 golang.org/x/crypto@v0.60.0 golang.org/x/net@v0.64.0 golang.org/x/text@v0.44.0 github.com/klauspost/compress@v1.20.2 \
-    && go mod tidy \
-    && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o /out/caddy .
-
 FROM docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-RUN apk upgrade --no-cache
-COPY --from=build /out/caddy /usr/bin/caddy
+# The upstream binary carries the file capability cap_net_bind_service. The
+# pods here drop every capability and listen above port 1024, so the binary is
+# replaced by a plain copy, which has no file capabilities to ask for.
+RUN apk upgrade --no-cache \
+    && cp /usr/bin/caddy /usr/bin/caddy.copy \
+    && mv /usr/bin/caddy.copy /usr/bin/caddy

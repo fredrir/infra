@@ -1,45 +1,28 @@
-FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS rclone
-RUN apk add --no-cache git
-WORKDIR /src
-RUN git init -q . \
-    && git remote add origin https://github.com/rclone/rclone.git \
-    && git fetch -q --depth 1 origin tag v1.75.1 \
-    && git checkout -q v1.75.1 \
-    && test "$(git rev-parse HEAD)" = 687d264b689b8c49a67e2e52a8a5e0caa01c04ce
-RUN go get google.golang.org/grpc@v1.84.0-dev.0.20260825144003-d5a41119e0e3 golang.org/x/net@v0.64.0 github.com/klauspost/compress@v1.20.2 \
-    && go mod tidy
-RUN CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X github.com/rclone/rclone/fs.Version=v1.75.1' -o /usr/local/bin/rclone .
-
-FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS restic
-RUN apk add --no-cache git
-WORKDIR /src
-RUN git init -q . \
-    && git remote add origin https://github.com/restic/restic.git \
-    && git fetch -q --depth 1 origin 6099d4b5c4376368d42b9982c7d3e93ba13d83b1 \
-    && git checkout -q FETCH_HEAD
-RUN go get golang.org/x/crypto@v0.60.0 golang.org/x/net@v0.64.0 golang.org/x/text@v0.44.0 google.golang.org/grpc@v1.83.2 github.com/go-jose/go-jose/v4@v4.1.6 github.com/klauspost/compress@v1.20.2 \
-    && go mod tidy
-RUN CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X main.version=0.19.1' -o /usr/local/bin/restic ./cmd/restic
-
-FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS kubectl
-RUN apk add --no-cache git
-WORKDIR /src
-RUN git init -q . \
-    && git remote add origin https://github.com/kubernetes/kubernetes.git \
-    && git fetch -q --depth 1 origin tag v1.37.1 \
-    && git checkout -q v1.37.1 \
-    && test "$(git rev-parse HEAD)" = f78e722310e50bcaca9276be22276d9e91d91308
-ENV GOWORK=off
-RUN go get golang.org/x/net@v0.64.0
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags '-s -w -X k8s.io/client-go/pkg/version.gitVersion=v1.37.1 -X k8s.io/component-base/version.gitVersion=v1.37.1' -o /usr/local/bin/kubectl ./cmd/kubectl
+FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS tools
+ARG RESTIC_VERSION=0.19.1
+ARG RESTIC_SHA256=f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c
+ARG RCLONE_VERSION=1.75.1
+ARG RCLONE_SHA256=982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab
+ARG KUBECTL_VERSION=1.38.0
+ARG KUBECTL_SHA256=1926169e7cc6b4db41157ea544fb523ef2bf610602d2685839e5628fea9c6cdd
+WORKDIR /tmp/tools
+RUN apk add --no-cache curl \
+    && curl --fail --silent --show-error --location --max-time 300 --output restic.bz2 \
+        "https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic_${RESTIC_VERSION}_linux_amd64.bz2" \
+    && curl --fail --silent --show-error --location --max-time 300 --output rclone.zip \
+        "https://github.com/rclone/rclone/releases/download/v${RCLONE_VERSION}/rclone-v${RCLONE_VERSION}-linux-amd64.zip" \
+    && curl --fail --silent --show-error --location --max-time 300 --output kubectl \
+        "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl" \
+    && printf '%s  %s\n' "$RESTIC_SHA256" restic.bz2 "$RCLONE_SHA256" rclone.zip "$KUBECTL_SHA256" kubectl | sha256sum -c \
+    && bunzip2 restic.bz2 \
+    && unzip -p rclone.zip "rclone-v${RCLONE_VERSION}-linux-amd64/rclone" > rclone \
+    && chmod 755 restic rclone kubectl
 
 FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN sed -i 's|http://|https://|g' /etc/apk/repositories \
     && apk upgrade --no-cache \
     && apk add --no-cache bash ca-certificates coreutils curl jq mongodb-tools postgresql17-client sqlite tar
-COPY --from=restic /usr/local/bin/restic /usr/local/bin/restic
-COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
-COPY --from=kubectl /usr/local/bin/kubectl /usr/local/bin/kubectl
+COPY --from=tools /tmp/tools/restic /tmp/tools/rclone /tmp/tools/kubectl /usr/local/bin/
 COPY .infra-artifacts/infra /usr/local/bin/infra
 COPY platform/components/object-store-trust/ca.crt /usr/local/share/object-store/ca.crt
 ENV HOME=/tmp

@@ -1,19 +1,5 @@
 {
   "toolchain": {
-    "backup-kubectl": {
-      "version": "1.37.1",
-      "revision": "f78e722310e50bcaca9276be22276d9e91d91308",
-      "sources": {
-        "version": "git+https://github.com/kubernetes/kubernetes#v{version}",
-        "revision": "git+https://github.com/kubernetes/kubernetes#v{version}"
-      },
-      "pins": {
-        "platform/components/backups/tools.Dockerfile": [
-          "https://github.com/kubernetes/kubernetes.git \\\n    && git fetch -q --depth 1 origin tag v{version} \\\n    && git checkout -q v{version} \\\n    && test \"$(git rev-parse HEAD)\" = {revision}",
-          "pkg/version.gitVersion=v{version} -X k8s.io/component-base/version.gitVersion=v{version}'"
-        ]
-      }
-    },
     "bazel": {
       "version": "9.4.0",
       "sha256": "f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685",
@@ -40,7 +26,6 @@
       },
       "pins": {
         "images/caddy/Containerfile": [
-          "caddy/v2@v{version} ",
           "docker.io/library/caddy:{version}-alpine@{image}"
         ],
         "images/catalog.yaml": [
@@ -148,86 +133,36 @@
           "\"go\": \"{version}\"",
           "golang:{version}-bookworm@{bookworm}"
         ],
-        "build/tools/cosign/source.json": [
-          "\"go\": \"{version}\"",
-          "golang:{version}-bookworm@{bookworm}"
-        ],
-        "build/tools/gh/source.json": [
-          "\"go\": \"{version}\"",
-          "golang:{version}-bookworm@{bookworm}"
-        ],
-        "images/runner-check/Containerfile": [
-          "golang:{version}-bookworm@{bookworm}"
-        ],
-        "images/source-watcher/Dockerfile": [
-          "golang:{version}-bookworm@{bookworm}"
-        ],
-        "images/source-watcher/source.json": [
-          "golang:{version}-bookworm@{bookworm}"
-        ],
-        "images/caddy/Containerfile": [
-          "golang:{version}-alpine@{alpine}"
-        ],
         "images/netpol-gate/Containerfile": [
-          "golang:{version}-alpine@{alpine}"
-        ],
-        "platform/components/backups/tools.Dockerfile": [
           "golang:{version}-alpine@{alpine}"
         ]
       }
     },
     "rclone": {
       "version": "1.75.1",
-      "revision": "687d264b689b8c49a67e2e52a8a5e0caa01c04ce",
+      "sha256": "982b5aa772841168f8e380f139e9e787b2a105403e32b94da8676a0e1c0a13ab",
       "sources": {
         "version": "git+https://github.com/rclone/rclone#v{version}",
-        "revision": "git+https://github.com/rclone/rclone#v{version}"
+        "sha256": "https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-linux-amd64.zip"
       },
       "pins": {
         "platform/components/backups/tools.Dockerfile": [
-          "https://github.com/rclone/rclone.git \\\n    && git fetch -q --depth 1 origin tag v{version} \\\n    && git checkout -q v{version} \\\n    && test \"$(git rev-parse HEAD)\" = {revision}",
-          "fs.Version=v{version}'"
+          "ARG RCLONE_VERSION={version}",
+          "ARG RCLONE_SHA256={sha256}"
         ]
       }
     },
     "restic": {
       "version": "0.19.1",
-      "revision": "6099d4b5c4376368d42b9982c7d3e93ba13d83b1",
+      "sha256": "f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c",
       "sources": {
         "version": "git+https://github.com/restic/restic#v{version}",
-        "revision": "git+https://github.com/restic/restic#v{version}"
+        "sha256": "https://github.com/restic/restic/releases/download/v{version}/restic_{version}_linux_amd64.bz2"
       },
       "pins": {
         "platform/components/backups/tools.Dockerfile": [
-          "https://github.com/restic/restic.git \\\n    && git fetch -q --depth 1 origin {revision} ",
-          "main.version={version}'"
-        ]
-      }
-    },
-    "runner-kubectl": {
-      "version": "1.36.5",
-      "source_sha256": "e768e95c34605f3829116736e189f46af54c6416c3229cadd7308e524202735b",
-      "sources": {
-        "version": "git+https://github.com/kubernetes/kubernetes#v{version}",
-        "source_sha256": "https://codeload.github.com/kubernetes/kubernetes/tar.gz/refs/tags/v{version}"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "kubernetes/kubernetes/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "pkg/version.gitVersion=v{version} -X k8s.io/component-base/version.gitVersion=v{version}\""
-        ]
-      }
-    },
-    "runner-yq": {
-      "version": "4.54.1",
-      "source_sha256": "0cec36e7035dd56c508bda56245cbd71e4495d2317bc2528165c4162bce79335",
-      "sources": {
-        "version": "git+https://github.com/mikefarah/yq#v{version}",
-        "source_sha256": "https://codeload.github.com/mikefarah/yq/tar.gz/refs/tags/v{version}"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "mikefarah/yq/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz"
+          "ARG RESTIC_VERSION={version}",
+          "ARG RESTIC_SHA256={sha256}"
         ]
       }
     },
@@ -283,33 +218,6 @@
         ],
         "images/runner-rust/verify.sh": [
           "sccache --version | grep -F {version}"
-        ]
-      }
-    },
-    "source-watcher": {
-      "version": "{upstream}-infra.{release}",
-      "upstream": "2.2.4",
-      "release": "2",
-      "revision": "06cb1109bfa7834e8403e2b543d9838e1623f85a",
-      "source_sha256": "f01d3eb03353089627dc384842da2fe7fdfedc05178f25ded8104affb1e90d3f",
-      "sources": {
-        "upstream": "git+https://github.com/fluxcd/source-watcher#v{upstream}",
-        "revision": "git+https://github.com/fluxcd/source-watcher#v{upstream}",
-        "source_sha256": "https://codeload.github.com/fluxcd/source-watcher/tar.gz/refs/tags/v{upstream}"
-      },
-      "pins": {
-        "images/source-watcher/source.json": [
-          "\"version\": \"v{version}\"",
-          "\"upstream_version\": \"v{upstream}\"",
-          "\"upstream_revision\": \"{revision}\"",
-          "refs/tags/v{upstream}\"",
-          "\"source_sha256\": \"{source_sha256}\""
-        ],
-        "images/source-watcher/Dockerfile": [
-          "source-watcher/tar.gz/refs/tags/v{upstream} ",
-          "printf '{source_sha256}  /tmp/source.tar.gz",
-          "image.version=\"v{version}\"",
-          "upstream.revision=\"{revision}\""
         ]
       }
     },
@@ -454,66 +362,25 @@
       "version": "1.7.12",
       "url": "https://github.com/rhysd/actionlint/releases/download/v{version}/actionlint_{version}_linux_amd64.tar.gz",
       "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
-      "source_sha256": "454800bd4f854592bcfe79b161f71d56e35940eb7016e48a26dd356adc9d400a",
-      "sources": {
-        "source_sha256": "https://codeload.github.com/rhysd/actionlint/tar.gz/refs/tags/v{version}"
-      },
       "binaries": {
         "actionlint": "actionlint"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "rhysd/actionlint/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "actionlint.version={version}\""
-        ]
       }
     },
     "age": {
       "version": "1.4.0",
       "url": "https://github.com/FiloSottile/age/releases/download/v{version}/age-v{version}-linux-amd64.tar.gz",
       "sha256": "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd",
-      "source_sha256": "9f0d15f26b5cc6c8f5770ba7442c3d42196eb8a10f9ac136c8dae06408a74a72",
-      "sources": {
-        "source_sha256": "https://codeload.github.com/FiloSottile/age/tar.gz/refs/tags/v{version}"
-      },
       "binaries": {
         "age": "age/age",
         "age-keygen": "age/age-keygen"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "FiloSottile/age/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "main.Version=v{version}\""
-        ]
       }
     },
     "cosign": {
-      "version": "{upstream}-infra.{release}",
-      "upstream": "3.1.4",
-      "release": "1",
-      "url": "https://github.com/fredrir/infra/releases/download/cosign-v{version}/cosign-linux-amd64",
-      "sha256": "cc1d16eed1413d7ccd6518ba2eaa1a9bd66966630f21f58bfcf0a3a31cb9a175",
-      "revision": "0e48502cf5ef34e2e60bbd3617aa19945712f705",
-      "source_sha256": "438339dec811a8352837bc140ca0e987c12e6b6403d4da7ce12cd226fee6c800",
-      "sources": {
-        "upstream": "git+https://github.com/sigstore/cosign#v{upstream}",
-        "revision": "git+https://github.com/sigstore/cosign#v{upstream}",
-        "source_sha256": "https://codeload.github.com/sigstore/cosign/tar.gz/refs/tags/v{upstream}"
-      },
+      "version": "3.1.4",
+      "url": "https://github.com/sigstore/cosign/releases/download/v{version}/cosign-linux-amd64",
+      "sha256": "424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa",
       "binaries": {
         "cosign": ""
-      },
-      "pins": {
-        "build/tools/cosign/source.json": [
-          "\"version\": \"v{version}\"",
-          "\"tag\": \"cosign-v{version}\"",
-          "\"upstream_version\": \"v{upstream}\"",
-          "\"upstream_revision\": \"{revision}\"",
-          "refs/tags/v{upstream}\"",
-          "\"source_sha256\": \"{source_sha256}\"",
-          "version.gitVersion=v{version} ",
-          "version.gitCommit={revision} "
-        ]
       }
     },
     "flux": {
@@ -525,31 +392,11 @@
       }
     },
     "gh": {
-      "version": "{upstream}-infra.{release}",
-      "upstream": "2.103.3",
-      "release": "1",
-      "url": "https://github.com/fredrir/infra/releases/download/gh-v{version}/gh-linux-amd64",
-      "sha256": "a003e397a8679d61f97fe6fda8c7766cbc1787966d6f186f3c9774177d7a08fc",
-      "revision": "63837fb778d6a39f02be0ce76ff89f2bc8d74bdc",
-      "source_sha256": "bb148138a3a2fe023e57c78042fe3b42fc09171c0e8fff4cf983b227b7a2eade",
-      "sources": {
-        "upstream": "git+https://github.com/cli/cli#v{upstream}",
-        "revision": "git+https://github.com/cli/cli#v{upstream}",
-        "source_sha256": "https://codeload.github.com/cli/cli/tar.gz/refs/tags/v{upstream}"
-      },
+      "version": "2.103.3",
+      "url": "https://github.com/cli/cli/releases/download/v{version}/gh_{version}_linux_amd64.tar.gz",
+      "sha256": "4c806978ffce1cec70853302a56d70ac6da4f19bae7adca4e1a8ab00633dd91d",
       "binaries": {
-        "gh": ""
-      },
-      "pins": {
-        "build/tools/gh/source.json": [
-          "\"version\": \"v{version}\"",
-          "\"tag\": \"gh-v{version}\"",
-          "\"upstream_version\": \"v{upstream}\"",
-          "\"upstream_revision\": \"{revision}\"",
-          "refs/tags/v{upstream}\"",
-          "\"source_sha256\": \"{source_sha256}\"",
-          "build.Version={upstream} "
-        ]
+        "gh": "gh_{version}_linux_amd64/bin/gh"
       }
     },
     "git-cliff": {
@@ -572,19 +419,11 @@
       "version": "4.3.0",
       "url": "https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz",
       "sha256": "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb",
-      "source_sha256": "c9c930efa3abf03c331da421db81d61fb942218c7a7b80a8c0f0132d79fb5f62",
       "sources": {
-        "version": "git+https://github.com/helm/helm#v{version}",
-        "source_sha256": "https://codeload.github.com/helm/helm/tar.gz/refs/tags/v{version}"
+        "version": "git+https://github.com/helm/helm#v{version}"
       },
       "binaries": {
         "helm": "linux-amd64/helm"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "helm/helm/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "internal/version.version=v{version}\""
-        ]
       }
     },
     "hyperfine": {
@@ -612,24 +451,20 @@
       },
       "binaries": {
         "kubectl": ""
+      },
+      "pins": {
+        "platform/components/backups/tools.Dockerfile": [
+          "ARG KUBECTL_VERSION={version}",
+          "ARG KUBECTL_SHA256={sha256}"
+        ]
       }
     },
     "kustomize": {
       "version": "5.8.1",
       "url": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version}/kustomize_v{version}_linux_amd64.tar.gz",
       "sha256": "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d",
-      "source_sha256": "4ea5a974c46ad6efcde4fd9c339ab1bd278a80b6872dda2d1a366936e4638475",
-      "sources": {
-        "source_sha256": "https://codeload.github.com/kubernetes-sigs/kustomize/tar.gz/refs/tags/kustomize/v{version}"
-      },
       "binaries": {
         "kustomize": "kustomize"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "kubernetes-sigs/kustomize/tar.gz/refs/tags/kustomize/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "provenance.version=v{version}\""
-        ]
       }
     },
     "nfpm": {
@@ -644,18 +479,10 @@
       "version": "3.13.3",
       "url": "https://github.com/getsops/sops/releases/download/v{version}/sops-v{version}.linux.amd64",
       "sha256": "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b",
-      "source_sha256": "49811c5ed80f6b4d4e98cef98e3f7378406aa692fd773dfb72ad1b4dfb940448",
-      "sources": {
-        "source_sha256": "https://codeload.github.com/getsops/sops/tar.gz/refs/tags/v{version}"
-      },
       "binaries": {
         "sops": ""
       },
       "pins": {
-        "images/runner-check/Containerfile": [
-          "getsops/sops/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz",
-          "version.Version={version}\""
-        ],
         "ansible/roles/host_secrets/defaults/main.yml": [
           "sops/releases/download/v{version}/sops-v{version}.linux.amd64",
           "host_secrets_sops_sha256: {sha256}"
@@ -696,17 +523,8 @@
       "version": "1.12.6",
       "url": "https://github.com/opentofu/opentofu/releases/download/v{version}/tofu_{version}_linux_amd64.tar.gz",
       "sha256": "50a6106fa4de523d09c87af85f3db1dd47535fc005727fdca6852146476b88ec",
-      "source_sha256": "d6b49908a66ad277d7de33e9a218ae11b956cd094e39c82300b9b75cac2479ba",
-      "sources": {
-        "source_sha256": "https://codeload.github.com/opentofu/opentofu/tar.gz/refs/tags/v{version}"
-      },
       "binaries": {
         "tofu": "tofu"
-      },
-      "pins": {
-        "images/runner-check/Containerfile": [
-          "opentofu/opentofu/tar.gz/refs/tags/v{version} \\\n    && printf '%s  %s\\n' {source_sha256} /tmp/source.tar.gz"
-        ]
       }
     },
     "trivy": {
@@ -929,6 +747,11 @@
       "name": "docker.io/chrislusf/seaweedfs",
       "version": "4.59",
       "digest": "sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef"
+    },
+    "source-watcher": {
+      "name": "ghcr.io/fluxcd/source-watcher",
+      "version": "v2.2.4",
+      "digest": "sha256:86743f5a4cd4ea76b9722eb86222d56e8253e776daa0565ecb186ec68ad1d835"
     },
     "tailscale": {
       "name": "ghcr.io/tailscale/tailscale",

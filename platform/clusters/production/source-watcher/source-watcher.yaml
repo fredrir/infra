@@ -427,7 +427,7 @@ spec:
                 resourceFieldRef:
                   containerName: manager
                   resource: limits.memory
-          image: ghcr.io/fredrir/infra-source-watcher@sha256:b82df14de12212495d08b571568f1e0b209836b02ab635f34d722eb78f149143
+          image: ghcr.io/fluxcd/source-watcher:v2.2.4@sha256:86743f5a4cd4ea76b9722eb86222d56e8253e776daa0565ecb186ec68ad1d835
           imagePullPolicy: IfNotPresent
           livenessProbe:
             httpGet:
