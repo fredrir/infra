@@ -6,6 +6,7 @@ on:
   workflow_run:
     workflows: [Reconcile infrastructure]
     types: [completed]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
