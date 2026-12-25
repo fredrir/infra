@@ -5,7 +5,6 @@ import (
 	"bufio"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -103,7 +102,7 @@ func TestAnsibleScopeWithLocalContainers(t *testing.T) {
 		return fmt.Sprintf("\ufeff{\"agentId\": %d, \"agentName\": \"localhost-%s\", \"gitHubUrl\": \"https://github.com/%s/%s\"}", id, runner, fleet.Owner, repository)
 	}
 	write("infra", cli, true)
-	write("vars.json", fmt.Sprintf(`{"build_runner_cli":{"sha256":"%x"}}`, sha256.Sum256([]byte(cli))), false)
+	write("vars.json", "{}", false)
 	write("inventory.yml", "all:\n  children:\n    build_engines:\n      hosts:\n        localhost:\n          ansible_connection: local\n          ansible_user: root\n          ansible_python_interpreter: /usr/bin/python3\n          build_runner_repositories: {infra: 1, Y: 1}\n          build_runner_packages: [dpkg, tar]\n", false)
 	for _, repository := range []string{"infra", "Y"} {
 		write("state/version-"+repository, version, false)
@@ -601,12 +600,6 @@ esac
 			},
 			restore: reloadsOnly,
 			failed:  observed,
-		},
-		{
-			name:      "wrong CLI",
-			introduce: func() { write("infra", "wrong", true) },
-			restore:   func() { write("infra", cli, true); repairs("infra-runner-admission.service")() },
-			failed:    observed,
 		},
 		{
 			name: "undeclared runner",

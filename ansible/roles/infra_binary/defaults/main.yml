@@ -1,0 +1,2 @@
+infra_binary_architecture: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts.architecture] }}"
+infra_binary_build: "{{ playbook_dir }}/../dist/infra-linux-{{ infra_binary_architecture }}"

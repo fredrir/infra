@@ -4,7 +4,6 @@
   gather_facts: false
   check_mode: true
   vars:
-    build_runner_cli: "{{ lookup('ansible.builtin.file', playbook_dir + '/../build/cli-release.json') | from_json }}"
     build_runner_fleet: "{{ lookup('ansible.builtin.file', playbook_dir + '/../build/runners.json') | from_json }}"
     build_runner_probed_registrations: "{{ build_runner_probe.stdout_lines | select('match', '^runner ') | map('split') | list }}"
     build_runner_state_repositories: "{{ build_runner_instances }}"
@@ -29,7 +28,6 @@
     - name: Probe observed runner host
       ansible.builtin.shell: |
         set -eu
-        printf 'cli %s\n' "$(sha256sum < /usr/local/bin/infra | cut -d ' ' -f 1)"
         printf 'slice-reload %s\n' "$(systemctl show --property=NeedDaemonReload --value infra-runners.slice)"
         printf 'engine-slice-reload %s\n' "$(systemctl show --property=NeedDaemonReload --value infra-engine.slice)"
         for slug in {{ build_engine_repositories | map(attribute='slug') | map('quote') | join(' ') }}; do
@@ -77,7 +75,6 @@
     - name: Verify observed runner host
       ansible.builtin.assert:
         that:
-          - ('cli ' ~ build_runner_cli.sha256) in build_runner_probe.stdout_lines
           - build_engine_repositories | map(attribute='slug') | map('regex_replace', '^(.*)$', 'engine \\1 true ' ~ build_engine_image) | difference(build_runner_probe.stdout_lines) == []
           - build_runner_probe.stdout_lines | select('match', '^pending ') | list == []
           - "'slice-reload no' in build_runner_probe.stdout_lines"

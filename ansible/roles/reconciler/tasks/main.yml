@@ -4,14 +4,21 @@
   vars:
     host_packages_required: "{{ reconciler_packages }}"
 
-- name: Install the verified infrastructure binary
-  ansible.builtin.import_role:
-    name: infra_binary
-  vars:
-    infra_binary_url: "https://github.com/fredrir/infra/releases/download/{{ reconciler_cli.tag }}/infra-linux-amd64"
-    infra_binary_revision: "{{ reconciler_cli.revision }}"
-    infra_binary_sha256: "{{ reconciler_cli.sha256 }}"
-  tags: [infra_binary]
+- name: Create the local helper directory
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the wrapper that builds the supervisor from main
+  ansible.builtin.copy:
+    src: infra-reconcile
+    dest: /usr/local/libexec/infra-reconcile
+    owner: root
+    group: root
+    mode: "0555"
 
 - name: Create the reconciliation group
   ansible.builtin.group:
@@ -274,3 +281,20 @@
     state: started
     enabled: true
     daemon_reload: true
+
+# `infra reconcile run request` on this host runs what the apply unit last
+# built, so there is no second binary to keep current.
+- name: Point operator commands at the apply unit's build
+  ansible.builtin.file:
+    src: "{{ reconciler_apply.cache }}/supervisor/infra"
+    dest: /usr/local/bin/infra
+    state: link
+    force: true
+    follow: false
+    owner: root
+    group: root
+
+- name: Remove the release binaries the units used to run
+  ansible.builtin.file:
+    path: /var/cache/infra
+    state: absent

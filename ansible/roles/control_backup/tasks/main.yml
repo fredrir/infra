@@ -23,7 +23,7 @@
     host_secrets_src: control.sops.yaml
     host_secrets_dest: /etc/platform-backups/control.sops.yaml
 
-- name: Install verified infrastructure binary
+- name: Install the infrastructure CLI
   ansible.builtin.include_role:
     name: infra_binary
   tags: [infra_binary]

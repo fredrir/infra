@@ -315,7 +315,6 @@ func TestAffectedCrossSystemInputs(t *testing.T) {
 		{"tofu/platform-dns.tf", Selection{Tofu: true, Ansible: true}},
 		{"ansible/roles/gatus/tasks/main.yml", Selection{Ansible: true, MonitorOnly: true}},
 		{"platform/projects/y/application.yaml", Selection{Kubernetes: true, Projects: []string{"y"}}},
-		{"build/cli-release.json", Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: []string{"build/cli-release.json"}}},
 		{"build/runners.json", Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: []string{"build/runners.json"}}},
 		{"build/toolchain.json", Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: []string{"build/toolchain.json"}}},
 		{"ansible/roles/host_packages/tasks/main.yml", Selection{Ansible: true}},

@@ -25,11 +25,10 @@ func TestHostScopeSelection(t *testing.T) {
 	}{
 		{"runner role", []string{"ansible/roles/build_runner/tasks/main.yml"}, HostScopeRunners, false, false},
 		{"engine role", []string{"ansible/roles/build_engine/templates/infra-dagger.service.j2"}, HostScopeRunners, false, false},
-		{"CLI release", []string{"build/cli-release.json"}, HostScopeRunners, false, false},
 		{"runner fleet", []string{"build/runners.json"}, HostScopeRunners, false, false},
 		{"engine toolchain", []string{"build/toolchain.json"}, HostScopeRunners, false, false},
 		{"monitor", []string{"ansible/roles/gatus/templates/config.yml.j2"}, HostScopeMonitor, false, false},
-		{"CLI release and monitor", []string{"build/cli-release.json", "ansible/roles/gatus/tasks/main.yml"}, HostScopeFull, false, false},
+		{"runner fleet and monitor", []string{"build/runners.json", "ansible/roles/gatus/tasks/main.yml"}, HostScopeFull, false, false},
 		{"mixed hosts", []string{"ansible/roles/gatus/tasks/main.yml", "ansible/roles/build_runner/tasks/main.yml"}, HostScopeFull, false, false},
 		{"settings", []string{"platform/clusters/production/settings.yaml"}, HostScopeMonitor, true, true},
 		{"inventory", []string{"ansible/inventory/production.yml"}, HostScopeFull, false, false},
@@ -67,7 +66,6 @@ func TestHostScopeExecutesAndVerifiesMatchingPlaybooks(t *testing.T) {
 	t.Parallel()
 	fleet := testRunnerFleet()
 	root := writeRunnerFleet(t, fleet)
-	cli := []string{"build/cli-release.json"}
 	full := []string{"external.yml", "reconcile.yml", "verify-runners.yml", "verify.yml", "volatile.yml"}
 	for _, test := range []struct {
 		name      string
@@ -83,9 +81,7 @@ func TestHostScopeExecutesAndVerifiesMatchingPlaybooks(t *testing.T) {
 		{name: "runner role in full scope", scope: HostScopeFull, playbooks: []string{"k3s.yml", "build-runners.yml"}, want: []string{"facts.yml k3s.yml build-runners.yml", "verify-runners.yml", "verify.yml"}, planned: full, runners: true},
 		{name: "monitor and volatile playbooks", scope: HostScopeFull, playbooks: []string{"external.yml", "volatile.yml"}, want: []string{"external.yml", "verify.yml", "volatile.yml"}, planned: full, runners: true},
 		{name: HostScopeRunners, scope: HostScopeRunners, want: []string{"build-runners.yml", "verify-runners.yml"}, planned: []string{"build-runners.yml", "verify-runners.yml"}, runners: true},
-		{name: "CLI release", scope: HostScopeRunners, inputs: cli, want: []string{"build-runners.yml --tags=infra_binary", "verify-runners.yml"}, planned: []string{"build-runners.yml", "verify-runners.yml"}, runners: true},
 		{name: HostScopeMonitor, scope: HostScopeMonitor, want: []string{"external.yml --tags=gatus", "verify.yml --limit=external"}, planned: []string{"external.yml --tags=gatus", "verify.yml --limit=external"}},
-		{name: "CLI release in full scope", scope: HostScopeFull, inputs: cli, want: []string{"external.yml", "reconcile.yml", "verify-runners.yml", "verify.yml", "volatile.yml"}, planned: []string{"external.yml", "reconcile.yml", "verify-runners.yml", "verify.yml", "volatile.yml"}, runners: true},
 		{name: HostScopeNone, scope: HostScopeNone},
 	} {
 		t.Run(test.name, func(t *testing.T) {

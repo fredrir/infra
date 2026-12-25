@@ -396,9 +396,9 @@ func TestReconcilerQualification(t *testing.T) {
 	if os.Getenv("INFRA_RECONCILER_QUALIFY") != "1" {
 		t.Skip("run through infra dev qualify reconciler")
 	}
-	root, binary := os.Getenv("INFRA_TEST_SOURCE_ROOT"), os.Getenv("INFRA_QUALIFICATION_BINARY")
-	if root == "" || binary == "" {
-		t.Fatal("INFRA_TEST_SOURCE_ROOT and INFRA_QUALIFICATION_BINARY are required")
+	root := os.Getenv("INFRA_TEST_SOURCE_ROOT")
+	if root == "" {
+		t.Fatal("INFRA_TEST_SOURCE_ROOT is required")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Minute)
 	defer cancel()
@@ -424,15 +424,6 @@ func TestReconcilerQualification(t *testing.T) {
 	defer github.Close()
 	githubPort := github.Listener.Addr().(*net.TCPAddr).Port
 
-	executable, err := os.Open(binary)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer executable.Close()
-	var installed bytes.Buffer
-	if err := dev.HostsSSH(ctx, dev.SSHOptions{Hosts: q.hosts, Node: qualificationNode, Args: []string{"sudo sh -c 'install -m 0755 /dev/stdin /usr/local/bin/.infra.new && mv -f /usr/local/bin/.infra.new /usr/local/bin/infra'"}, Stdin: executable, Stdout: &installed, Stderr: &installed}); err != nil {
-		t.Fatalf("install the supervisor: %v\n%s", err, installed.String())
-	}
 	if output, err := q.guest("sudo sh -c 'systemctl stop infra-reconcile-verify.timer infra-reconcile-verify.service 2>/dev/null; rm -rf /var/cache/infra-verify'"); err != nil {
 		t.Fatalf("start from an empty verification cache: %v\n%s", err, output)
 	}
@@ -444,9 +435,7 @@ func TestReconcilerQualification(t *testing.T) {
 	if err := os.Mkdir(tree, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, directory := range []string{"ansible", "build"} {
-		q.run(root, "cp", "-a", filepath.Join(root, directory), filepath.Join(tree, directory))
-	}
+	q.run(root, "cp", "-a", filepath.Join(root, "ansible"), filepath.Join(tree, "ansible"))
 	if err := os.Symlink(state.Venv(), filepath.Join(tree, ".venv")); err != nil {
 		t.Fatal(err)
 	}
@@ -534,11 +523,11 @@ func TestReconcilerQualification(t *testing.T) {
 	if err := os.WriteFile(extra, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := play("--skip-tags=transport,infra_binary", "--extra-vars=@"+extra); err != nil {
+	if output, err := play("--skip-tags=transport", "--extra-vars=@"+extra); err != nil {
 		t.Fatalf("reconciler.yml: %v\n%s", err, output)
 	}
 	t.Logf("reconciler.yml converged in %s", time.Since(played).Round(time.Second))
-	if output, err := play("--skip-tags=transport,infra_binary", "--extra-vars=@"+extra); err != nil || !strings.Contains(output, "changed=0") {
+	if output, err := play("--skip-tags=transport", "--extra-vars=@"+extra); err != nil || !strings.Contains(output, "changed=0") {
 		t.Errorf("reconciler.yml is not idempotent: %v\n%s", err, output)
 	}
 

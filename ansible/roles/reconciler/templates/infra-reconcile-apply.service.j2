@@ -6,11 +6,11 @@ Wants=network-online.target
 Type=oneshot
 User=infra-apply
 Group=infra-apply
-ExecCondition=/usr/local/bin/infra reconcile run pending --config=/etc/infra-reconcile/apply.json
+ExecCondition=/usr/local/libexec/infra-reconcile pending --config=/etc/infra-reconcile/apply.json
 ExecStartPre=+/usr/bin/env SOPS_AGE_KEY_FILE={{ host_secrets_key }} /usr/local/bin/sops decrypt --extract '["apply"]' --output-type json --output %t/infra-reconcile-apply/credentials.json /etc/infra-reconcile/credentials.sops.yaml
 ExecStartPre=+/usr/bin/chown infra-apply:infra-apply %t/infra-reconcile-apply/credentials.json
 ExecStartPre=+/usr/bin/install -m 0400 -o infra-apply -g infra-apply {{ reconciler_ssh_identity }} %t/infra-reconcile-apply/ssh-identity
-ExecStart=/usr/local/bin/infra reconcile run apply --config=/etc/infra-reconcile/apply.json --credentials=%t/infra-reconcile-apply/credentials.json --ssh-identity=%t/infra-reconcile-apply/ssh-identity
+ExecStart=/usr/local/libexec/infra-reconcile apply --config=/etc/infra-reconcile/apply.json --credentials=%t/infra-reconcile-apply/credentials.json --ssh-identity=%t/infra-reconcile-apply/ssh-identity
 RuntimeDirectory=infra-reconcile-apply
 RuntimeDirectoryMode=0700
 StateDirectory=infra-apply
@@ -19,6 +19,7 @@ CacheDirectory=infra-apply
 CacheDirectoryMode=0700
 WorkingDirectory=/var/lib/infra-apply
 Environment=HOME=/var/lib/infra-apply
+Environment=INFRA_RECONCILE_REPOSITORY={{ reconciler_apply.repository }}
 TimeoutStartSec=225min
 MemoryHigh=5G
 MemoryMax=6G

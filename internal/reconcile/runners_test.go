@@ -308,10 +308,10 @@ func TestRunnerRepairsFollowGitHubState(t *testing.T) {
 
 func TestRunnerConvergenceArguments(t *testing.T) {
 	fastRunnerReads(t)
-	cli := []string{"build/cli-release.json"}
 	runners := func(inputs ...string) Plan {
 		return Plan{Affected: Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: inputs}}
 	}
+	fleet := []string{"build/runners.json"}
 	cluster := Plan{Affected: Selection{Ansible: true, HostScope: HostScopeFull, HostPlaybooks: []string{"k3s.yml", "volatile.yml"}}}
 	for _, test := range []struct {
 		name   string
@@ -319,14 +319,11 @@ func TestRunnerConvergenceArguments(t *testing.T) {
 		change func(*registeredRunner)
 		want   string
 	}{
-		{"CLI release", runners(cli...), nil, "build-runners.yml --tags=infra_binary"},
-		{"CLI release and fleet", runners("build/cli-release.json", "build/runners.json"), nil, "build-runners.yml"},
 		{"runner role", runners("ansible/roles/build_runner/tasks/main.yml"), nil, "build-runners.yml"},
-		{"CLI release with offline runner", runners(cli...), offlineY, `build-runners.yml --extra-vars {"build_runner_restart":["Y-1"]}`},
-		{"CLI release in full scope", Plan{Affected: Selection{Ansible: true, HostScope: HostScopeFull, RunnerInputs: cli}}, nil, "reconcile.yml"},
+		{"runner fleet with offline runner", runners(fleet...), offlineY, `build-runners.yml --extra-vars {"build_runner_restart":["Y-1"]}`},
 		{"full with offline runner", Plan{Affected: All()}, offlineY, `reconcile.yml --extra-vars {"build_runner_restart":["Y-1"]}`},
 		{"all offline", Plan{Affected: All()}, func(runner *registeredRunner) { runner.Status = "offline" }, `reconcile.yml --extra-vars {"build_runner_restart":["Y-1","infra-1","infra-2"]}`},
-		{"missing registration", runners(cli...), unregisteredY, `build-runners.yml --extra-vars {"build_runner_reregister":["Y-1"]}`},
+		{"missing registration", runners(fleet...), unregisteredY, `build-runners.yml --extra-vars {"build_runner_reregister":["Y-1"]}`},
 		{"missing and offline", Plan{Affected: All()}, func(runner *registeredRunner) {
 			unregisteredY(runner)
 			if runner.Name == "infra-build-09-infra-2" {
@@ -395,7 +392,7 @@ func TestUnreadableRunnerFleetDoesNotGateConvergence(t *testing.T) {
 		plan Plan
 		want []string
 	}{
-		{"CLI release", Plan{Affected: Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: []string{"build/cli-release.json"}}}, []string{"build-runners.yml"}},
+		{"runner fleet", Plan{Affected: Selection{Ansible: true, HostScope: HostScopeRunners, RunnerInputs: []string{"build/runners.json"}}}, []string{"build-runners.yml"}},
 		{"full", Plan{Affected: All()}, []string{"reconcile.yml"}},
 		{"scoped playbooks", Plan{Affected: Selection{Ansible: true, HostScope: HostScopeFull, HostPlaybooks: []string{"external.yml"}}}, []string{"facts.yml build-runners.yml"}},
 	} {

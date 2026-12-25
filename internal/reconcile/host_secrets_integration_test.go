@@ -108,7 +108,7 @@ func TestHostSecretsWithSystemdContainer(t *testing.T) {
 	if err := os.CopyFS(filepath.Join(fixture, "tree/ansible"), os.DirFS(filepath.Join(root, "ansible"))); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"build/cli-release.json", "platform/clusters/production/settings.yaml"} {
+	for _, file := range []string{"platform/clusters/production/settings.yaml"} {
 		if err := os.MkdirAll(filepath.Join(fixture, "tree", filepath.Dir(file)), 0o755); err != nil {
 			t.Fatal(err)
 		}

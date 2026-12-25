@@ -352,9 +352,6 @@ func (c *Commands) convergeRunners(ctx context.Context, plan Plan, playbooks []s
 		}
 		args = append(args, "--extra-vars", string(variables))
 	}
-	if len(drift) == 0 && effectiveHostScope(plan.Affected) == HostScopeRunners && slices.Equal(plan.Affected.RunnerInputs, []string{"build/cli-release.json"}) {
-		args = append(args, "--tags=infra_binary")
-	}
 	return ansiblePlaybooks(ctx, c.runnerAPI(), playbooks, args...)
 }
 

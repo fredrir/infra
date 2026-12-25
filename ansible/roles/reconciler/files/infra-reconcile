@@ -1,0 +1,54 @@
+#!/bin/sh
+# Runs `infra reconcile run "$@"` with a binary built from the tip of main.
+#
+# The units used to start a released binary that an administrator installed,
+# so a change to the supervisor waited for a tag, a release and an Ansible run.
+# Building here lets the supervisor follow main, as the engine it starts
+# already does. This script is the one piece an administrator still installs,
+# which is why it is small.
+#
+# Exit 255 means no usable binary: systemd then marks the unit failed instead
+# of skipping it, and the next timer tick tries again.
+set -eu
+
+repository=${INFRA_RECONCILE_REPOSITORY:?}
+cache=${CACHE_DIRECTORY:?}/supervisor
+binary=$cache/infra
+
+export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+
+# The steps are chained because `set -e` does not apply inside a function that
+# is called as a condition.
+build() {
+	rm -rf "$cache/source" &&
+		mkdir -p "$cache/source" &&
+		git init --quiet --template= "$cache/source" &&
+		git -C "$cache/source" fetch --quiet --depth=1 --no-tags "$repository" refs/heads/main &&
+		git -C "$cache/source" checkout --quiet --detach FETCH_HEAD &&
+		revision=$(git -C "$cache/source" rev-parse HEAD) &&
+		(
+			# GOTOOLCHAIN=auto fetches the toolchain go.mod names when the
+			# packaged Go is older; Ubuntu's package defaults to local.
+			cd "$cache/source" &&
+				GOTOOLCHAIN=${GOTOOLCHAIN:-auto} GOCACHE=$cache/go/cache GOMODCACHE=$cache/go/mod \
+					GOPATH=$cache/go/path GOFLAGS='-mod=readonly -modcacherw' CGO_ENABLED=0 \
+					go build -trimpath -o "$binary.new" ./cmd/infra
+		) &&
+		mv "$binary.new" "$binary" &&
+		echo "$revision" >"$cache/revision"
+}
+
+tip=$(git ls-remote --exit-code "$repository" refs/heads/main | cut -f1) || tip=
+if [ -z "$tip" ]; then
+	echo "infra-reconcile: $repository is unreachable; running the last build" >&2
+elif [ ! -x "$binary" ] || [ "$tip" != "$(cat "$cache/revision" 2>/dev/null)" ]; then
+	if ! build; then
+		echo "infra-reconcile: main at $tip did not build" >&2
+		exit 255
+	fi
+fi
+if [ ! -x "$binary" ]; then
+	echo "infra-reconcile: nothing built yet" >&2
+	exit 255
+fi
+exec "$binary" reconcile run "$@"
