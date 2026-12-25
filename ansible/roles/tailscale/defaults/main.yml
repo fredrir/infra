@@ -1,7 +1,6 @@
 platform_tailscale_version: 1.106.6
 platform_node_name: ""
 platform_tailscale_auth_key_file: ""
-platform_tailscale_bootstrap_approved: false
 platform_tailscale_bootstrap_tags: []
 platform_tailscale_accept_routes: "{{ platform_tailscale_bootstrap_tags in [['tag:platform-worker'], ['tag:platform-volatile']] }}"
 platform_tailscale_cli: /usr/local/bin/tailscale

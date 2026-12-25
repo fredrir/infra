@@ -500,9 +500,6 @@
           "amd64: {sha256}",
           "arm64: {sha256_arm64}"
         ],
-        "ansible/roles/tailscale/tasks/tailscale-bootstrap-contract.yml": [
-          "platform_tailscale_version == '{version}'"
-        ],
         ".github/actions/bazel-cache/action.yml": [
           "version: {version}"
         ],

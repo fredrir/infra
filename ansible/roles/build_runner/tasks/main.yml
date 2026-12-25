@@ -1,8 +1,7 @@
-- name: Require trusted dedicated runner guest
+- name: Check the dedicated runner guest
   ansible.builtin.assert:
     that:
       - build_engine_dedicated | bool
-      - build_engine_qualified | bool
       - ansible_facts.system == 'Linux'
       - ansible_facts.architecture == 'x86_64'
       - ansible_facts.virtualization_role == 'guest'

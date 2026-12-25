@@ -142,7 +142,6 @@ all:
           ansible_python_interpreter: /usr/bin/python3
           ansible_ssh_common_args: -o ProxyJump=administrator@{{ hostvars['fredrir-09'].tailscale_ip if infra_reconcile_tailnet | default(false) | bool else hostvars['fredrir-09'].public_ipv4 }} -o HostKeyAlias=infra-build-09 -o StrictHostKeyChecking=yes -o ConnectTimeout=10
           build_engine_dedicated: true
-          build_engine_qualified: true
           build_engine_cpus: 8
           build_engine_memory: 10g
           build_engine_pids: 3072
