@@ -28,8 +28,8 @@ type SDKUploadOptions struct {
 }
 
 func UploadMacOSSDK(ctx context.Context, o SDKUploadOptions) (err error) {
-	if o.Timeout <= 0 || o.Timeout > 2*time.Hour {
-		return errors.New("upload timeout must be within two hours")
+	if o.Timeout <= 0 {
+		return errors.New("timeout must be positive")
 	}
 	if os.Getenv("SOPS_AGE_KEY_FILE") == "" || os.Getenv("KUBECONFIG") == "" {
 		return errors.New("SOPS_AGE_KEY_FILE and KUBECONFIG required")

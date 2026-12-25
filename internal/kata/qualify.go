@@ -35,8 +35,8 @@ func Qualify(ctx context.Context, o QualifyOptions) (r Qualification, err error)
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return r, errors.New("native Linux amd64 required")
 	}
-	if o.Timeout <= 0 || o.Timeout > 30*time.Minute {
-		return r, errors.New("qualification deadline must be within 30 minutes")
+	if o.Timeout <= 0 {
+		return r, errors.New("timeout must be positive")
 	}
 	if !strings.Contains(o.Image, "@sha256:") || !validDigest(strings.Split(o.Image, "@sha256:")[1]) {
 		return r, errors.New("digest-pinned qualification image required")

@@ -31,9 +31,9 @@ func newPrefetchCommand() *cobra.Command {
 	}}
 	cmd.Flags().StringVar(&opts.Namespace, "namespace", "", "Project namespace")
 	cmd.Flags().StringVar(&opts.Node, "node", "", "Destination node hostname")
-	cmd.Flags().StringVar(&opts.UtilityImage, "utility-image", "", "Verified platform tools image digest")
+	cmd.Flags().StringVar(&opts.UtilityImage, "utility-image", "", "Platform tools image, by digest")
 	cmd.Flags().StringSliceVar(&opts.PullSecrets, "pull-secret", []string{"ghcr"}, "Namespace image pull secrets")
-	cmd.Flags().DurationVar(&opts.Timeout, "timeout", 30*time.Second, "Prefetch deadline, at most one minute")
+	cmd.Flags().DurationVar(&opts.Timeout, "timeout", 30*time.Second, "Prefetch deadline")
 	cmd.Flags().BoolVar(&apply, "apply", false, "Create, wait for and remove the prefetch job")
 	return cmd
 }

@@ -30,8 +30,8 @@ func PrefetchManifest(o PrefetchOptions) ([]byte, error) {
 	if !strings.HasPrefix(o.Name, "infra-prefetch-") || len(o.Name) > 63 || !resourceName.MatchString(o.Name) || len(o.Namespace) > 63 || !resourceName.MatchString(o.Namespace) || len(o.Node) > 253 || !resourceName.MatchString(o.Node) {
 		return nil, errors.New("valid prefetch name, namespace and node required")
 	}
-	if o.Timeout < time.Second || o.Timeout > time.Minute {
-		return nil, errors.New("prefetch timeout must be within one minute")
+	if o.Timeout < time.Second {
+		return nil, errors.New("prefetch timeout of at least one second required")
 	}
 	if !strings.HasPrefix(o.UtilityImage, "ghcr.io/fredrir/platform-backup-tools@sha256:") || !prefetchImage.MatchString(o.UtilityImage) || len(o.Images) == 0 || len(o.Images) > 8 {
 		return nil, errors.New("pinned platform tools and one to eight pinned images required")
