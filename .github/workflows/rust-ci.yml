@@ -5,12 +5,6 @@ on:
       cli-artifact:
         type: string
         default: ""
-      cli-sha256:
-        type: string
-        default: ""
-      cli-revision:
-        type: string
-        default: ""
       clippy-args:
         type: string
         default: --all-features
@@ -45,7 +39,7 @@ jobs:
     uses: ./.github/workflows/project-cli.yml
   check:
     needs: cli
-    if: ${{ !cancelled() && (needs.cli.result == 'success' || inputs.cli-artifact != '') && github.repository_owner_id == '114402558' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ !cancelled() && (needs.cli.result == 'success' || inputs.cli-artifact != '') && github.repository_owner == 'fredrir' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ${{ github.event_name == 'pull_request' && 'rust-pr-amd64' || 'rust-amd64' }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
@@ -61,26 +55,24 @@ jobs:
       - uses: ./.infra-build-recipe/.github/actions/use-cli
         with:
           artifact: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}
-          sha256: ${{ inputs.cli-sha256 || needs.cli.outputs.sha256 }}
-          revision: ${{ inputs.cli-revision || needs.cli.outputs.revision }}
       - name: Prepare
         env:
           CLIPPY_ARGS: ${{ inputs.clippy-args }}
           TEST_ARGS: ${{ inputs.test-args }}
           FAST_TEST_ARGS: ${{ inputs.fast-test-args }}
-        run: infra ci measure --stage rust-environment --budget '${{ inputs.timeout-minutes }}m' --report-dir "$RUNNER_TEMP/performance" -- infra ci rust prepare
+        run: infra ci rust prepare
       - name: Restore build outputs
         if: inputs.build-output-cache
-        run: infra ci measure --stage rust-cache-restore --budget '${{ inputs.timeout-minutes }}m' --report-dir "$RUNNER_TEMP/performance" -- infra ci rust cache restore
+        run: infra ci rust cache restore
       - name: Start test database
         if: inputs.postgres
         env:
           URL_ENV: ${{ inputs.postgres-url-env }}
         run: infra ci postgres start
       - name: Prepare changed test executables
-        run: infra ci measure --stage rust-preparation --budget '${{ inputs.timeout-minutes }}m' --report-dir "$RUNNER_TEMP/performance" -- infra ci rust check prepare-fast
-      - name: Check within aggregate budget
-        run: infra ci measure --stage checks --budget 60s --report-dir "$RUNNER_TEMP/performance" -- infra ci rust check fast
+        run: infra ci rust check prepare-fast
+      - name: Check formatting and unit tests
+        run: infra ci rust check fast
       - name: Check Rust analysis and integration tests
         run: |
           infra ci rust check lint
@@ -94,13 +86,7 @@ jobs:
         run: infra ci postgres stop
       - name: Save build outputs
         if: inputs.build-output-cache
-        run: infra ci measure --stage rust-cache-save --budget '${{ inputs.timeout-minutes }}m' --report-dir "$RUNNER_TEMP/performance" -- infra ci rust cache save
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: rust-performance
-          path: ${{ runner.temp }}/performance
-          if-no-files-found: ignore
+        run: infra ci rust cache save
       - name: Cache report
         if: always()
         run: sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true

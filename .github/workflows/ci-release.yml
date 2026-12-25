@@ -1,4 +1,7 @@
 name: Release shared CI
+# The other repositories call the workflows here at the tag ci-v1. Once main
+# has been reconciled, the tag moves to that commit and they pick it up on
+# their next run.
 on:
   workflow_run:
     workflows: [Reconcile infrastructure]
@@ -6,79 +9,31 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-promotion
+  group: ci-channel
   cancel-in-progress: false
 jobs:
-  release:
-    if: github.repository == 'fredrir/infra' && github.ref_protected && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == 'fredrir/infra'
+  move:
+    if: github.repository == 'fredrir/infra' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
-      contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: main
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Select shared CI changes
-        id: changes
-        env:
-          CI_REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          base=$(jq -er '.revision | select(test("^[a-f0-9]{40}$"))' build/ci-channel.json)
-          git cat-file -e "$base^{commit}"
-          git cat-file -e "$CI_REVISION^{commit}"
-          changed=false
-          if ! git diff --quiet "$base" "$CI_REVISION" -- internal/ cmd/infra/ go.mod go.sum build/toolchain.json build/projects/ .github/trivy-ignore.yaml .github/workflows/ .github/actions/ platform/projects/y/*.Dockerfile platform/projects/y/Caddyfile; then
-            changed=true
-          fi
-          printf 'changed=%s\n' "$changed" >> "$GITHUB_OUTPUT"
-      - name: Select the checked CI revision
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          CI_REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: git checkout --detach "$CI_REVISION"
-      - uses: ./.github/actions/cli-inputs
-        id: cli-inputs
-        if: steps.changes.outputs.changed == 'true'
-      - name: Require a matching released CLI
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          CLI_RELEASED: ${{ steps.cli-inputs.outputs.released }}
-        run: |
-          test "$CLI_RELEASED" = true
-          version=$(jq -er '.tag' build/cli-release.json)
-          checksum=$(jq -er '.sha256' build/cli-release.json)
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 "https://github.com/fredrir/infra/releases/download/$version/infra-linux-amd64" --output "$RUNNER_TEMP/infra-release"
-          printf '%s  %s\n' "$checksum" "$RUNNER_TEMP/infra-release" | sha256sum --check --strict
-      - name: Restore the channel checkout
-        if: steps.changes.outputs.changed == 'true'
-        run: git checkout main
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        if: steps.changes.outputs.changed == 'true'
-        with:
-          go-version-file: go.mod
       - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
-        if: steps.changes.outputs.changed == 'true'
-        id: release-token
+        id: token
         with:
           scope: fredrir/infra
-          identity: ci-release
-      - name: Publish shared CI release
-        if: steps.changes.outputs.changed == 'true'
+          identity: ci-channel
+      - name: Move ci-v1 to the reconciled commit
         env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
-          CI_RELEASE: ci-v1.0.${{ github.run_id }}
-          CI_REVISION: ${{ github.event.workflow_run.head_sha }}
-        run: go run ./cmd/infra ci channel release --release "$CI_RELEASE" --revision "$CI_REVISION"
-      - name: Propose channel promotion
-        if: steps.changes.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
-          CI_RELEASE: ci-v1.0.${{ github.run_id }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
         run: |
-          gh auth setup-git
-          go run ./cmd/infra ci channel prepare --release "$CI_RELEASE"
-          go run ./cmd/infra ci channel propose
+          status=$(gh api "repos/fredrir/infra/compare/ci-v1...$REVISION" --jq .status)
+          # Runs can finish out of order; a commit the tag has already passed leaves it where it is.
+          if [ "$status" = behind ] || [ "$status" = identical ]; then
+            echo "ci-v1 stays where it is: $REVISION is $status" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api --method PATCH repos/fredrir/infra/git/refs/tags/ci-v1 -f "sha=$REVISION" -F force=true --silent
+          echo "ci-v1 moved to $REVISION" >> "$GITHUB_STEP_SUMMARY"

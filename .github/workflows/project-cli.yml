@@ -1,4 +1,6 @@
 name: Project CI binary
+# Builds the CLI from the infrastructure revision the calling workflow runs at,
+# so a project repository gets the CLI that matches the shared workflows it called.
 on:
   workflow_call:
     outputs:
@@ -24,24 +26,11 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-      - uses: ./.github/actions/cli-inputs
-        id: inputs
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        if: steps.inputs.outputs.released != 'true'
         with:
           go-version-file: go.mod
           cache: true
-      - uses: ./.github/actions/setup-infra
-        if: steps.inputs.outputs.released == 'true'
-        with:
-          root: .
-      - name: Reuse the matching released CLI
-        if: steps.inputs.outputs.released == 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/infra-cli"
-          cp "$INFRA_BINARY" "$RUNNER_TEMP/infra-cli/infra"
-      - name: Build shared CLI
-        if: steps.inputs.outputs.released != 'true'
+      - name: Build CLI
         env:
           CGO_ENABLED: "0"
         run: go build -trimpath -o "$RUNNER_TEMP/infra-cli/infra" ./cmd/infra

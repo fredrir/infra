@@ -15,6 +15,14 @@ on:
       source-revision:
         required: true
         type: string
+      # The run that built the image. With both, an older build that arrives late does not replace a newer one.
+      run-id:
+        required: false
+        type: string
+      run-attempt:
+        required: false
+        type: string
+      # Sent by callers of an earlier build-image.yml; accepted so their requests still start, and unused.
       workflow-revision:
         required: false
         type: string
@@ -26,78 +34,48 @@ concurrency:
   group: deploy-${{ inputs.image }}
   cancel-in-progress: false
 jobs:
+  cli:
+    if: github.repository == 'fredrir/infra' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infra-cli.yml
   deploy:
-    if: github.repository_owner_id == '114402558' && github.repository_id == '1328085692' && github.ref == 'refs/heads/main' && github.ref_protected
+    needs: cli
     runs-on: deploy-amd64
     timeout-minutes: 10
     permissions:
       contents: read
-      packages: read
       id-token: write
     steps:
-      - name: Fetch current deployment configuration
+      # The newest main, which can be ahead of the commit this run was dispatched on.
+      - name: Fetch main
         run: |
-          test ! -e .git && test ! -L .git
           git init --quiet
           git remote add origin https://github.com/fredrir/infra
           git -c credential.helper= -c http.extraHeader= fetch --quiet --depth=1 origin refs/heads/main
-          git -c core.hooksPath=/dev/null checkout --quiet -B main FETCH_HEAD
-      - uses: ./.github/actions/setup-infra
+          git checkout --quiet -B main FETCH_HEAD
+      - uses: ./.github/actions/use-cli
         with:
-          root: .
+          artifact: ${{ needs.cli.outputs.artifact }}
       - name: Install tools
-        run: |
-          infra ci install-tools gh cosign
-          command -v kustomize >/dev/null || infra ci install-tools kustomize
+        run: infra ci install-tools gh
       - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
         id: deployment-token
         with:
           scope: fredrir/infra
           identity: deploy
-      - name: Verify and deploy
+      - name: Deploy
         env:
-          GH_TOKEN: ${{ github.token }}
           DEPLOY_TOKEN: ${{ steps.deployment-token.outputs.token }}
-          REGISTRY_TOKEN: ${{ github.token }}
           SOURCE_REPOSITORY_ID: ${{ inputs.repository-id }}
           IMAGE_NAME: ${{ inputs.image }}
           IMAGE_DIGEST: ${{ inputs.digest }}
           SOURCE_REVISION: ${{ inputs.source-revision }}
-          WORKFLOW_REVISION: ${{ inputs.workflow-revision }}
-        run: infra ci measure --stage promotion --budget 30s --report-dir "$RUNNER_TEMP/performance" -- infra ci deploy "$GITHUB_WORKSPACE"
-      - name: Wait for production publication
-        if: inputs.image == 'ghcr.io/fredrir/llunde-frontend'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          DESIRED_REVISION=$(git rev-parse HEAD)
-          export DESIRED_REVISION
-          infra ci measure --stage publication-wait --budget 8m --report-dir "$RUNNER_TEMP/performance" -- python3 -c '
-          import os, subprocess, time
-          endpoint = "repos/fredrir/infra/compare/" + os.environ["DESIRED_REVISION"] + "...production"
-          while True:
-              status = subprocess.check_output(["gh", "api", endpoint, "--jq", ".status"], text=True).strip()
-              if status in ["identical", "ahead"]:
-                  break
-              if status != "behind":
-                  raise SystemExit("Production history diverged from the promoted revision")
-              time.sleep(2)
-          '
-      - name: Verify served frontend revision
-        if: inputs.image == 'ghcr.io/fredrir/llunde-frontend'
-        env:
-          SOURCE_REVISION: ${{ inputs.source-revision }}
-        run: |
-          GITHUB_SHA="$SOURCE_REVISION" infra ci measure --stage served-revision --budget 65s --report-dir "$RUNNER_TEMP/performance" -- \
-            infra ci wait-revision --url https://llunde.no/.well-known/revision --revision "$SOURCE_REVISION" --budget 60s
+          SOURCE_RUN_ID: ${{ inputs.run-id }}
+          SOURCE_RUN_ATTEMPT: ${{ inputs.run-attempt }}
+        run: infra ci deploy "$GITHUB_WORKSPACE"
       - name: Report desired revision
         run: |
           printf 'Desired infrastructure revision: %s\n\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           echo 'The Reconcile infrastructure workflow applies and verifies production.' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: deployment-performance-${{ github.run_id }}
-          path: ${{ runner.temp }}/performance
-          if-no-files-found: ignore
-          retention-days: 14

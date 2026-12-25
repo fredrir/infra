@@ -14,6 +14,13 @@
     - images/runner-check/ubuntu.sources
     - platform/components/object-store-trust/ca.crt
   check: infra version
+- image: ghcr.io/fredrir/infra-runner-deploy
+  dockerfile: images/runner-deploy/Containerfile
+  cli: true
+  inputs:
+    - images/runner-deploy
+    - images/runner-check/ubuntu.sources
+  check: infra version; gh --version; kustomize version
 - image: ghcr.io/fredrir/platform-caddy
   dockerfile: images/caddy/Containerfile
   inputs:

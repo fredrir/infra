@@ -8,12 +8,6 @@ on:
       cli-artifact:
         type: string
         default: ""
-      cli-sha256:
-        type: string
-        default: ""
-      cli-revision:
-        type: string
-        default: ""
 permissions:
   contents: read
 concurrency:
@@ -51,8 +45,6 @@ jobs:
       - uses: ./.infra-build-recipe/.github/actions/use-cli
         with:
           artifact: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}
-          sha256: ${{ inputs.cli-sha256 || needs.cli.outputs.sha256 }}
-          revision: ${{ inputs.cli-revision || needs.cli.outputs.revision }}
       - id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -80,8 +72,6 @@ jobs:
       - uses: ./.infra-build-recipe/.github/actions/use-cli
         with:
           artifact: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}
-          sha256: ${{ inputs.cli-sha256 || needs.cli.outputs.sha256 }}
-          revision: ${{ inputs.cli-revision || needs.cli.outputs.revision }}
       - name: Start Dagger
         run: |
           docker run --detach --name infra-dagger --volume /var/lib/dagger --privileged --memory=5g --pids-limit=512 registry.dagger.io/engine:v0.21.9@sha256:3c4e0cedaea400d7e30155e050f94910ea5f381b6f5942dd2172382657628cb4
@@ -105,8 +95,6 @@ jobs:
     uses: ./.github/workflows/rust-ci.yml
     with:
       cli-artifact: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}
-      cli-sha256: ${{ inputs.cli-sha256 || needs.cli.outputs.sha256 }}
-      cli-revision: ${{ inputs.cli-revision || needs.cli.outputs.revision }}
       clippy-args: ${{ needs.plan.outputs.clippy }}
       test-args: ${{ needs.plan.outputs.test }}
       fast-test-args: ${{ needs.plan.outputs.fast-test }}

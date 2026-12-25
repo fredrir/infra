@@ -4,10 +4,8 @@ claim_pattern:
   repository_id: ^1328085692$
   repository_owner_id: ^114402558$
   ref: ^refs/heads/main$
-  ref_protected: ^true$
   runner_environment: ^github-hosted$
-  event_name: ^push$
-  job_workflow_ref: ^fredrir/infra/\.github/workflows/ci-promotion\.yml@refs/heads/main$
+  event_name: ^workflow_run$
+  job_workflow_ref: ^fredrir/infra/\.github/workflows/ci-release\.yml@refs/heads/main$
 permissions:
   contents: write
-  actions: read

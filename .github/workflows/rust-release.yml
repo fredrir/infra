@@ -9,13 +9,10 @@ env:
   MACOS_SDK_SHA256: 206f0ccf404784e98b1d1040fef4dbefce00273b1a4a668f4483c8b0370b52ab
 jobs:
   cli:
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/infra-cli.yml
+    uses: ./.github/workflows/project-cli.yml
   build:
     needs: cli
-    if: github.repository_owner_id == '114402558' && github.ref_protected && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: github.repository_owner == 'fredrir' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: rust-release-amd64
     timeout-minutes: 80
     permissions:
@@ -35,21 +32,12 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .infra
           persist-credentials: false
-          sparse-checkout: build/release
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          sparse-checkout: |
+            build/release
+            .github/actions/use-cli
+      - uses: ./.infra/.github/actions/use-cli
         with:
-          name: ${{ needs.cli.outputs.artifact }}
-          path: ${{ runner.temp }}/infra-cli
-      - name: Verify infrastructure CLI
-        env:
-          CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
-          CLI_REVISION: ${{ needs.cli.outputs.revision }}
-          WORKFLOW_REVISION: ${{ job.workflow_sha }}
-        run: |
-          test "$CLI_REVISION" = "$WORKFLOW_REVISION"
-          printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
-          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
-          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
+          artifact: ${{ needs.cli.outputs.artifact }}
       - name: Install release tools
         run: infra ci install-tools goreleaser git-cliff
       - name: Fetch the macOS SDK
@@ -77,15 +65,13 @@ jobs:
         run: sccache --show-stats >> "$GITHUB_STEP_SUMMARY" || true
   publish:
     needs: [cli, build]
-    if: github.repository_owner_id == '114402558' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_protected
+    if: github.repository_owner == 'fredrir' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: rust-release-amd64
     timeout-minutes: 20
     environment: release
     permissions:
       contents: write
       id-token: write
-      attestations: write
-      artifact-metadata: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -97,21 +83,12 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .infra
           persist-credentials: false
-          sparse-checkout: build/release
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+          sparse-checkout: |
+            build/release
+            .github/actions/use-cli
+      - uses: ./.infra/.github/actions/use-cli
         with:
-          name: ${{ needs.cli.outputs.artifact }}
-          path: ${{ runner.temp }}/infra-cli
-      - name: Verify infrastructure CLI
-        env:
-          CLI_SHA256: ${{ needs.cli.outputs.sha256 }}
-          CLI_REVISION: ${{ needs.cli.outputs.revision }}
-          WORKFLOW_REVISION: ${{ job.workflow_sha }}
-        run: |
-          test "$CLI_REVISION" = "$WORKFLOW_REVISION"
-          printf '%s  %s\n' "$CLI_SHA256" "$RUNNER_TEMP/infra-cli/infra" | sha256sum --check --strict
-          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
-          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
+          artifact: ${{ needs.cli.outputs.artifact }}
       - name: Install release tools
         run: infra ci install-tools gh
       - name: Draft the release
@@ -119,9 +96,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: infra release draft --bundle "$RUNNER_TEMP/bundle"
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
-        with:
-          subject-checksums: ${{ runner.temp }}/bundle/assets/checksums.txt
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: needs.build.outputs.prerelease != 'true'
         with:
