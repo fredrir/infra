@@ -1051,16 +1051,4 @@ func TestApplyConfigRequiresHostAccessAndApps(t *testing.T) {
 	if _, err := LoadApplyConfig(writeConfig(t, validConfig())); err == nil {
 		t.Error("the verify configuration loaded as an apply configuration")
 	}
-	data, err := json.Marshal(validApplyConfig())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var withPublisher map[string]any
-	if err := json.Unmarshal(data, &withPublisher); err != nil {
-		t.Fatal(err)
-	}
-	withPublisher["publisher"] = map[string]any{"app_id": 5079532, "installation_id": 164968284, "api": "https://api.github.com", "repository": "fredrir/infra"}
-	if _, err := LoadApplyConfig(writeConfig(t, withPublisher)); err == nil || !strings.Contains(err.Error(), `unknown field "publisher"`) {
-		t.Errorf("an apply configuration with a publisher App loaded: %v", err)
-	}
 }

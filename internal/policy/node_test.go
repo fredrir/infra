@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,10 +9,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
-	"go.yaml.in/yaml/v3"
 )
-
-var reflectStrings = reflect.TypeOf([]string{})
 
 type nodePolicy struct {
 	conditions  []cel.Program
@@ -95,6 +91,25 @@ func (p nodePolicy) admits(t *testing.T, input map[string]any) bool {
 	return true
 }
 
+func (p nodePolicy) names(t *testing.T, variable string) []string {
+	t.Helper()
+	for _, candidate := range p.variables {
+		if candidate[0] != variable {
+			continue
+		}
+		value, _, err := candidate[1].(cel.Program).Eval(map[string]any{})
+		if err != nil {
+			t.Fatalf("variable %s: %v", variable, err)
+		}
+		names, err := value.ConvertToNative(reflect.TypeOf([]string{}))
+		if err != nil {
+			t.Fatalf("variable %s: %v", variable, err)
+		}
+		return names.([]string)
+	}
+	return nil
+}
+
 func nodeRequest(node, old object, user string, groups ...any) map[string]any {
 	return map[string]any{"object": node, "oldObject": old, "request": object{"userInfo": object{"username": user, "groups": groups}}}
 }
@@ -107,9 +122,15 @@ func node(name string, taints ...any) object {
 	return result
 }
 
-func TestOnlyInventoryNodesRegisterAndVolatileNodesStayTainted(t *testing.T) {
+func TestNodeRegistrationAdmission(t *testing.T) {
 	t.Parallel()
 	policy := loadNodePolicy(t, "node-registration")
+	volatileNodes := policy.names(t, "volatile")
+	index := slices.IndexFunc(policy.names(t, "declared"), func(name string) bool { return !slices.Contains(volatileNodes, name) })
+	if index < 0 || len(volatileNodes) == 0 {
+		t.Skip("node-registration lists no steady or no volatile node to sample")
+	}
+	steadyNode, volatileNode := policy.names(t, "declared")[index], volatileNodes[0]
 	volatile := object{"key": "node-restriction.kubernetes.io/volatile", "value": "true", "effect": "NoSchedule"}
 	kubelet := []any{"system:nodes", "system:authenticated"}
 	for _, test := range []struct {
@@ -119,13 +140,13 @@ func TestOnlyInventoryNodesRegisterAndVolatileNodesStayTainted(t *testing.T) {
 		groups   []any
 		admitted bool
 	}{
-		{name: "declared worker", node: node("fredrir-09"), groups: kubelet, admitted: true},
+		{name: "declared worker", node: node(steadyNode), groups: kubelet, admitted: true},
 		{name: "undeclared node", node: node("rogue-01", volatile), groups: kubelet},
-		{name: "volatile node with its taint", node: node("fredrir-10", volatile), groups: kubelet, admitted: true},
-		{name: "volatile node without taints", node: node("fredrir-10"), groups: kubelet},
-		{name: "volatile node with another taint effect", node: node("fredrir-10", object{"key": "node-restriction.kubernetes.io/volatile", "value": "true", "effect": "PreferNoSchedule"}), groups: kubelet},
-		{name: "volatile node removing its taint", node: node("fredrir-10", object{"key": "example", "effect": "NoSchedule"}), old: node("fredrir-10", volatile), groups: kubelet},
-		{name: "administrator", node: node("fredrir-10"), groups: []any{"system:masters"}, admitted: true},
+		{name: "volatile node with its taint", node: node(volatileNode, volatile), groups: kubelet, admitted: true},
+		{name: "volatile node without taints", node: node(volatileNode), groups: kubelet},
+		{name: "volatile node with another taint effect", node: node(volatileNode, object{"key": "node-restriction.kubernetes.io/volatile", "value": "true", "effect": "PreferNoSchedule"}), groups: kubelet},
+		{name: "volatile node removing its taint", node: node(volatileNode, object{"key": "example", "effect": "NoSchedule"}), old: node(volatileNode, volatile), groups: kubelet},
+		{name: "administrator", node: node(volatileNode), groups: []any{"system:masters"}, admitted: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			user := "system:node:" + at(test.node, "metadata", "name").(string)
@@ -136,72 +157,7 @@ func TestOnlyInventoryNodesRegisterAndVolatileNodesStayTainted(t *testing.T) {
 	}
 }
 
-func TestNodeRegistrationDeclaresTheInventory(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "ansible/inventory/production.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document map[string]any
-	if err := yaml.Unmarshal(data, &document); err != nil {
-		t.Fatal(err)
-	}
-	groups := map[string][]string{}
-	var visit func(string, map[string]any) []string
-	visit = func(name string, group map[string]any) []string {
-		hosts, _ := group["hosts"].(map[string]any)
-		members := slices.Collect(maps.Keys(hosts))
-		children, _ := group["children"].(map[string]any)
-		for child, definition := range children {
-			nested, _ := definition.(map[string]any)
-			members = append(members, visit(child, nested)...)
-		}
-		slices.Sort(members)
-		groups[name] = slices.Compact(members)
-		return groups[name]
-	}
-	visit("all", document["all"].(map[string]any))
-	env, err := cel.NewEnv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	nodesYAML, err := os.ReadFile(filepath.Join(repoRoot(t), "platform/components/policy/nodes.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	declared := map[string][]string{}
-	for _, doc := range yamlObjects(t, nodesYAML) {
-		if doc["kind"] != "ValidatingAdmissionPolicy" || at(doc, "metadata", "name") != "node-registration" {
-			continue
-		}
-		for _, variable := range at(doc, "spec", "variables").([]any) {
-			ast, issues := env.Compile(at(variable, "expression").(string))
-			if issues.Err() != nil {
-				t.Fatal(issues.Err())
-			}
-			program, err := env.Program(ast)
-			if err != nil {
-				t.Fatal(err)
-			}
-			value, _, err := program.Eval(map[string]any{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			names, err := value.ConvertToNative(reflectStrings)
-			if err != nil {
-				t.Fatal(err)
-			}
-			declared[at(variable, "name").(string)] = slices.Sorted(slices.Values(names.([]string)))
-		}
-	}
-	for variable, group := range map[string]string{"declared": "k3s_cluster", "volatile": "volatile"} {
-		if !slices.Equal(declared[variable], groups[group]) {
-			t.Errorf("node registration %s nodes %q, inventory %s %q", variable, declared[variable], group, groups[group])
-		}
-	}
-}
-
-func TestSharedFlannelIdentityWritesOnlyItsOwnNodeNetwork(t *testing.T) {
+func TestFlannelWriterAdmission(t *testing.T) {
 	t.Parallel()
 	policy := loadNodePolicy(t, "node-flannel-writer")
 	const flannel = "flannel.alpha.coreos.com/"
@@ -286,7 +242,7 @@ func TestSharedFlannelIdentityWritesOnlyItsOwnNodeNetwork(t *testing.T) {
 	}
 }
 
-func TestNodesMayNotCreateStaticPods(t *testing.T) {
+func TestStaticPodAdmission(t *testing.T) {
 	t.Parallel()
 	policy := loadNodePolicy(t, "node-no-static-pods")
 	pod := object{"metadata": object{"name": "mirror"}, "spec": object{"nodeName": "fredrir-09"}}

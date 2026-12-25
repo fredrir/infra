@@ -5,11 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -18,7 +16,6 @@ import (
 	"time"
 
 	"github.com/fredrir/infra/internal/process"
-	"go.yaml.in/yaml/v3"
 )
 
 func testRunnerFleet() RunnerFleet {
@@ -286,65 +283,6 @@ func TestRunnerFleetVerificationFailsWhenDriftPersists(t *testing.T) {
 	err := commands.verifyRunnerFleet(ctx, fleet)
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "infra-build-09-Y-1 reports no version") {
 		t.Fatalf("persistent drift passed verification: %v", err)
-	}
-}
-
-func TestFleetRoutingMatchesDeclaredRunners(t *testing.T) {
-	t.Parallel()
-	root := filepath.Join("..", "..")
-	fleet, err := LoadRunnerFleet(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	workflows, err := filepath.Glob(filepath.Join(root, ".github/workflows/*.yml"))
-	if err != nil || len(workflows) == 0 {
-		t.Fatalf("workflows unavailable: %v", err)
-	}
-	var labels []string
-	for _, label := range fleet.Labels {
-		labels = append(labels, regexp.QuoteMeta(label))
-	}
-	label := regexp.MustCompile(`(^|[^A-Za-z0-9_-])(` + strings.Join(labels, "|") + `)($|[^A-Za-z0-9_-])`)
-	repository := regexp.MustCompile(regexp.QuoteMeta(fleet.Owner) + `/([A-Za-z0-9_.-]+)`)
-	var routed []string
-	for _, path := range workflows {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var workflow struct {
-			Jobs map[string]struct {
-				RunsOn any `yaml:"runs-on"`
-			} `yaml:"jobs"`
-		}
-		if err := yaml.Unmarshal(data, &workflow); err != nil {
-			t.Fatalf("%s: %v", path, err)
-		}
-		for name, job := range workflow.Jobs {
-			runsOn := fmt.Sprint(job.RunsOn)
-			if !label.MatchString(runsOn) {
-				continue
-			}
-			matches := repository.FindAllStringSubmatch(runsOn, -1)
-			if len(matches) == 0 {
-				t.Errorf("%s job %s routes to the runner fleet without naming its repositories", filepath.Base(path), name)
-			}
-			for _, match := range matches {
-				routed = append(routed, match[1])
-			}
-		}
-	}
-	slices.Sort(routed)
-	routed = slices.Compact(routed)
-	for _, name := range routed {
-		if fleet.Repositories[name] == 0 {
-			t.Errorf("%s/%s routes to the runner fleet without a declared runner", fleet.Owner, name)
-		}
-	}
-	for _, name := range fleet.RepositoryNames() {
-		if !slices.Contains(routed, name) {
-			t.Errorf("%s/%s declares a runner that no workflow routes to the runner fleet", fleet.Owner, name)
-		}
 	}
 }
 

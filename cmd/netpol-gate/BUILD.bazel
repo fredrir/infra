@@ -13,9 +13,3 @@ go_binary(
     embed = [":netpol-gate_lib"],
     visibility = ["//visibility:public"],
 )
-
-filegroup(
-    name = "image_sources",
-    srcs = ["main.go"],
-    visibility = ["//:__pkg__"],
-)

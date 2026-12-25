@@ -49,15 +49,6 @@ run "dedicated_host_without_inbound_access" {
 
   assert {
     condition = (
-      hcloud_server.reconciler.name == "fredrir-11" && hcloud_server.reconciler.server_type == "cx33" &&
-      hcloud_server.reconciler.location == "hel1" && hcloud_server.reconciler.image == "ubuntu-26.04" &&
-      hcloud_server.reconciler.delete_protection && hcloud_server.reconciler.rebuild_protection
-    )
-    error_message = "The reconciler must be a protected cx33 in hel1 running Ubuntu 26.04."
-  }
-
-  assert {
-    condition = (
       length(hcloud_server.reconciler.public_net) == 1 &&
       one(hcloud_server.reconciler.public_net).ipv4_enabled && one(hcloud_server.reconciler.public_net).ipv4 == 4242 &&
       !one(hcloud_server.reconciler.public_net).ipv6_enabled

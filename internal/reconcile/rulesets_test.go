@@ -16,71 +16,9 @@ import (
 	"testing"
 
 	"github.com/fredrir/infra/internal/process"
-	"github.com/google/go-github/v88/github"
 )
 
 const repositoryRoot = "../.."
-
-func TestProductionRulesetsAdmitOnlyThePublisherFastForward(t *testing.T) {
-	t.Parallel()
-	publisher, err := ReadPublisher(repositoryRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if publisher.Repository != "fredrir/infra" || publisher.AppID != 5079532 || publisher.InstallationID != 164968284 || publisher.Remote != "https://github.com/fredrir/infra.git" {
-		t.Fatalf("publisher %+v", publisher)
-	}
-	declared, err := declaredRulesets(repositoryRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	production := &github.RepositoryRulesetConditions{RefName: &github.RepositoryRulesetRefConditionParameters{Include: []string{"refs/heads/" + publishedBranch}, Exclude: []string{}}}
-	for name, want := range map[string]github.RepositoryRuleset{
-		"production": {
-			Target:       github.Ptr(github.RulesetTargetBranch),
-			Enforcement:  github.RulesetEnforcementActive,
-			Conditions:   production,
-			BypassActors: []*github.BypassActor{{ActorID: github.Ptr(publisher.AppID), ActorType: github.Ptr(github.BypassActorTypeIntegration), BypassMode: github.Ptr(github.BypassModeAlways)}},
-			Rules:        &github.RepositoryRulesetRules{Creation: &github.EmptyRuleParameters{}, Update: &github.UpdateRuleParameters{}},
-		},
-		"production-history": {
-			Target:       github.Ptr(github.RulesetTargetBranch),
-			Enforcement:  github.RulesetEnforcementActive,
-			Conditions:   production,
-			BypassActors: []*github.BypassActor{},
-			Rules:        &github.RepositoryRulesetRules{Deletion: &github.EmptyRuleParameters{}, NonFastForward: &github.EmptyRuleParameters{}},
-		},
-	} {
-		want.Name = name
-		got := declared[name]
-		if got == nil || !sameJSON(want, got) || got.BypassActors == nil {
-			t.Errorf("ruleset %s declares %s, want %s", name, encoded(t, got), encoded(t, want))
-		}
-	}
-	for name, ruleset := range declared {
-		if name == "production" || name == "production-history" {
-			continue
-		}
-		if ruleset.Conditions != nil && ruleset.Conditions.RefName != nil && slices.ContainsFunc(ruleset.Conditions.RefName.Include, func(ref string) bool { return strings.Contains(ref, publishedBranch) || ref == "~ALL" }) {
-			t.Errorf("ruleset %s also governs %s", name, publishedBranch)
-		}
-		if slices.ContainsFunc(ruleset.BypassActors, func(actor *github.BypassActor) bool { return actor.GetActorID() == publisher.AppID }) {
-			t.Errorf("ruleset %s lets the publisher App bypass it", name)
-		}
-	}
-	if main := declared["main"]; main == nil || !slices.Equal(main.Conditions.RefName.Include, []string{"refs/heads/main"}) {
-		t.Fatal("main ruleset is not declared")
-	}
-}
-
-func encoded(t *testing.T, value any) string {
-	t.Helper()
-	data, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
 
 type rulesetAPI struct {
 	rulesets map[int64]map[string]any

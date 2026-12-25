@@ -29,7 +29,3 @@
   command: go test -count=1 ./internal/policy
   warmup: 1
   runs: 5
-- name: promotion-render
-  command: go test -count=1 -run TestToolsPromotionRendersCopiedPlatformWithoutLegacyScripts ./internal/platformops
-  warmup: 1
-  runs: 5

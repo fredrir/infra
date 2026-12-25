@@ -700,7 +700,6 @@
         "version": "https://pkgs.tailscale.com/stable/?mode=json#tailscale_{version}_amd64.tgz",
         "sha256_arm64": "https://pkgs.tailscale.com/stable/tailscale_{version}_arm64.tgz"
       },
-      "hold": "internal/contracts/bazel_cache_workflows_test.go audits this release together with actions.tailscale/github-action",
       "binaries": {
         "tailscale": "tailscale_{version}_amd64/tailscale",
         "tailscaled": "tailscale_{version}_amd64/tailscaled"
@@ -1098,8 +1097,7 @@
     },
     "tailscale/github-action": {
       "version": "v4.1.2",
-      "revision": "306e68a486fd2350f2bfc3b19fcd143891a4a2d8",
-      "hold": "internal/contracts/bazel_cache_workflows_test.go audits this release together with tools.tailscale"
+      "revision": "306e68a486fd2350f2bfc3b19fcd143891a4a2d8"
     }
   },
   "providers": {

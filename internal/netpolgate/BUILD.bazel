@@ -15,12 +15,3 @@ go_test(
     srcs = ["gate_test.go"],
     embed = [":netpolgate"],
 )
-
-filegroup(
-    name = "image_sources",
-    srcs = [
-        "gate.go",
-        "run.go",
-    ],
-    visibility = ["//:__pkg__"],
-)

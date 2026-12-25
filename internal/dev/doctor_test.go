@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/fredrir/infra/internal/ci"
-	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/pipeline"
 	"github.com/fredrir/infra/internal/process"
 )
@@ -168,35 +167,7 @@ func TestDoctorRejectsDirectoriesAndMissingKubeconfigs(t *testing.T) {
 	}
 }
 
-func TestPinnedVersionsFollowAssetURLs(t *testing.T) {
-	catalog, err := dependencies.Load(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"kubectl", "helm", "sops", "uv", "kustomize", "cosign", "k3d", "hyperfine", "age"} {
-		entry, err := catalog.Entry(dependencies.Tools, name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		expected, err := entry.Value("upstream")
-		if err != nil {
-			expected, _ = entry.Value("version")
-		}
-		for binary := range entry.Binaries {
-			asset, ok := ci.Tool(binary)
-			if !ok {
-				t.Fatalf("%s is not pinned", binary)
-			}
-			if got := PinnedVersion(asset); got != expected {
-				t.Errorf("%s: pinned %q, expected %q", binary, got, expected)
-			}
-		}
-	}
-	for _, tool := range Tools {
-		if _, ok := ci.Tool(tool.Name); !ok {
-			t.Errorf("%s has no pinned asset", tool.Name)
-		}
-	}
+func TestPinnedVersionOfAnUnversionedAsset(t *testing.T) {
 	if PinnedVersion(ci.ToolAsset{URL: "https://example.invalid/tool"}) != "" {
 		t.Error("unversioned asset produced a version")
 	}

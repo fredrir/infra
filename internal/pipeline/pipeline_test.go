@@ -162,7 +162,7 @@ func TestConfigurationFailureStillProducesReport(t *testing.T) {
 	}
 }
 
-func TestNonGoInputsSelectOnlyDeclaredDataDependents(t *testing.T) {
+func TestExpressionForNonGoInputs(t *testing.T) {
 	for _, test := range []struct {
 		path string
 		want string
@@ -171,11 +171,10 @@ func TestNonGoInputsSelectOnlyDeclaredDataDependents(t *testing.T) {
 		{"README.md", "set()"},
 		{"build/evidence/run.json", "set()"},
 		{".github/deployments/123.yaml", "set()"},
-		{"platform/projects/example/release.yaml", "rdeps(//..., set(//platform:promotion_testdata))"},
-		{"platform/components/runners/check/runner.yaml", "rdeps(//..., set(//platform:policy_testdata //platform:promotion_testdata))"},
-		{"platform/components/backups/tools.Dockerfile", "rdeps(//..., set(//:image_contract_data //platform:promotion_testdata))"},
-		{".github/workflows/check.yml", "rdeps(//..., set(//:image_contract_data))"},
-		{"images/catalog.yaml", "rdeps(//..., set(//:image_contract_data))"},
+		{"platform/projects/example/release.yaml", "rdeps(//..., set(//platform:all))"},
+		{"platform/components/runners/check/runner.yaml", "rdeps(//..., set(//platform:all))"},
+		{".github/workflows/check.yml", "//..."},
+		{"images/catalog.yaml", "//..."},
 		{"unknown/input.json", "//..."},
 		{"platform/BUILD.bazel", "//..."},
 		{"images/BUILD.bazel", "//..."},

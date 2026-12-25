@@ -119,18 +119,8 @@ func ignoredGoInput(path string) bool {
 }
 
 func dataLabels(path string) []string {
-	switch {
-	case strings.HasPrefix(path, "build/projects/"):
-		return []string{"//build:project_ci_data"}
-	case strings.HasPrefix(path, "images/"), strings.HasPrefix(path, ".github/workflows/"):
-		return []string{"//:image_contract_data"}
-	case strings.HasPrefix(path, "platform/components/policy/"), strings.HasPrefix(path, "platform/components/runners/"):
-		return []string{"//platform:policy_testdata", "//platform:promotion_testdata"}
-	case path == "platform/components/backups/tools.Dockerfile":
-		return []string{"//:image_contract_data", "//platform:promotion_testdata"}
-	case strings.HasPrefix(path, "platform/components/"), strings.HasPrefix(path, "platform/projects/"):
-		return []string{"//platform:promotion_testdata"}
-	default:
-		return nil
+	if strings.HasPrefix(path, "platform/components/") || strings.HasPrefix(path, "platform/projects/") {
+		return []string{"//platform:all"}
 	}
+	return nil
 }

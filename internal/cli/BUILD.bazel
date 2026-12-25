@@ -64,7 +64,6 @@ go_test(
         "completion_test.go",
         "dependencies_test.go",
     ],
-    data = ["//:workflows"],
     embed = [":cli"],
     deps = [
         "//internal/dependencies",

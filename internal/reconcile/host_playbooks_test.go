@@ -2,10 +2,8 @@ package reconcile
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -199,68 +197,6 @@ func TestHostPlaybookGraphReadsRoleChangesBetweenSelections(t *testing.T) {
 	}
 }
 
-var (
-	playbookLookupPattern = regexp.MustCompile(`playbook_dir \+ '/\.\./([^']+)'`)
-	untrackedReadPattern  = regexp.MustCompile(`\b(role_path|inventory_dir)\b|roles/`)
-)
-
-func TestHostPlaybookInputsOutsideAnsibleRouteToTheirReaders(t *testing.T) {
-	t.Parallel()
-	root := filepath.Join("..", "..")
-	graph, err := loadHostPlaybookGraph(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	readers := map[string][]string{}
-	err = filepath.WalkDir(filepath.Join(root, "ansible"), func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		relative, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		text := string(data)
-		if reference := untrackedReadPattern.FindString(text); reference != "" {
-			t.Errorf("%s reads through %s, which host playbook scoping does not follow", relative, reference)
-		}
-		if strings.Contains(text, "ansible_parent_role_paths") && relative != "ansible/roles/host_secrets/tasks/install.yml" {
-			t.Errorf("%s reads another role's files", relative)
-		}
-		for _, match := range playbookLookupPattern.FindAllStringSubmatch(text, -1) {
-			if strings.HasPrefix(match[1], "ansible/") {
-				t.Errorf("%s reads Ansible input %s outside its role", relative, match[1])
-			}
-			readers[match[1]] = append(readers[match[1]], graph.users(filepath.ToSlash(relative))...)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(readers) == 0 {
-		t.Fatal("no external host inputs found")
-	}
-	for input, playbooks := range readers {
-		selected, err := scopedHostPlaybooks(root, []string{input})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if selected == nil {
-			continue
-		}
-		for _, playbook := range playbooks {
-			if !slices.Contains(selected, playbook) {
-				t.Errorf("%s changes select %q without %s, which reads it", input, selected, playbook)
-			}
-		}
-	}
-}
-
 func TestSelectionScopesHostPlaybooks(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
@@ -269,7 +205,7 @@ func TestSelectionScopesHostPlaybooks(t *testing.T) {
 		full  bool
 		want  []string
 	}{
-		{name: "cluster role", paths: []string{"ansible/roles/k3s/tasks/main.yml", "internal/reconcile/volatile_test.go"}, want: []string{"k3s.yml", "volatile.yml"}},
+		{name: "cluster role", paths: []string{"ansible/roles/k3s/tasks/main.yml", "internal/reconcile/reconcile_test.go"}, want: []string{"k3s.yml", "volatile.yml"}},
 		{name: "inventory", paths: []string{"ansible/roles/k3s/tasks/main.yml", "ansible/inventory/production.yml"}},
 		{name: "explicit full", paths: []string{"ansible/roles/k3s/tasks/main.yml"}, full: true},
 		{name: "runner scope", paths: []string{"build/runners.json"}},

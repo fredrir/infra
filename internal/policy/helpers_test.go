@@ -13,7 +13,6 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
-	"github.com/fredrir/infra/internal/dependencies"
 	"github.com/fredrir/infra/internal/kustomize"
 	"go.yaml.in/yaml/v3"
 	"sigs.k8s.io/kustomize/kyaml/filesys"
@@ -79,50 +78,26 @@ func load(t *testing.T, path string) object {
 	}
 	return docs[0]
 }
-func pinnedImage(t *testing.T, id string) string {
-	t.Helper()
-	catalog, err := dependencies.Load(repoRoot(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	image, err := catalog.Image(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return image
-}
 
 func rendered(t *testing.T, path string) []object {
 	t.Helper()
-	return renderedWith(t, path, nil)
-}
-func renderedTree(t *testing.T, tree, path string) []object {
-	t.Helper()
-	return renderedFrom(t, tree, path, nil)
-}
-func renderedWith(t *testing.T, path string, overrides map[string][]byte) []object {
-	t.Helper()
-	return renderedFrom(t, "platform/components", path, overrides)
+	return renderedTree(t, "platform/components", path)
 }
 
 var renders sync.Map
 
-func renderedFrom(t *testing.T, tree, path string, overrides map[string][]byte) []object {
+func renderedTree(t *testing.T, tree, path string) []object {
 	t.Helper()
 	root := repoRoot(t)
-	render := func() ([]byte, error) { return build(root, tree, path, overrides) }
-	if overrides == nil {
-		shared, _ := renders.LoadOrStore([2]string{tree, path}, sync.OnceValues(render))
-		render = shared.(func() ([]byte, error))
-	}
-	data, e := render()
+	shared, _ := renders.LoadOrStore([2]string{tree, path}, sync.OnceValues(func() ([]byte, error) { return build(root, tree, path) }))
+	data, e := shared.(func() ([]byte, error))()
 	if e != nil {
 		t.Fatal(e)
 	}
 	return yamlObjects(t, data)
 }
 
-func build(root, tree, path string, overrides map[string][]byte) ([]byte, error) {
+func build(root, tree, path string) ([]byte, error) {
 	memory := filesys.MakeFsInMemory()
 	e := filepath.WalkDir(filepath.Join(root, tree), func(source string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -136,10 +111,7 @@ func build(root, tree, path string, overrides map[string][]byte) ([]byte, error)
 		if d.IsDir() {
 			return memory.MkdirAll(target)
 		}
-		data, ok := overrides[relative]
-		if !ok {
-			data, err = os.ReadFile(source)
-		}
+		data, err := os.ReadFile(source)
 		if err != nil {
 			return err
 		}

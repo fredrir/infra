@@ -9,7 +9,7 @@ func objectStoreEgress() object {
 	}}}}
 }
 
-func TestProjectEgressReachesOnlyItsObjectStoreCell(t *testing.T) {
+func TestObjectStoreEgressAdmission(t *testing.T) {
 	e := newEvaluator(t)
 	boundary := []string{"project-network-boundary"}
 	if !e.admitted(boundary, objectStoreEgress(), "llunde-pyparser", reconciler, "CREATE", nil) {
@@ -44,12 +44,12 @@ func TestProjectEgressReachesOnlyItsObjectStoreCell(t *testing.T) {
 	}
 }
 
-func TestProjectNetworkPoliciesPassTheBoundary(t *testing.T) {
+func TestRenderedProjectNetworkPoliciesPassAdmission(t *testing.T) {
 	e := newEvaluator(t)
 	for _, project := range []string{"llunde", "portfolio", "y", "llunde-pyparser"} {
 		for _, resource := range renderedTree(t, "platform", "platform/projects/"+project) {
 			if resource["kind"] == "NetworkPolicy" && !e.admitted([]string{"project-network-boundary"}, resource, project, reconciler, "CREATE", nil) {
-				t.Errorf("%s/%s violates the project network boundary", project, at(resource, "metadata", "name"))
+				t.Errorf("project-network-boundary rejects the rendered %s/%s", project, at(resource, "metadata", "name"))
 			}
 		}
 	}

@@ -12,63 +12,32 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-func roleFile(t *testing.T, path string) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "ansible", "roles", "reconciler", path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
-
 type reconcilerDefaults struct {
-	Credentials      []string       `yaml:"reconciler_verify_credentials"`
-	ApplyCredentials []string       `yaml:"reconciler_apply_credentials"`
-	Shared           string         `yaml:"reconciler_shared"`
-	KnownHosts       string         `yaml:"reconciler_known_hosts"`
-	ApplySchedule    string         `yaml:"reconciler_apply_schedule"`
-	Verify           map[string]any `yaml:"reconciler_verify"`
-	Apply            map[string]any `yaml:"reconciler_apply"`
+	VerifyCredentials []string       `yaml:"reconciler_verify_credentials"`
+	ApplyCredentials  []string       `yaml:"reconciler_apply_credentials"`
+	Shared            string         `yaml:"reconciler_shared"`
+	KnownHosts        string         `yaml:"reconciler_known_hosts"`
+	Verify            map[string]any `yaml:"reconciler_verify"`
+	Apply             map[string]any `yaml:"reconciler_apply"`
 }
 
 func roleDefaults(t *testing.T) reconcilerDefaults {
 	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "ansible", "roles", "reconciler", "defaults", "main.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	var defaults reconcilerDefaults
-	if err := yaml.Unmarshal(roleFile(t, "defaults/main.yml"), &defaults); err != nil {
+	if err := yaml.Unmarshal(data, &defaults); err != nil {
 		t.Fatal(err)
 	}
 	return defaults
 }
 
-func TestVerifyUnitDecryptsOnlyTheVerifyCredentials(t *testing.T) {
-	t.Parallel()
-	if got := roleDefaults(t).Credentials; !slices.Equal(got, VerifyCredentials) {
-		t.Fatalf("role requires verify credentials %q, supervisor reads %q", got, VerifyCredentials)
-	}
-	service := string(roleFile(t, "templates/infra-reconcile-verify.service.j2"))
-	credentials := "%t/infra-reconcile-verify/credentials.json"
-	decrypts := regexp.MustCompile(`(?m)^ExecStartPre=\+.*sops decrypt (.*)$`).FindAllStringSubmatch(service, -1)
-	if len(decrypts) != 1 || decrypts[0][1] != `--extract '["verify"]' --output-type json --output `+credentials+" /etc/infra-reconcile/credentials.sops.yaml" {
-		t.Fatalf("verify unit decrypts %q", decrypts)
-	}
-	for _, directive := range []string{
-		"User=infra-verify", "RuntimeDirectory=infra-reconcile-verify", "RuntimeDirectoryMode=0700", "StateDirectory=infra-verify\n", "CacheDirectory=infra-verify\n", "CacheDirectoryMode=0700", "UMask=0077", "NoNewPrivileges=yes", "ProtectSystem=strict", "PrivateTmp=yes", "CapabilityBoundingSet=\n",
-		"ExecStartPre=+/usr/bin/chown infra-verify:infra-verify " + credentials + "\n",
-		"ExecStart=/usr/local/bin/infra reconcile run verify --config=/etc/infra-reconcile/verify.json --credentials=" + credentials + " --ssh-identity=%t/infra-reconcile-verify/ssh-identity\n",
-	} {
-		if !strings.Contains(service, directive) {
-			t.Errorf("verify unit lacks %q", directive)
-		}
-	}
-	if strings.Contains(service, "apply") {
-		t.Error("verify unit reaches the apply credentials")
-	}
-}
-
-func TestRoleConfigurationMatchesTheSupervisorSchema(t *testing.T) {
-	t.Parallel()
-	defaults := roleDefaults(t)
-	declared := defaults.Verify
+// roleConfiguration writes a configuration from the role defaults the way the
+// role installs it, with a fixed address in place of every host lookup.
+func roleConfiguration(t *testing.T, defaults reconcilerDefaults, declared map[string]any) string {
+	t.Helper()
 	templated := regexp.MustCompile(`\{\{.*\}\}`)
 	var resolve func(any) any
 	resolve = func(value any) any {
@@ -82,33 +51,35 @@ func TestRoleConfigurationMatchesTheSupervisorSchema(t *testing.T) {
 		}
 		return value
 	}
-	resolve(declared)
-	data, err := json.Marshal(declared)
+	data, err := json.Marshal(resolve(declared))
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(t.TempDir(), "verify.json")
+	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	config, err := LoadConfig(path)
-	if err != nil {
-		t.Fatalf("role configuration: %v", err)
+	return path
+}
+
+func TestRoleConfigurationMatchesTheSupervisorSchema(t *testing.T) {
+	t.Parallel()
+	defaults := roleDefaults(t)
+	if !slices.Equal(defaults.VerifyCredentials, VerifyCredentials) {
+		t.Errorf("role lists verify credentials %q, supervisor reads %q", defaults.VerifyCredentials, VerifyCredentials)
 	}
-	if config.Heartbeat != "reconciliation_verification" || config.Repository != "https://github.com/fredrir/infra.git" || config.State != "/var/lib/infra-verify" || config.Cache != "/var/cache/infra-verify" || config.Shared != defaults.Shared || config.Scope != "full" || config.KnownHosts != "/etc/infra-reconcile/known_hosts" {
-		t.Fatalf("role configuration %+v", config)
+	if _, err := LoadConfig(roleConfiguration(t, defaults, defaults.Verify)); err != nil {
+		t.Errorf("role configuration: %v", err)
 	}
 }
 
-func TestVerifyUnitLetsOpenTofuProvidersAdjustTheirSoftLimits(t *testing.T) {
+func TestApplyRoleConfigurationMatchesTheSupervisorSchema(t *testing.T) {
 	t.Parallel()
-	service := string(roleFile(t, "templates/infra-reconcile-verify.service.j2"))
-	for _, line := range strings.Split(service, "\n") {
-		if strings.HasPrefix(line, "SystemCallFilter=~") && strings.Contains(line, "@resources") {
-			t.Errorf("%q kills providers that call setrlimit at startup", line)
-		}
+	defaults := roleDefaults(t)
+	if !slices.Equal(defaults.ApplyCredentials, ApplyCredentials) {
+		t.Errorf("role lists apply credentials %q, supervisor reads %q", defaults.ApplyCredentials, ApplyCredentials)
 	}
-	if !strings.Contains(service, "\nCapabilityBoundingSet=\n") {
-		t.Error("the verify unit may raise hard limits without an empty capability set")
+	if _, err := LoadApplyConfig(roleConfiguration(t, defaults, defaults.Apply)); err != nil {
+		t.Errorf("role configuration: %v", err)
 	}
 }

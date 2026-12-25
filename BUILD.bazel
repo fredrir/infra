@@ -15,7 +15,6 @@ gazelle_test(
 )
 
 exports_files([
-    "dependencies.json",
     "go.mod",
     "go.sum",
 ])
@@ -23,203 +22,37 @@ exports_files([
 filegroup(
     name = "cache_cleanup_data",
     srcs = glob([".github/scripts/cache_writer_cleanup*.py"]),
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "workflows",
-    srcs = glob([".github/workflows/*.yml"]),
-    visibility = [
-        "//internal/cli:__pkg__",
-        "//internal/policy:__pkg__",
-    ],
-)
-
-filegroup(
-    name = "image_contract_data",
-    srcs = glob(["images/**"]) + [
-        ".bazelrc",
-        ".bazelversion",
-        "BUILD.bazel",
-        "MODULE.bazel",
-        "MODULE.bazel.lock",
-        "go.mod",
-        "go.sum",
-        "pyproject.toml",
-        "uv.lock",
-        ":workflows",
-        "//build:BUILD.bazel",
-        "//build:dagger-embed.patch",
-        "//build:toolchain.json",
-        "//cmd/netpol-gate:image_sources",
-        "//internal/netpolgate:image_sources",
-        "//platform:components/backups/tools.Dockerfile",
-        "//platform:components/object-store-trust/ca.crt",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "build_vm_egress_data",
-    srcs = [
-        "ansible/roles/build_vm/files/infra-build-vm-egress.nft",
-        "ansible/roles/build_vm/files/infra-build-vm-egress.service",
-        "ansible/roles/build_vm/templates/infra-build-vm.service.j2",
-        "ansible/roles/k3s/defaults/main.yml",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "build_vm_metrics_data",
-    srcs = [
-        "ansible/inventory/production.yml",
-        "//platform:components/observability/build-vm.yaml",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
+    visibility = ["//internal/repolint:__pkg__"],
 )
 
 filegroup(
     name = "build_engine_data",
-    srcs = [
-        "ansible/roles/build_engine/tasks/readiness.yml",
-        "ansible/roles/build_engine/tasks/state.yml",
-        "ansible/roles/build_engine/templates/infra-dagger.service.j2",
-        "ansible/verify-runners.yml",
-    ],
-    visibility = [
-        "//internal/contracts:__pkg__",
-        "//internal/dev:__pkg__",
-    ],
-)
-
-filegroup(
-    name = "host_firewall_data",
-    srcs = [
-        "ansible/roles/firewall/defaults/main.yml",
-        "ansible/roles/firewall/templates/platform-host.nft.j2",
-        "ansible/roles/k3s/defaults/main.yml",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "k3s_sysctl_data",
-    srcs = ["ansible/roles/k3s/tasks/main.yml"],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "node_local_dns_data",
-    srcs = [
-        "ansible/inventory/production.yml",
-        "ansible/roles/k3s/templates/config.yaml.j2",
-        "dependencies.json",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "node_registration_data",
-    srcs = ["ansible/inventory/production.yml"],
-    visibility = ["//internal/policy:__pkg__"],
+    srcs = ["ansible/roles/build_engine/tasks/readiness.yml"],
+    visibility = ["//internal/repolint:__pkg__"],
 )
 
 filegroup(
     name = "tailnet_policy_data",
-    srcs = [
-        "tailscale/federated-identities.json",
-        "tailscale/policy.hujson",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "reconciler_access_data",
-    srcs = [
-        "ansible/files/reconciliation.pub",
-        "ansible/files/reconciliation_known_hosts",
-        "ansible/inventory/production.yml",
-        "tofu/cloudflare.tf",
-        "tofu/production.tfvars.json",
-        "tofu/reconciler/credentials.tf",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "renovate_pin_data",
-    srcs = [
-        "dependencies.json",
-        "renovate.json",
-    ],
-    visibility = ["//internal/contracts:__pkg__"],
+    srcs = ["tailscale/policy.hujson"],
+    visibility = ["//internal/repolint:__pkg__"],
 )
 
 filegroup(
     name = "host_secret_data",
     srcs = glob([
-        "ansible/roles/*/defaults/*.yml",
         "ansible/roles/*/files/*.sops.yaml",
-        "ansible/roles/*/tasks/*.yml",
         "secrets/*.yaml",
     ]) + [
-        ".envrc",
         ".sops.yaml",
         "ansible/roles/gatus/templates/config.yaml.j2",
     ],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "runner_routing_data",
-    srcs = [
-        ":workflows",
-        "//build:runners.json",
-    ],
-    visibility = ["//internal/reconcile:__pkg__"],
-)
-
-filegroup(
-    name = "cli_input_data",
-    srcs = [".github/actions/cli-inputs/action.yml"],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "reconciliation_action_data",
-    srcs = [
-        ".github/actions/setup-reconciliation-cli/action.yml",
-        ".github/actions/setup-reconciliation/action.yml",
-    ],
-    visibility = [
-        "//internal/contracts:__pkg__",
-        "//internal/reconcile:__pkg__",
-    ],
-)
-
-filegroup(
-    name = "bazel_cache_action_data",
-    srcs = [".github/actions/bazel-cache/action.yml"],
-    visibility = ["//internal/contracts:__pkg__"],
-)
-
-filegroup(
-    name = "workflow_trust_data",
-    srcs = glob([
-        ".github/chainguard/*.sts.yaml",
-        ".github/deployments/*.yaml",
-    ]),
-    visibility = ["//internal/contracts:__pkg__"],
+    visibility = ["//internal/repolint:__pkg__"],
 )
 
 filegroup(
     name = "publishing_data",
     srcs = glob([".github/*-ruleset.json"]) + ["//build:publisher.json"],
-    visibility = [
-        "//internal/contracts:__pkg__",
-        "//internal/reconcile:__pkg__",
-    ],
+    visibility = ["//internal/reconcile:__pkg__"],
 )
 
 filegroup(
@@ -238,12 +71,6 @@ filegroup(
 
 filegroup(
     name = "reconciler_role_data",
-    srcs = glob(["ansible/roles/reconciler/**"]) + ["ansible/roles/gatus/templates/config.yaml.j2"],
+    srcs = ["ansible/roles/reconciler/defaults/main.yml"],
     visibility = ["//internal/reconciler:__pkg__"],
-)
-
-filegroup(
-    name = "dev_hosts_data",
-    srcs = ["dev/hosts/hosts.yaml"],
-    visibility = ["//internal/dev:__pkg__"],
 )

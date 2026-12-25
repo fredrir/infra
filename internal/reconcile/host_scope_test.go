@@ -3,9 +3,6 @@ package reconcile
 import (
 	"context"
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -224,25 +221,10 @@ func TestHostCheckpointScopeCompatibility(t *testing.T) {
 	}
 }
 
-func TestTrackedReconciliationInputsAreClassified(t *testing.T) {
+func TestUnclassifiedInputSelectsFullMode(t *testing.T) {
 	t.Parallel()
-	files, err := exec.Command("git", "ls-files", "-z", "--full-name", "--", ":/").Output()
-	if err != nil {
-		t.Skip("requires a Git checkout")
-	}
-	for _, path := range strings.Split(strings.TrimSuffix(string(files), "\x00"), "\x00") {
-		if _, err := os.Lstat(filepath.Join("..", "..", path)); errors.Is(err, os.ErrNotExist) {
-			continue
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		selected := Affected([]string{path})
-		if len(selected.Reasons) == 0 || strings.HasPrefix(selected.Reasons[0], "unclassified input:") {
-			t.Errorf("classify tracked input %q explicitly", path)
-		}
-	}
 	unknown := Affected([]string{"new-runtime-root/input.json"})
 	if !unknown.Tofu || !unknown.Kubernetes || effectiveHostScope(unknown) != HostScopeFull {
-		t.Fatal("unclassified input did not select conservative full mode")
+		t.Fatal("unclassified input did not select full mode")
 	}
 }

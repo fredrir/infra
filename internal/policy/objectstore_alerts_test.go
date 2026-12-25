@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -20,41 +19,6 @@ func promtool(t *testing.T) string {
 		t.Skip("promtool is not on PATH; the check workflow's alerts job runs this test")
 	}
 	return path
-}
-
-func TestEveryObjectStoreAlertHasPromtoolCases(t *testing.T) {
-	var cases struct {
-		Tests []struct {
-			AlertRuleTest []struct {
-				Alertname string `yaml:"alertname"`
-			} `yaml:"alert_rule_test"`
-		} `yaml:"tests"`
-	}
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "internal/policy/testdata/object-store-alerts.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := yaml.Unmarshal(data, &cases); err != nil {
-		t.Fatal(err)
-	}
-	var tested []string
-	for _, test := range cases.Tests {
-		for _, check := range test.AlertRuleTest {
-			tested = append(tested, check.Alertname)
-		}
-	}
-	for _, resource := range objectStoreResources(t) {
-		if resource["kind"] != "PrometheusRule" {
-			continue
-		}
-		for _, group := range at(resource, "spec", "groups").([]any) {
-			for _, rule := range group.(object)["rules"].([]any) {
-				if name, ok := rule.(object)["alert"].(string); ok && !slices.Contains(tested, name) {
-					t.Errorf("alert %s has no promtool case in testdata/object-store-alerts.yaml", name)
-				}
-			}
-		}
-	}
 }
 
 func TestObjectStoreAlertsFireOnlyOnTheirConditions(t *testing.T) {

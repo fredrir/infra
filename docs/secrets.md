@@ -135,7 +135,7 @@ Reconciler provisioning uses a fresh one-use, preauthorized, non-ephemeral auth 
 
 | Step | Action |
 | --- | --- |
-| Re-encrypt | Remove the anchor from `.sops.yaml`; `sops rotate -i --rm-age <recipient> <file>` for each file `TestSOPSFilesUseOnlyDeclaredRecipients` names |
+| Re-encrypt | Remove the anchor from `.sops.yaml`; `sops rotate -i --rm-age <recipient> <file>` for each file `TestSOPSFileRecipientsAgreeWithDeclaredKeys` in `internal/repolint` names |
 | Delete the key | Remove the private key from every store that holds it |
 | Rotate | Every value any Git revision encrypted to the recipient |
 

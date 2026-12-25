@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_test")
+
+go_test(
+    name = "repolint_test",
+    srcs = [
+        "build_engine_test.go",
+        "cache_writer_cleanup_test.go",
+        "repo_test.go",
+        "sops_test.go",
+        "tailnet_test.go",
+    ],
+    data = [
+        "//:build_engine_data",
+        "//:cache_cleanup_data",
+        "//:host_secret_data",
+        "//:tailnet_policy_data",
+        "//platform:sops_data",
+    ],
+    deps = [
+        "@com_github_tailscale_hujson//:hujson",
+        "@in_yaml_go_yaml_v3//:yaml",
+    ],
+)
