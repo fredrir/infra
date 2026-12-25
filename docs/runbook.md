@@ -74,6 +74,7 @@ Etcd recovery requires the snapshot's matching K3s version and server token. App
 | Run deadline / supervisor deadline | 90 minutes / 2 hours after the host lock |
 | Exit codes | 0 success; 75 retry: lease held (`apply`, `verify`), or `main` advanced beyond root Markdown, `docs/**/*.md` and `build/evidence/*.json`; 1 failure |
 | Bot pull requests | Renovate edits only `dependencies.json`; `dependencies.yml` runs `infra deps sync` from `main` on the pull request and commits the consumers as `octo-sts[bot]`. Renovate merges Docker digest updates itself once their checks pass; the release workflow merges its own `ci: promote` pull request the same way. Version bumps, grouped updates and anything else wait for the owner to merge them |
+| `pull_request_target` policy | GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it; repository policy `dependencies-pull-request-target` (Settings → Actions → Policies) allows that event for `.github/workflows/dependencies.yml` only. Without it every `Dependencies` run ends in `startup_failure` and Renovate pull requests keep unsynchronized consumers. Inspect: `gh api repos/fredrir/infra/actions/policies -H 'X-GitHub-Api-Version: 2026-03-10'` |
 | OpenTofu locking | S3 lockfile retained; acquisition timeout 5 minutes |
 | Failed verification | Old routes retained; applied revision unchanged |
 | Failed retirement | Applied revision unchanged; the next attempt reads actual OpenTofu state |
