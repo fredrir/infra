@@ -76,6 +76,53 @@ func TestPlanWritesJSONAndAppendsGitHubOutput(t *testing.T) {
 	}
 }
 
+func TestPinImagesPrintsThePathsItWrote(t *testing.T) {
+	root := t.TempDir()
+	before, built := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("c", 64)
+	for path, content := range map[string]string{
+		"images/catalog.yaml":          "- image: ghcr.io/fredrir/example\n  dockerfile: Containerfile\n  check: example --version\n  inputs: [Containerfile]\n",
+		".github/workflows/images.yml": "name: Images\n", ".github/workflows/build-image.yml": "name: Build\n", ".dockerignore": ".git\n", "Containerfile": "FROM scratch\n",
+		"platform/example.yaml": "image: ghcr.io/fredrir/example@" + before + "\n",
+	} {
+		path = filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"init", "--quiet"}, {"add", "--all"}, {"commit", "--quiet", "--message", "fixture"}} {
+		command := exec.Command("git", append([]string{"-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+		command.Dir = root
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("git: %v\n%s", err, output)
+		}
+	}
+	registry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/token" {
+			fmt.Fprint(w, `{"token":"registry-token"}`)
+			return
+		}
+		w.Header().Set("Docker-Content-Digest", built)
+	}))
+	defer registry.Close()
+	var stdout, stderr bytes.Buffer
+	if err := cli.Run(context.Background(), []string{"ci", "pin-images", "--root", root, "--registry", registry.URL}, &stdout, &stderr); err != nil {
+		t.Fatal(err, stderr.String())
+	}
+	data, err := os.ReadFile(filepath.Join(root, "platform/example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdout.String() != "platform/example.yaml\n" || string(data) != "image: ghcr.io/fredrir/example@"+built+"\n" {
+		t.Fatalf("printed %q and wrote %q", &stdout, data)
+	}
+	if !strings.Contains(stderr.String(), "Pinned: ghcr.io/fredrir/example@"+built) {
+		t.Fatal("missing progress on stderr:", stderr.String())
+	}
+}
+
 func TestCommandValidation(t *testing.T) {
 	for _, args := range [][]string{{"unknown"}, {"ci"}, {"ci", "plan-images", "extra"}, {"ci", "plan-images", "--unknown"}, {"ci", "plan-images", "--timeout=0s"}, {"dev"}, {"dev", "doctor", "extra"}, {"dev", "setup", "--timeout=0s"}, {"dev", "engine"}, {"dev", "engine", "status", "--profile=other"}, {"dev", "qualify"}, {"dev", "cluster"}, {"dev", "hosts"}, {"dev", "hosts", "play"}, {"dev", "bench"}, {"dev", "bench", "compare", "one"}, {"reconcile", "apply", "--deep"}, {"reconcile", "verify", "--wait=1m"}, {"reconcile", "run"}, {"reconcile", "run", "verify", "extra"}, {"reconcile", "run", "verify", "--config", "/nonexistent/verify.json"}, {"reconcile", "run", "apply", "--credentials=/run/credentials.json"}, {"reconcile", "run", "apply", "--ssh-identity=/run/ssh"}, {"reconcile", "run", "apply", "extra"}, {"reconcile", "run", "pending", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--config", "/nonexistent/apply.json"}, {"reconcile", "run", "request", "--revision=main"}} {
 		var output bytes.Buffer

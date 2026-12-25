@@ -34,7 +34,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	root.SetErr(stderr)
 	root.SetArgs(args)
 	ci := &cobra.Command{Use: "ci", Short: "Continuous integration commands", RunE: missingCommand}
-	ci.AddCommand(newPlanImagesCommand(), newAffectedProjectCommand())
+	ci.AddCommand(newPlanImagesCommand(), newPinImagesCommand(), newAffectedProjectCommand())
 	root.AddCommand(ci, newPipelineCommand(), newDoctorCommand(), &cobra.Command{
 		Use: "version", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			info, ok := debug.ReadBuildInfo()
@@ -92,6 +92,42 @@ func newPlanImagesCommand() *cobra.Command {
 	cmd.Flags().StringVar(&registry, "registry", envDefault("REGISTRY_URL", "https://ghcr.io"), "Registry URL")
 	cmd.Flags().BoolVar(&refresh, "refresh", os.Getenv("REFRESH") == "true", "Build all images")
 	cmd.Flags().StringVar(&output, "github-output", os.Getenv("GITHUB_OUTPUT"), "GitHub Actions output file")
+	cmd.Flags().DurationVar(&timeout, "timeout", 30*time.Second, "Registry request timeout")
+	return cmd
+}
+
+func newPinImagesCommand() *cobra.Command {
+	var root, catalog, registry string
+	var push bool
+	var timeout time.Duration
+	cmd := &cobra.Command{Use: "pin-images", Short: "Write the digests of the built images into the files that name them", Long: `For each image of the catalog, looks up the digest the registry holds under
+the tag that names the inputs of the image at HEAD, and writes that digest
+wherever a tracked file names the image by digest. The Flux artifacts are
+generated again when a file changed. An image that is not built from these
+inputs yet keeps the digest it has.
+
+The paths that changed are printed one per line. With --push the newest main
+is fetched and checked out first, and the result is committed and pushed
+there.`, Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if timeout <= 0 {
+				return errors.New("timeout is not positive")
+			}
+			planner := images.Planner{Root: root, Registry: registry, Client: &http.Client{Timeout: timeout}, Log: cmd.ErrOrStderr()}
+			write := planner.Pin
+			if push {
+				write = planner.Follow
+			}
+			pinned, err := write(cmd.Context(), catalog, synchronization(cmd, root, "HEAD").Generate)
+			for _, path := range pinned.Paths {
+				fmt.Fprintln(cmd.OutOrStdout(), path)
+			}
+			return err
+		}}
+	cmd.Flags().StringVar(&root, "root", ".", "Repository directory")
+	cmd.Flags().StringVar(&catalog, "catalog", "images/catalog.yaml", "Image catalog relative to repository")
+	cmd.Flags().StringVar(&registry, "registry", envDefault("REGISTRY_URL", "https://ghcr.io"), "Registry URL")
+	cmd.Flags().BoolVar(&push, "push", false, "Pin the newest main and push the result there")
 	cmd.Flags().DurationVar(&timeout, "timeout", 30*time.Second, "Registry request timeout")
 	return cmd
 }
