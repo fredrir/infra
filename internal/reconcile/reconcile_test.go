@@ -55,6 +55,8 @@ type fakeOps struct {
 }
 
 func (o *fakeOps) call(name string) error {
+	// A stage that returns at once can measure as zero, which the checkpoint reads as a stage that did not run.
+	time.Sleep(time.Microsecond)
 	o.calls = append(o.calls, name)
 	if name == o.fail {
 		return cmp.Or(o.failure, errors.New("failed"))
@@ -81,6 +83,7 @@ func (o *fakeOps) Monitor(context.Context, Plan) error              { return o.c
 func (o *fakeOps) Verify(context.Context, Plan) error               { return o.call("verify") }
 func (o *fakeOps) Retire(context.Context, Plan) error               { return o.call("retire") }
 func (o *fakeOps) Volatile(context.Context, Plan) error {
+	time.Sleep(time.Microsecond)
 	o.volatile++
 	return o.volatileFailure
 }

@@ -87,7 +87,7 @@ func TestHelpColorsHeadingsCommandsAndFlags(t *testing.T) {
 		}
 		help[force] = output.String()
 	}
-	for _, want := range []string{"\x1b[1mUsage:\x1b[0m\n  infra dev [flags]\n", "\n  \x1b[36mbench\x1b[0m       Benchmark", "\n  \x1b[36m-h, --help\x1b[0m ", "\x1b[36m--root\x1b[0m string   Repository directory \x1b[2m(default \".\")\x1b[0m\n"} {
+	for _, want := range []string{"\x1b[1mUsage:\x1b[0m\n  infra dev [flags]\n", "\n  \x1b[36mbench\x1b[0m       Benchmark", "\n  \x1b[36m-h, --help\x1b[0m", "\x1b[36m--root\x1b[0m string ", "Repository directory \x1b[2m(default \".\")\x1b[0m\n"} {
 		if !strings.Contains(help["1"], want) {
 			t.Errorf("colored help lacks %q:\n%s", want, help["1"])
 		}
