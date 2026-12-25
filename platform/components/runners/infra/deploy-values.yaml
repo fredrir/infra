@@ -69,7 +69,7 @@ spec:
             type: RuntimeDefault
         containers:
           - name: runner
-            image: ghcr.io/fredrir/infra-runner-deploy@sha256:e7b4a014ba1eb1d29933d1a50687f23ed7952d7baa1b61f2843729021e8aed03
+            image: ghcr.io/fredrir/infra-runner-deploy@sha256:23d460296a0e7ea46c3c2393f1b67bd9f761a80e522dc33514ae9790078a056b
             imagePullPolicy: IfNotPresent
             command:
               - /home/runner/run.sh

@@ -72,7 +72,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: reconciler
-          image: ghcr.io/fredrir/platform-backup-tools@sha256:3200361133942ae086ef41bb821e911b2dc040be703f46dd66b2775bb33816a3
+          image: ghcr.io/fredrir/platform-backup-tools@sha256:a832976f0810e6e6f4251348934183725b5482aa26ebfe3ea0f9108ef406f441
           command:
             - /usr/local/bin/infra
           resources:
