@@ -57,7 +57,7 @@ jobs:
       dockerfile: ${{ matrix.dockerfile }}
       deploy: false
       scan-skip-dirs: ${{ matrix.scan-skip-dirs || '' }}
-      verified-tag: ${{ matrix.tag }}
+      tag: ${{ matrix.tag }}
       image-test-command: ${{ matrix.check }}
       image-test-shell: ${{ matrix.shell == '["/bin/sh", "-euc"]' && 'sh' || 'bash' }}
       cli-artifact: ${{ inputs.cli-artifact || needs.cli.outputs.artifact }}

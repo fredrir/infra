@@ -57,7 +57,7 @@ jobs:
       image: ghcr.io/fredrir/pyparser-dependencies
       dockerfile: .infra-build-recipe/${{ needs.lookup.outputs.dockerfile }}
       build-args: ${{ needs.lookup.outputs.build-args }}
-      verified-tag: ${{ needs.lookup.outputs.tag }}
+      tag: ${{ needs.lookup.outputs.tag }}
       deploy: false
       timeout-minutes: 120
       cli-artifact: ${{ inputs.cli-artifact }}

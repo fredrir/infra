@@ -50,7 +50,7 @@ on:
       scan-skip-dirs:
         type: string
         default: ""
-      verified-tag:
+      tag:
         type: string
         default: ""
       timeout-minutes:
@@ -162,10 +162,10 @@ jobs:
             --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --revision "$GITHUB_SHA" \
             --test-command "$IMAGE_TEST_COMMAND" --test-shell "$IMAGE_TEST_SHELL" --timeout "${BUILD_TIMEOUT}m"
       - name: Tag image
-        if: inputs.verified-tag != ''
+        if: inputs.tag != ''
         env:
           IMAGE: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
-          TAG: ${{ inputs.verified-tag }}
+          TAG: ${{ inputs.tag }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: infra ci tag-image
       - name: Install tools
