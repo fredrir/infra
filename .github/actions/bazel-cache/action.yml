@@ -19,8 +19,8 @@ runs:
         IDENTITY: ${{ inputs.identity }}
       run: |
         case "$IDENTITY" in
-          bazel-cache-check-writer | bazel-cache-cli-writer) printf 'tag=tag:ci-bazel-writer\nport=9093\n' ;;
-          bazel-cache-reader | bazel-cache-release-reader) printf 'tag=tag:ci-bazel-reader\nport=9092\n' ;;
+          bazel-cache-check-writer) printf 'tag=tag:ci-bazel-writer\nport=9093\n' ;;
+          bazel-cache-reader) printf 'tag=tag:ci-bazel-reader\nport=9092\n' ;;
           *) echo "Unknown Bazel cache identity $IDENTITY" >&2; exit 1 ;;
         esac >> "$GITHUB_OUTPUT"
     - id: join

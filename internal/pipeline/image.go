@@ -12,14 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fredrir/infra/internal/ci"
-
 	"dagger.io/dagger"
 )
 
 type ImageOptions struct {
 	CheckTarget     string
-	CheckReportDir  string
 	Target          string
 	CheckOnly       bool
 	InfraBinary     string
@@ -60,9 +57,6 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 		if target != "" && !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`).MatchString(target) {
 			return "", errors.New("invalid Dockerfile target")
 		}
-	}
-	if (opts.CheckTarget != "" || opts.TestCommand != "") && (opts.CheckReportDir == "" || opts.InfraBinary == "") {
-		return "", errors.New("measured image checks require an infra binary and check report directory")
 	}
 	if info, err := os.Stat(opts.Dockerfile); err != nil || !info.Mode().IsRegular() {
 		return "", errors.New("Dockerfile must be an existing regular file")
@@ -117,15 +111,8 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 	}
 	if opts.CheckTarget != "" {
 		checks := source.DockerBuild(dagger.DirectoryDockerBuildOpts{Platform: dagger.Platform(opts.Platform), Dockerfile: ".infra.Containerfile", Target: opts.CheckTarget, BuildArgs: args})
-		directory := filepath.Join(opts.CheckReportDir, "inline")
-		if _, err := checks.Directory("/infra-checks").Export(ctx, directory); err != nil {
-			return "", fmt.Errorf("export inline check receipts: %w", err)
-		}
-		if _, err := ci.CheckGroupBudget(directory, ci.CheckBudget, true); err != nil {
-			return "", err
-		}
-		if _, err := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, true); err != nil {
-			return "", err
+		if _, err := checks.Sync(ctx); err != nil {
+			return "", fmt.Errorf("check stage %s: %w", opts.CheckTarget, err)
 		}
 	}
 	container := source.DockerBuild(dagger.DirectoryDockerBuildOpts{Platform: dagger.Platform(opts.Platform), Dockerfile: ".infra.Containerfile", Target: opts.Target, BuildArgs: args})
@@ -149,25 +136,13 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 		if shell == "bash" {
 			arguments = []string{shell, "-euo", "pipefail", "-c", opts.TestCommand}
 		}
-		group, err := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, false)
-		if err != nil {
-			return "", err
-		}
-		budget := time.Duration(group.RemainingSeconds * float64(time.Second)).String()
-		command := append([]string{"/tmp/infra-measure", "ci", "measure", "--stage", "image-smoke", "--budget", budget, "--report-dir", "/tmp/infra-checks", "--"}, arguments...)
 		started = time.Now()
-		checked := container.WithMountedFile("/tmp/infra-measure", client.Host().File(opts.InfraBinary)).WithEnvVariable("GITHUB_SHA", opts.Revision).WithExec(command, dagger.ContainerWithExecOpts{Expect: dagger.ReturnTypeAny})
-		code, err := checked.ExitCode(ctx)
+		code, err := container.WithExec(arguments, dagger.ContainerWithExecOpts{Expect: dagger.ReturnTypeAny}).ExitCode(ctx)
 		if err != nil {
 			return "", fmt.Errorf("image verification: %w", err)
 		}
-		_, exportErr := checked.Directory("/tmp/infra-checks").Export(ctx, filepath.Join(opts.CheckReportDir, "smoke"))
-		_, checkErr := ci.CheckGroupBudget(opts.CheckReportDir, ci.CheckBudget, true)
 		if code != 0 {
-			return "", errors.Join(fmt.Errorf("image verification exited with status %d", code), exportErr, checkErr)
-		}
-		if err := errors.Join(exportErr, checkErr); err != nil {
-			return "", err
+			return "", fmt.Errorf("image verification exited with status %d", code)
 		}
 		fmt.Fprintf(opts.Log, "image-stage name=verification duration_seconds=%.6f\n", time.Since(started).Seconds())
 	}

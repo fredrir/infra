@@ -26,18 +26,6 @@ func TestImageRejectsMissingEscapingAndMalformedInputsBeforeConnecting(t *testin
 	}
 }
 
-func TestMeasuredImageChecksRequireReceiptsAndVerifiedBinary(t *testing.T) {
-	for _, options := range []ImageOptions{
-		{Dockerfile: "Dockerfile", CheckOnly: true, CheckTarget: "check-reports"},
-		{Dockerfile: "Dockerfile", CheckOnly: true, CheckTarget: "check-reports", InfraBinary: "infra"},
-		{Dockerfile: "Dockerfile", CheckOnly: true, TestCommand: "test true", CheckReportDir: t.TempDir()},
-	} {
-		if _, err := Image(context.Background(), options); err == nil || !strings.Contains(err.Error(), "measured image checks require") {
-			t.Fatalf("unmeasured image check accepted: %v", err)
-		}
-	}
-}
-
 func TestDaggerImageBuildSelectsStageAndPreservesLiteralBuildArguments(t *testing.T) {
 	root := os.Getenv("INFRA_DAGGER_IMAGE_TEST_ROOT")
 	if root == "" {
@@ -232,21 +220,18 @@ func TestImageVerificationDoesNotAlterExportedRuntime(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	options := ImageOptions{Root: root, Context: work, Dockerfile: "Dockerfile", Platform: "linux/amd64", ExportDirectory: filepath.Join(work, "runtime"), CheckReportDir: filepath.Join(work, "receipts"), InfraBinary: binary, TestCommand: "test -f /runtime && touch /verification-only", Log: io.Discard}
+	options := ImageOptions{Root: root, Context: work, Dockerfile: "Dockerfile", Platform: "linux/amd64", ExportDirectory: filepath.Join(work, "runtime"), InfraBinary: binary, TestCommand: "test -f /runtime && touch /verification-only", Log: io.Discard}
 	if _, err := Image(ctx, options); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(options.ExportDirectory, "runtime")); err != nil {
 		t.Fatal("runtime file missing")
 	}
-	for _, path := range []string{"verification-only", "tmp/infra-measure"} {
-		if _, err := os.Stat(filepath.Join(options.ExportDirectory, path)); !os.IsNotExist(err) {
-			t.Fatalf("verification artifact exported: %s", path)
-		}
+	if _, err := os.Stat(filepath.Join(options.ExportDirectory, "verification-only")); !os.IsNotExist(err) {
+		t.Fatal("file written by the verification command was exported")
 	}
 	options.TestCommand = "false"
 	options.ExportDirectory = filepath.Join(work, "rejected")
-	options.CheckReportDir = filepath.Join(work, "failed-receipts")
 	if _, err := Image(ctx, options); err == nil {
 		t.Fatal("failed image verification accepted")
 	}

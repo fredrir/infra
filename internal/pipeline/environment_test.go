@@ -53,11 +53,11 @@ func TestLocalBazelCommandsReceiveOnlyBuildEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{Root: root, Bazel: filepath.Base(bazel), Local: true, Operation: "test", ReportDir: t.TempDir()}
-	if err := runLocal(context.Background(), opts, config, "//internal/example:example_test", nil, &Report{}); err != nil {
+	opts := Options{Root: root, Bazel: filepath.Base(bazel), Local: true, Operation: "test", Targets: []string{"//internal/example:example_test"}, ReportDir: t.TempDir()}
+	if err := runLocal(context.Background(), opts, config); err != nil {
 		t.Fatal(err)
 	}
-	if got := readFile(t, calls); got != "--version\nquery\ntest\n" {
+	if got := readFile(t, calls); got != "--version\ntest\n" {
 		t.Fatalf("Bazel launch phases: %q", got)
 	}
 	if os.Getenv("DAGGER_CLOUD_TOKEN") != "excluded-from-bazel" || os.Getenv("_EXPERIMENTAL_DAGGER_RUNNER_HOST") != "excluded-from-bazel" {

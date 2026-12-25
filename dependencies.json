@@ -29,14 +29,6 @@
         "build/toolchain.json": [
           "\"bazel\": \"{version}\"",
           "\"bazel_sha256\": \"{sha256}\""
-        ],
-        ".github/workflows/cli-release.yml": [
-          "bazel/releases/download/{version}/bazel-{version}-linux-x86_64",
-          "BAZEL_SHA256: {sha256}"
-        ],
-        ".github/workflows/infra-cli.yml": [
-          "bazel/releases/download/{version}/bazel-{version}-linux-x86_64",
-          "BAZEL_SHA256: {sha256}"
         ]
       }
     },

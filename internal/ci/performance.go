@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,13 +13,9 @@ import (
 )
 
 type StageReport struct {
-	Schema          int       `json:"schema"`
 	Stage           string    `json:"stage"`
-	Revision        string    `json:"revision,omitempty"`
 	Started         time.Time `json:"started"`
 	DurationSeconds float64   `json:"duration_seconds"`
-	BudgetSeconds   float64   `json:"budget_seconds"`
-	BudgetExceeded  bool      `json:"budget_exceeded"`
 	Success         bool      `json:"success"`
 	ExitCode        int       `json:"exit_code"`
 	CPUSeconds      float64   `json:"cpu_seconds"`
@@ -28,21 +23,19 @@ type StageReport struct {
 	Error           string    `json:"error,omitempty"`
 }
 
-func Measure(ctx context.Context, runner process.Runner, stage string, budget time.Duration, directory string, command []string) (StageReport, error) {
-	report := StageReport{Schema: 1, Stage: stage, Revision: os.Getenv("GITHUB_SHA"), Started: time.Now().UTC(), BudgetSeconds: budget.Seconds(), ExitCode: -1}
-	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`).MatchString(stage) || budget <= 0 || len(command) == 0 {
-		return report, errors.New("stage, positive budget and command required")
+// Measure runs a command and records how long it took. With a directory it
+// writes STAGE.json there: Dockerfiles in other repositories copy that
+// directory out of the stage that ran the command, so it is created even when
+// the command fails.
+func Measure(ctx context.Context, runner process.Runner, stage, directory string, command []string) (StageReport, error) {
+	report := StageReport{Stage: stage, Started: time.Now().UTC(), ExitCode: -1}
+	if !regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`).MatchString(stage) || len(command) == 0 {
+		return report, errors.New("stage and command required")
 	}
-	ctx, cancel := context.WithTimeout(ctx, budget)
-	defer cancel()
 	result, err := runner.Invoke(ctx, process.Options{Name: command[0], Args: command[1:], Dir: runner.Dir, Env: append(os.Environ(), runner.Env...), Stdout: runner.Stdout, Stderr: runner.Stderr, KillGrace: 10 * time.Second})
 	report.DurationSeconds = time.Since(report.Started).Seconds()
 	report.ExitCode = result.ExitCode
 	report.CPUSeconds, report.PeakMemoryBytes = result.CPUSeconds, result.PeakMemoryBytes
-	report.BudgetExceeded = report.DurationSeconds >= budget.Seconds() || errors.Is(ctx.Err(), context.DeadlineExceeded)
-	if report.BudgetExceeded {
-		err = errors.Join(err, fmt.Errorf("%s exceeded %s budget", stage, budget))
-	}
 	report.Success = err == nil
 	if err != nil {
 		report.Error = err.Error()

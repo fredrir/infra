@@ -10,27 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fredrir/infra/internal/ci"
 	"github.com/fredrir/infra/internal/pipeline"
 	"github.com/spf13/cobra"
 )
 
 func newPipelineCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "pipeline", Short: "Execute reproducible builds", RunE: missingCommand}
-	cmd.AddCommand(newBuildCommand("build", "build"), newBuildCommand("check", "test"), newBuildCommand("check-fast", "fast-check"), newBuildCommand("check-deep", "test"), newBuildCommand("prepare-check", "prepare-check"), newImageCommand())
-	var root, base string
-	affected := &cobra.Command{Use: "affected", Short: "Print a conservative Bazel query for changed targets", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			result, err := pipeline.AffectedExpression(cmd.Context(), root, base)
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), result)
-			return err
-		}}
-	affected.Flags().StringVar(&root, "root", ".", "Repository directory")
-	affected.Flags().StringVar(&base, "base", "", "Git revision to compare against")
-	cmd.AddCommand(affected)
+	cmd.AddCommand(newBuildCommand("build", "build"), newBuildCommand("check", "test"), newImageCommand())
 	return cmd
 }
 
@@ -46,28 +32,16 @@ func newBuildCommand(name, operation string) *cobra.Command {
 			if timeout <= 0 {
 				return errors.New("timeout must be positive")
 			}
-			if operation == "fast-check" && timeout > ci.CheckBudget {
-				return fmt.Errorf("fast checks have a maximum aggregate budget of %s", ci.CheckBudget)
-			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
-			if operation == "fast-check" {
-				report, err := pipeline.CheckFast(ctx, opts)
-				return errors.Join(err, json.NewEncoder(cmd.OutOrStdout()).Encode(report))
-			}
 			report, err := pipeline.Run(ctx, opts)
 			printErr := json.NewEncoder(cmd.OutOrStdout()).Encode(report)
 			return errors.Join(err, printErr)
 		}}
-	defaultTimeout := 30 * time.Minute
-	if operation == "fast-check" {
-		defaultTimeout = ci.CheckBudget
-	}
-	cmd.Flags().DurationVar(&timeout, "timeout", defaultTimeout, "Pipeline execution timeout")
+	cmd.Flags().DurationVar(&timeout, "timeout", 30*time.Minute, "Pipeline execution timeout")
 	cmd.Flags().StringVar(&opts.Root, "root", ".", "Repository directory")
-	cmd.Flags().BoolVar(&opts.Local, "local", name == "check-deep", "Run installed Bazel directly")
+	cmd.Flags().BoolVar(&opts.Local, "local", false, "Run installed Bazel directly")
 	cmd.Flags().StringVar(&opts.Bazel, "bazel", "bazel", "Local Bazel executable")
-	cmd.Flags().StringVar(&opts.Base, "base", "", "Select targets affected since this Git revision")
 	cacheRoot, _ := os.UserCacheDir()
 	diskCache, repositoryCache := "", ""
 	if cacheRoot != "" {
@@ -161,8 +135,7 @@ func newImageCommand() *cobra.Command {
 	cmd.Flags().StringVar(&opts.Revision, "revision", "", "Source revision")
 	cmd.Flags().StringVar(&opts.Context, "context", ".", "Image build context")
 	cmd.Flags().StringVar(&opts.Dockerfile, "dockerfile", "Dockerfile", "Dockerfile relative to the working directory")
-	cmd.Flags().StringVar(&opts.CheckTarget, "check-target", "", "Dockerfile stage exporting measured receipts at /infra-checks")
-	cmd.Flags().StringVar(&opts.CheckReportDir, "check-report-dir", "", "Directory for aggregate image check receipts")
+	cmd.Flags().StringVar(&opts.CheckTarget, "check-target", "", "Dockerfile stage built before the image, for checks that run during the build")
 	cmd.Flags().StringVar(&opts.Target, "target", "", "Dockerfile build stage")
 	cmd.Flags().BoolVar(&opts.CheckOnly, "check-only", false, "Build and verify without export or publication")
 	cmd.Flags().StringVar(&opts.InfraBinary, "infra-binary", "", "Prebuilt infrastructure binary for runner images")

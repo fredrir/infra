@@ -1,6 +1,10 @@
 name: Plan infrastructure
 on:
   workflow_call:
+    inputs:
+      cli-artifact:
+        type: string
+        required: true
 permissions:
   contents: read
 env:
@@ -15,12 +19,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   plan:
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
     environment: infrastructure-plan
     permissions:
       contents: read
-      actions: read
       id-token: write
     timeout-minutes: 30
     steps:
@@ -29,7 +31,14 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup-reconciliation-cli
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ inputs.cli-artifact }}
+          path: ${{ runner.temp }}/infra-cli
+      - name: Put the CLI on PATH
+        run: |
+          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
+          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
       - uses: ./.github/actions/setup-reconciliation
         with:
           network: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -59,10 +68,10 @@ jobs:
         run: |
           set -o pipefail
           infra reconcile plan --base "$BASE" | tee "$RUNNER_TEMP/infrastructure-plan.txt"
-      - name: Require a trusted branch for the live plan
+      - name: Report that a fork gets no live plan
         if: github.event.pull_request.head.repo.full_name != github.repository
         run: |
-          echo 'Live planning requires a branch in fredrir/infra; fork code receives no infrastructure credentials.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The live plan needs credentials that a fork does not receive; a branch in fredrir/infra gets one.' >> "$GITHUB_STEP_SUMMARY"
           exit 1
       - name: Summarize plan
         if: always()

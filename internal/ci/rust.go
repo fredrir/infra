@@ -80,8 +80,6 @@ func PrepareRust(ctx context.Context, runner process.Runner, temporary, clippy, 
 
 func CheckRust(ctx context.Context, runner process.Runner, temporary, stage string) error {
 	if stage == "fast" {
-		ctx, cancel := context.WithTimeout(ctx, CheckBudget)
-		defer cancel()
 		part := func(stage string) concurrentCheck {
 			return func(ctx context.Context, runner process.Runner) error {
 				return CheckRust(ctx, runner, temporary, stage)

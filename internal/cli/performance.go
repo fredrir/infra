@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/fredrir/infra/internal/ci"
@@ -16,43 +15,15 @@ import (
 func newMeasureCommand() *cobra.Command {
 	var stage, directory, root string
 	var budget time.Duration
-	command := &cobra.Command{Use: "measure -- COMMAND [ARGS...]", Short: "Run a command within a measured budget", Args: cobra.MinimumNArgs(1), RunE: func(command *cobra.Command, args []string) error {
-		report, err := ci.Measure(command.Context(), process.Runner{Dir: root, Stdout: command.ErrOrStderr(), Stderr: command.ErrOrStderr()}, stage, budget, directory, args)
+	command := &cobra.Command{Use: "measure -- COMMAND [ARGS...]", Short: "Run a command and record how long it took", Args: cobra.MinimumNArgs(1), RunE: func(command *cobra.Command, args []string) error {
+		report, err := ci.Measure(command.Context(), process.Runner{Dir: root, Stdout: command.ErrOrStderr(), Stderr: command.ErrOrStderr()}, stage, directory, args)
 		return errors.Join(err, json.NewEncoder(command.OutOrStdout()).Encode(report))
 	}}
 	command.Flags().StringVar(&stage, "stage", "checks", "Stage name")
 	command.Flags().StringVar(&directory, "report-dir", "", "Timing report directory")
 	command.Flags().StringVar(&root, "root", ".", "Working directory")
-	command.Flags().DurationVar(&budget, "budget", ci.CheckBudget, "Aggregate execution budget")
-	return command
-}
-
-func newTimelineCommand() *cobra.Command {
-	var deploymentID uint64
-	var budget time.Duration
-	command := &cobra.Command{Use: "timeline REPOSITORY RUN_ID", Short: "Read workflow and revision-readiness timing", Args: cobra.ExactArgs(2), RunE: func(command *cobra.Command, args []string) error {
-		id, err := strconv.ParseUint(args[1], 10, 64)
-		if err != nil || budget <= 0 {
-			return errors.New("positive run ID and budget required")
-		}
-		ctx, cancel := context.WithTimeout(command.Context(), 30*time.Second)
-		defer cancel()
-		runner := process.Runner{Stderr: command.ErrOrStderr()}
-		build, err := ci.ReadWorkflowTimeline(ctx, runner, args[0], id)
-		if err != nil {
-			return err
-		}
-		var deployment ci.WorkflowTimeline
-		if deploymentID != 0 {
-			deployment, err = ci.ReadWorkflowTimeline(ctx, runner, "fredrir/infra", deploymentID)
-			if err != nil {
-				return err
-			}
-		}
-		return json.NewEncoder(command.OutOrStdout()).Encode(ci.JoinDeploymentTimeline(build, deployment, budget))
-	}}
-	command.Flags().Uint64Var(&deploymentID, "deployment-run", 0, "Associated infra deployment run")
-	command.Flags().DurationVar(&budget, "budget", time.Minute, "Workflow-to-readiness target")
+	// Dockerfiles in other repositories still pass --budget; it is read and not applied.
+	command.Flags().DurationVar(&budget, "budget", 0, "Accepted for existing callers; the run is not limited")
 	return command
 }
 

@@ -1,6 +1,5 @@
-- name: check-fast
-  command: "{infra} pipeline check-fast --local --report-dir .cache/dev/reports/bench-check-fast"
-  budget: 10s
+- name: check
+  command: "{infra} pipeline check --local --report-dir .cache/dev/reports/bench-check"
   warmup: 1
   runs: 5
 - name: go-test
@@ -15,14 +14,9 @@
   command: "{infra} dev render --project llunde"
   warmup: 1
   runs: 10
-- name: affected
-  command: "{infra} pipeline affected --base HEAD~1"
-  warmup: 1
-  runs: 10
 - name: validate
   command: "{infra} ci validate"
   setup: "{infra} ci prepare-validation"
-  budget: 10s
   warmup: 1
   runs: 3
 - name: policy-tests

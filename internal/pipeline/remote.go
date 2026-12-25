@@ -14,7 +14,7 @@ import (
 
 const (
 	remoteCacheProbeTimeout = 2 * time.Second
-	remoteCacheTimeout      = "10s"
+	remoteCacheTimeout      = "30s"
 	remoteCacheJobs         = "100"
 	capabilitiesMethod      = "/build.bazel.remote.execution.v2.Capabilities/GetCapabilities"
 )

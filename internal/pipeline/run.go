@@ -16,21 +16,19 @@ import (
 )
 
 type Options struct {
-	ForwardLocalCache   bool
-	Root                string
-	Local               bool
-	Bazel               string
-	Operation           string
-	Targets             []string
-	Base                string
-	DiskCache           string
-	RepositoryCache     string
-	RemoteCache         string
-	RemoteExecutor      string
-	ReadOnlyCache       bool
-	GeneratedBuildCheck bool
-	ReportDir           string
-	Log                 io.Writer
+	ForwardLocalCache bool
+	Root              string
+	Local             bool
+	Bazel             string
+	Operation         string
+	Targets           []string
+	DiskCache         string
+	RepositoryCache   string
+	RemoteCache       string
+	RemoteExecutor    string
+	ReadOnlyCache     bool
+	ReportDir         string
+	Log               io.Writer
 }
 
 type Report struct {
@@ -50,8 +48,8 @@ const diskCachePath = "/root/.cache/infra-bazel-actions"
 
 func Run(ctx context.Context, opts Options) (report Report, err error) {
 	report = Report{Schema: 1, Operation: opts.Operation, Targets: opts.Targets, Started: time.Now().UTC(), TraceURL: os.Getenv("DAGGER_TRACE_URL")}
-	if opts.Operation != "test" && opts.Operation != "build" && opts.Operation != "prepare-check" {
-		return report, errors.New("operation must be build, test or prepare-check")
+	if opts.Operation != "test" && opts.Operation != "build" {
+		return report, errors.New("operation must be build or test")
 	}
 	if opts.ReportDir == "" {
 		opts.ReportDir = filepath.Join(opts.Root, "dist", "reports")
@@ -92,20 +90,13 @@ func Run(ctx context.Context, opts Options) (report Report, err error) {
 	if err != nil {
 		return report, err
 	}
-	expression, paths := "//...", []string(nil)
-	if opts.Base != "" {
-		if paths, err = ChangedPaths(ctx, opts.Root, opts.Base); err != nil {
-			return report, err
+	if len(opts.Targets) == 0 {
+		opts.Targets = []string{"//..."}
+		if opts.Operation == "test" {
+			opts.Targets = append(opts.Targets, generatedBuildCheck)
 		}
-		expression = ExpressionForPaths(opts.Root, paths)
 	}
-	if expression == "set()" && len(opts.Targets) == 0 {
-		return report, nil
-	}
-	var extra []string
-	if (opts.Operation == "prepare-check" || opts.GeneratedBuildCheck) && (opts.Base == "" || GeneratedBuildInputsChanged(opts.Root, paths)) {
-		extra = []string{generatedBuildCheck}
-	}
+	report.Targets = opts.Targets
 	if opts.Local && opts.RemoteCache != "" {
 		report.RemoteCache = "used"
 		if probeErr := probeRemoteCache(ctx, opts.RemoteCache); probeErr != nil {
@@ -116,21 +107,19 @@ func Run(ctx context.Context, opts Options) (report Report, err error) {
 		}
 	}
 	if opts.Local {
-		err = runLocal(ctx, opts, config, expression, extra, &report)
+		err = runLocal(ctx, opts, config)
 	} else {
-		err = runDagger(ctx, opts, config, expression, extra, &report)
+		err = runDagger(ctx, opts, config, &report)
 	}
 	return report, err
 }
 
+// generatedBuildCheck compares the BUILD files with what Gazelle would write.
+// It is tagged manual, so //... leaves it out and a full check names it.
 const generatedBuildCheck = "//:gazelle_test"
 
 func buildArgs(opts Options, config Toolchain, targets []string, reports string) []string {
-	operation := opts.Operation
-	if operation == "prepare-check" {
-		operation = "build"
-	}
-	args := []string{operation, "--config=ci", "--action_env=INFRA_BUILD_IMAGE=" + config.Image,
+	args := []string{opts.Operation, "--config=ci", "--action_env=INFRA_BUILD_IMAGE=" + config.Image,
 		"--build_event_json_file=" + filepath.Join(reports, "events.jsonl"), "--profile=" + filepath.Join(reports, "profile.json.gz")}
 	if !opts.Local {
 		args = append([]string{"--batch"}, args...)
@@ -147,11 +136,7 @@ func buildArgs(opts Options, config Toolchain, targets []string, reports string)
 		}
 	}
 	if opts.RemoteCache != "" {
-		timeout := remoteCacheTimeout
-		if operation == "build" {
-			timeout = "30s"
-		}
-		args = append(args, "--remote_cache="+opts.RemoteCache, "--remote_cache_compression", "--remote_timeout="+timeout, "--jobs="+remoteCacheJobs)
+		args = append(args, "--remote_cache="+opts.RemoteCache, "--remote_cache_compression", "--remote_timeout="+remoteCacheTimeout, "--jobs="+remoteCacheJobs)
 	}
 	if opts.RemoteExecutor != "" {
 		args = append(args, "--remote_executor="+opts.RemoteExecutor)
@@ -162,7 +147,7 @@ func buildArgs(opts Options, config Toolchain, targets []string, reports string)
 	return append(args, targets...)
 }
 
-func runLocal(ctx context.Context, opts Options, config Toolchain, expression string, extra []string, report *Report) error {
+func runLocal(ctx context.Context, opts Options, config Toolchain) error {
 	bazel := opts.Bazel
 	if bazel == "" {
 		bazel = "bazel"
@@ -176,31 +161,15 @@ func runLocal(ctx context.Context, opts Options, config Toolchain, expression st
 	if strings.TrimSpace(string(data)) != "bazel "+config.Bazel {
 		return fmt.Errorf("Bazel %s required, got %s", config.Bazel, strings.TrimSpace(string(data)))
 	}
-	targets := opts.Targets
-	if len(targets) == 0 && expression != "//..." {
-		query, err := process.Run(ctx, process.Options{Name: bazel, Args: []string{"query", expression, "--output=label"}, Env: environment, Dir: opts.Root, Stderr: opts.Log})
-		data := query.Stdout
-		if err != nil {
-			return fmt.Errorf("query affected targets: %w", err)
-		}
-		targets = strings.Fields(string(data))
-		if len(targets) == 0 && len(extra) == 0 {
-			return nil
-		}
-	} else if len(targets) == 0 {
-		targets = []string{"//..."}
-	}
-	targets = append(targets, extra...)
-	report.Targets = targets
 	reports, err := filepath.Abs(opts.ReportDir)
 	if err != nil {
 		return err
 	}
-	_, err = process.Run(ctx, process.Options{Name: bazel, Args: buildArgs(opts, config, targets, reports), Env: environment, Dir: opts.Root, Stdout: opts.Log, Stderr: opts.Log})
+	_, err = process.Run(ctx, process.Options{Name: bazel, Args: buildArgs(opts, config, opts.Targets, reports), Env: environment, Dir: opts.Root, Stdout: opts.Log, Stderr: opts.Log})
 	return err
 }
 
-func runDagger(ctx context.Context, opts Options, config Toolchain, expression string, extra []string, report *Report) error {
+func runDagger(ctx context.Context, opts Options, config Toolchain, report *Report) error {
 	client, err := dagger.Connect(ctx, dagger.WithLogOutput(opts.Log))
 	if err != nil {
 		return err
@@ -237,21 +206,6 @@ func runDagger(ctx context.Context, opts Options, config Toolchain, expression s
 		opts.RemoteCache = endpoint
 	}
 	targets := opts.Targets
-	if len(targets) == 0 && expression != "//..." {
-		query := container.WithExec([]string{"bazel", "--batch", "query", expression, "--output=label"})
-		result, err := query.Stdout(ctx)
-		if err != nil {
-			return err
-		}
-		targets = strings.Fields(result)
-		if len(targets) == 0 && len(extra) == 0 {
-			return nil
-		}
-	} else if len(targets) == 0 {
-		targets = []string{"//..."}
-	}
-	targets = append(targets, extra...)
-	report.Targets = targets
 	args := buildArgs(opts, config, targets, "/reports")
 	args = append(args[:len(args)-len(targets)], append([]string{"--repository_cache=/root/.cache/bazel-repo", "--disk_cache=" + diskCachePath}, targets...)...)
 	container = container.WithExec(append([]string{"bazel"}, args...), dagger.ContainerWithExecOpts{Expect: dagger.ReturnTypeAny})

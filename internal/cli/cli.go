@@ -35,7 +35,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	root.SetArgs(args)
 	ci := &cobra.Command{Use: "ci", Short: "Continuous integration commands", RunE: missingCommand}
 	ci.AddCommand(newPlanImagesCommand(), newMeasureCommand(), newReadinessCommand(), newAffectedProjectCommand())
-	ci.AddCommand(newCheckBudgetCommand(), newMeasureCheckCommand())
 	root.AddCommand(ci, newPipelineCommand(), newDoctorCommand(), &cobra.Command{
 		Use: "version", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			info, ok := debug.ReadBuildInfo()

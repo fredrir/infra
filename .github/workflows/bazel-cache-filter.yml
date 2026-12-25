@@ -22,17 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install checksum-pinned native Bazel
-        run: |
-          version=$(jq -er '.bazel' build/toolchain.json)
-          checksum=$(jq -er '.bazel_sha256' build/toolchain.json)
-          mkdir -p "$RUNNER_TEMP/bazel/bin"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 "https://github.com/bazelbuild/bazel/releases/download/$version/bazel-$version-linux-x86_64" --output "$RUNNER_TEMP/bazel/bin/bazel"
-          printf '%s  %s\n' "$checksum" "$RUNNER_TEMP/bazel/bin/bazel" | sha256sum --check --strict
-          chmod 755 "$RUNNER_TEMP/bazel/bin/bazel"
-          printf '%s\n' "$RUNNER_TEMP/bazel/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: platform/components/bazel-cache/filtertest/go.sum
       - name: Serve reads and refuse every write through the shipped nginx filter in front of bazel-remote
         env:
           GOTOOLCHAIN: local
           TESTCONTAINERS_RYUK_DISABLED: "true"
-        run: bazel run @rules_go//go -- -C platform/components/bazel-cache/filtertest test ./... -count=1
+        run: go -C platform/components/bazel-cache/filtertest test ./... -count=1

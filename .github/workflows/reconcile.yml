@@ -5,7 +5,6 @@ on:
     paths-ignore:
       - "*.md"
       - "docs/**/*.md"
-      - "build/evidence/*.json"
   pull_request:
 permissions:
   contents: read
@@ -14,9 +13,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   cli:
-    permissions:
-      contents: read
-      id-token: write
     uses: ./.github/workflows/infra-cli.yml
   check:
     needs: cli
@@ -26,18 +22,19 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       cli-artifact: ${{ needs.cli.outputs.artifact }}
-      cli-sha256: ${{ needs.cli.outputs.sha256 }}
   reconcile:
+    needs: cli
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
       id-token: write
-      actions: read
     uses: ./.github/workflows/reconcile-job.yml
+    with:
+      cli-artifact: ${{ needs.cli.outputs.artifact }}
     secrets: inherit
   images:
     needs: cli
-    if: github.event_name == 'push' && github.repository_id == '1328085692' && github.repository_owner_id == '114402558' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: github.event_name == 'push' && github.repository == 'fredrir/infra'
     permissions:
       contents: read
       packages: write
