@@ -265,7 +265,7 @@
       A volatile worker is enrolled and this run would clear or first-set {{ inventory_hostname }}'s flannel backend,
       reopening the write-once race; cut every volatile worker off the API first (remove tag:platform-volatile's 6443
       grant or deauthorize its tailnet node, stop its agent, then delete its Node object), then rerun with
-      -e volatile_api_cut_off=true — see docs/runbook.md.
+      -e volatile_api_cut_off=true — see "Flannel and the API cut-off" in docs/runbook.md.
   when: k3s_volatile_nodes is not skipped
 
 - name: Release the previous flannel backend through the administrator API
