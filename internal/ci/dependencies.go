@@ -14,14 +14,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
-	"github.com/fredrir/infra/internal/deployment"
 	"github.com/fredrir/infra/internal/process"
 	"github.com/pelletier/go-toml/v2"
-	"go.yaml.in/yaml/v3"
 )
 
 const parserDependencyImage = "ghcr.io/fredrir/pyparser-dependencies"
@@ -259,7 +256,9 @@ func (registry *DependencyRegistry) Lookup(ctx context.Context, plan DependencyP
 	return plan, nil
 }
 
-func (registry *DependencyRegistry) Verify(ctx context.Context, runner process.Runner, infraRoot string, plan DependencyPlan, image string) error {
+// Verify compares a published dependency image with the plan: one linux/amd64
+// manifest whose label carries the key of the inputs it was built from.
+func (registry *DependencyRegistry) Verify(ctx context.Context, plan DependencyPlan, image string) error {
 	match := imageReferencePattern.FindStringSubmatch(image)
 	if match == nil || !strings.HasPrefix(image, parserDependencyImage+"@") {
 		return errors.New("dependency image digest required")
@@ -322,93 +321,5 @@ func (registry *DependencyRegistry) Verify(ctx context.Context, runner process.R
 	if config.OS != "linux" || config.Architecture != "amd64" || config.Config.Labels["io.llunde.parser.dependencies.key"] != plan.Key {
 		return errors.New("dependency image inputs or platform mismatch")
 	}
-	revision := config.Config.Labels["org.opencontainers.image.revision"]
-	if !revisionPattern.MatchString(revision) {
-		return errors.New("dependency source revision missing")
-	}
-	data, err := os.ReadFile(filepath.Join(infraRoot, ".github/chainguard/deploy-1328252868.sts.yaml"))
-	if err != nil {
-		return err
-	}
-	var trust struct {
-		Claims struct {
-			SHA string `yaml:"job_workflow_sha"`
-		} `yaml:"claim_pattern"`
-	}
-	if err := yaml.Unmarshal(data, &trust); err != nil {
-		return err
-	}
-	revisions, err := deployment.WorkflowRevisions(trust.Claims.SHA)
-	if err != nil {
-		return err
-	}
-	if current := os.Getenv("WORKFLOW_SHA"); revisionPattern.MatchString(current) {
-		revisions = append(revisions, current)
-	}
-	directory, err := os.MkdirTemp("", "infra-registry-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(directory)
-	credentials, err := json.Marshal(map[string]any{"auths": map[string]any{"ghcr.io": map[string]string{"username": registry.Actor, "password": registry.Token}}})
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(directory, "config.json"), credentials, 0600); err != nil {
-		return err
-	}
-	runner.Env = append(runner.Env, "DOCKER_CONFIG="+directory)
-	runner.Stdout = io.Discard
-	return verifyDependencySignatures(ctx, runner, revisions, revision, image)
-}
-
-func verifyDependencySignatures(ctx context.Context, runner process.Runner, revisions []string, revision, image string) error {
-	_, arguments, err := deployment.ProvenanceCommand("private", "fredrir/llunde-pyparser", revisions[0], revision, image)
-	if err != nil {
-		return err
-	}
-	arguments = append([]string{"verify", "--timeout", "1m"}, arguments[1:]...)
-	for index := 0; index < len(arguments)-1; index++ {
-		switch arguments[index] {
-		case "--certificate-identity-regexp":
-			arguments[index+1] = strings.Replace(arguments[index+1], revisions[0], strings.Join(revisions, "|"), 1)
-		case "--annotations":
-			if strings.HasPrefix(arguments[index+1], "workflow-revision=") {
-				arguments = slices.Delete(arguments, index, index+2)
-				index--
-			}
-		}
-	}
-	var failure error
-	for _, trigger := range []string{"push", "workflow_dispatch"} {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		for index, argument := range arguments {
-			if argument == "--certificate-github-workflow-trigger" {
-				arguments[index+1] = trigger
-				break
-			}
-		}
-		var verified []byte
-		verified, failure = runner.Output(ctx, "cosign", arguments...)
-		if failure != nil {
-			continue
-		}
-		var signatures []struct {
-			Optional struct {
-				Workflow string `json:"workflow-revision"`
-			} `json:"optional"`
-		}
-		if failure = json.Unmarshal(verified, &signatures); failure != nil {
-			return fmt.Errorf("decode verified dependency signatures: %w", failure)
-		}
-		for _, signature := range signatures {
-			if slices.Contains(revisions, signature.Optional.Workflow) {
-				return nil
-			}
-		}
-		failure = errors.New("no verified signature names an approved workflow revision")
-	}
-	return errors.Join(errors.New("dependency provenance rejected"), failure)
+	return nil
 }

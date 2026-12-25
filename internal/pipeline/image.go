@@ -112,7 +112,7 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 	if opts.CheckTarget != "" {
 		checks := source.DockerBuild(dagger.DirectoryDockerBuildOpts{Platform: dagger.Platform(opts.Platform), Dockerfile: ".infra.Containerfile", Target: opts.CheckTarget, BuildArgs: args})
 		if _, err := checks.Sync(ctx); err != nil {
-			return "", fmt.Errorf("check stage %s: %w", opts.CheckTarget, err)
+			return "", fmt.Errorf("check target %s: %w", opts.CheckTarget, err)
 		}
 	}
 	container := source.DockerBuild(dagger.DirectoryDockerBuildOpts{Platform: dagger.Platform(opts.Platform), Dockerfile: ".infra.Containerfile", Target: opts.Target, BuildArgs: args})

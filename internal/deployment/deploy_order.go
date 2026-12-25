@@ -1,75 +1,26 @@
 package deployment
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/fredrir/infra/internal/process"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
+
+	"github.com/fredrir/infra/internal/process"
 )
 
+// Order is the receipt kept beside a project: what is deployed and, when the
+// request said so, which workflow run built it.
 type Order struct {
 	Schema   int    `json:"schema"`
 	Image    string `json:"image"`
 	Revision string `json:"revision"`
 	Digest   string `json:"digest"`
-	RunID    uint64 `json:"run_id"`
-	Attempt  uint64 `json:"attempt"`
-}
-
-func attestedDeploymentOrders(data []byte, visibility, repository, image, digest, revision string) ([]Order, error) {
-	if visibility != "public" && visibility != "private" {
-		return nil, fmt.Errorf("unsupported deployment visibility")
-	}
-	var results []struct {
-		VerificationResult struct {
-			Signature struct {
-				Certificate struct {
-					RunInvocationURI string `json:"runInvocationURI"`
-				} `json:"certificate"`
-			} `json:"signature"`
-		} `json:"verificationResult"`
-		Optional map[string]any `json:"optional"`
-	}
-	if err := json.Unmarshal(data, &results); err != nil {
-		return nil, fmt.Errorf("decode verified deployment provenance: %w", err)
-	}
-	var orders []Order
-	for _, result := range results {
-		var run, attempt string
-		switch visibility {
-		case "public":
-			prefix := "https://github.com/" + repository + "/actions/runs/"
-			invocation := result.VerificationResult.Signature.Certificate.RunInvocationURI
-			if !strings.HasPrefix(invocation, prefix) {
-				continue
-			}
-			parts := strings.Split(strings.TrimPrefix(invocation, prefix), "/")
-			if len(parts) != 3 || parts[1] != "attempts" {
-				continue
-			}
-			run, attempt = parts[0], parts[2]
-		case "private":
-			run, _ = result.Optional["source-run-id"].(string)
-			attempt, _ = result.Optional["source-run-attempt"].(string)
-		}
-		id, e1 := strconv.ParseUint(run, 10, 64)
-		number, e2 := strconv.ParseUint(attempt, 10, 64)
-		if e1 != nil || e2 != nil || id == 0 || number == 0 {
-			continue
-		}
-		orders = append(orders, Order{Schema: 1, Image: image, Revision: revision, Digest: digest, RunID: id, Attempt: number})
-	}
-	return orders, nil
-}
-
-func compareDeploymentRuns(a, b Order) int {
-	return cmp.Or(cmp.Compare(a.RunID, b.RunID), cmp.Compare(a.Attempt, b.Attempt))
+	RunID    uint64 `json:"run_id,omitempty"`
+	Attempt  uint64 `json:"attempt,omitempty"`
 }
 
 func DecodeOrder(data []byte) (Order, error) {
@@ -77,24 +28,22 @@ func DecodeOrder(data []byte) (Order, error) {
 	if err := json.Unmarshal(data, &order); err != nil {
 		return order, err
 	}
-	if order.Schema != 1 || !revisionPattern.MatchString(order.Revision) || !imageReferencePattern.MatchString(order.Image+"@"+order.Digest) || order.RunID == 0 || order.Attempt == 0 {
-		return order, fmt.Errorf("invalid accepted deployment identity")
+	if order.Schema != 1 || !revisionPattern.MatchString(order.Revision) || !imageReferencePattern.MatchString(order.Image+"@"+order.Digest) || (order.RunID == 0) != (order.Attempt == 0) {
+		return order, fmt.Errorf("deployment receipt does not describe a deployed image")
 	}
 	return order, nil
 }
 
 func checkDeploymentOrder(candidate, accepted Order) error {
 	if candidate.Image != accepted.Image {
-		return fmt.Errorf("deployment receipt image mismatch")
+		return fmt.Errorf("deployment receipt belongs to %s", accepted.Image)
+	}
+	// The comparison needs a run on both sides; a request or a receipt without one is not ordered.
+	if candidate.RunID == 0 || accepted.RunID == 0 {
+		return nil
 	}
 	if candidate.RunID < accepted.RunID || (candidate.RunID == accepted.RunID && candidate.Attempt < accepted.Attempt) {
-		return fmt.Errorf("stale deployment run %d/%d; accepted %d/%d", candidate.RunID, candidate.Attempt, accepted.RunID, accepted.Attempt)
-	}
-	if candidate.RunID == accepted.RunID && candidate.Revision != accepted.Revision {
-		return fmt.Errorf("deployment run revision changed")
-	}
-	if candidate.RunID == accepted.RunID && candidate.Attempt == accepted.Attempt && candidate.Digest != accepted.Digest {
-		return fmt.Errorf("deployment attempt digest changed")
+		return fmt.Errorf("stale deployment run %d/%d; run %d/%d is deployed", candidate.RunID, candidate.Attempt, accepted.RunID, accepted.Attempt)
 	}
 	return nil
 }

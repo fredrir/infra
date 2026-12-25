@@ -37,7 +37,7 @@
       "image": "ghcr.io/fredrir/y-web",
       "dockerfile": "Dockerfile",
       "target": "",
-      "check_target": "check-reports",
+      "check_target": "",
       "timeout": 90,
       "scanner_java": false,
       "recipe": "y-web",

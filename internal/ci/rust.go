@@ -85,10 +85,7 @@ func CheckRust(ctx context.Context, runner process.Runner, temporary, stage stri
 				return CheckRust(ctx, runner, temporary, stage)
 			}
 		}
-		if err := runChecks(ctx, runner, []concurrentCheck{part("format"), part("unit")}); err != nil {
-			return err
-		}
-		return ctx.Err()
+		return runChecks(ctx, runner, []concurrentCheck{part("format"), part("unit")})
 	}
 	if stage == "deep" {
 		for _, part := range []string{"format", "lint", "test", "docs", "minimal", "msrv", "audit"} {

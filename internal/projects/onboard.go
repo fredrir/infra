@@ -62,12 +62,12 @@ func validateIdentity(identity Identity, repository string) error {
 }
 
 type OnboardOptions struct {
-	Repository, Project, Image, SourceRevision, WorkflowRef, Domain, HealthPath, Architecture, TestCommand, Output string
-	Port                                                                                                           int
+	Repository, Project, Image, SourceRevision, Domain, HealthPath, Architecture, TestCommand, Output string
+	Port                                                                                              int
 }
 
 func (options OnboardOptions) Validate() error {
-	if !repositoryPattern.MatchString(options.Repository) || !projectPattern.MatchString(options.Project) || !imagePattern.MatchString(options.Image) || !revisionPattern.MatchString(options.SourceRevision) || !revisionPattern.MatchString(options.WorkflowRef) {
+	if !repositoryPattern.MatchString(options.Repository) || !projectPattern.MatchString(options.Project) || !imagePattern.MatchString(options.Image) || !revisionPattern.MatchString(options.SourceRevision) {
 		return fmt.Errorf("invalid project, repository, immutable image or revision")
 	}
 	if !regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.fredrir\.com$`).MatchString(options.Domain) || !regexp.MustCompile(`^/[^\s]{0,255}$`).MatchString(options.HealthPath) {
@@ -117,15 +117,11 @@ func ProjectFiles(options OnboardOptions, identity Identity) (map[string][]byte,
 		{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": map[string]string{"name": "default-deny", "namespace": namespace}, "spec": map[string]any{"podSelector": map[string]any{}, "policyTypes": []string{"Ingress", "Egress"}}},
 		{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": map[string]string{"name": "dns", "namespace": namespace}, "spec": map[string]any{"podSelector": map[string]any{}, "policyTypes": []string{"Egress"}, "egress": []any{map[string]any{"to": []any{map[string]any{"namespaceSelector": map[string]any{"matchLabels": map[string]string{"kubernetes.io/metadata.name": "kube-system"}}, "podSelector": map[string]any{"matchLabels": map[string]string{"k8s-app": "kube-dns"}}}}, "ports": []any{map[string]any{"port": 53, "protocol": "UDP"}, map[string]any{"port": 53, "protocol": "TCP"}}}}}},
 	}
-	caller := map[string]any{"name": "Build", "on": map[string]any{"push": map[string]any{"branches": []string{"main"}}}, "permissions": map[string]string{"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}, "jobs": map[string]any{"build": map[string]any{"uses": "fredrir/infra/.github/workflows/project-images.yml@ci-v1"}}}
-	visibility := "public"
-	if identity.Private {
-		visibility = "private"
-	}
-	policy := TrustPolicy(identity, "ref:refs/heads/main", "github-hosted", map[string]string{"event_name": "^(push|workflow_dispatch)$", "ref": "^refs/heads/main$", "job_workflow_ref": "^" + regexp.QuoteMeta(imageWorkflow) + "@refs/tags/ci-v1$", "job_workflow_sha": "^" + options.WorkflowRef + "$"}, map[string]string{"actions": "write"})
+	caller := map[string]any{"name": "Build", "on": map[string]any{"push": map[string]any{"branches": []string{"main"}}}, "permissions": map[string]string{"contents": "read", "packages": "write", "id-token": "write"}, "jobs": map[string]any{"build": map[string]any{"uses": "fredrir/infra/.github/workflows/project-images.yml@ci-v1"}}}
+	policy := TrustPolicy(identity, "ref:refs/heads/main", "github-hosted", map[string]string{"event_name": "^(push|workflow_dispatch)$", "ref": "^refs/heads/main$", "job_workflow_ref": "^" + regexp.QuoteMeta(imageWorkflow) + "@refs/tags/ci-v1$"}, map[string]string{"actions": "write"})
 	documents := map[string]any{
 		"project/release.yaml": release, "project/kustomization.yaml": map[string]any{"apiVersion": "kustomize.config.k8s.io/v1beta1", "kind": "Kustomization", "namespace": namespace, "resources": []string{"baseline.yaml", "release.yaml"}}, "caller/.github/workflows/build.yaml": caller,
-		fmt.Sprintf("infrastructure/.github/deployments/%d.yaml", identity.ID): map[string]any{"repository": identity.FullName, "visibility": visibility, "images": map[string]any{strings.SplitN(options.Image, "@", 2)[0]: map[string]string{"path": "platform/projects/" + options.Project, "mode": "helmrelease", "workload": "web"}}}, fmt.Sprintf("infrastructure/.github/chainguard/deploy-%d.sts.yaml", identity.ID): policy,
+		fmt.Sprintf("infrastructure/.github/deployments/%d.yaml", identity.ID): map[string]any{"repository": identity.FullName, "images": map[string]any{strings.SplitN(options.Image, "@", 2)[0]: map[string]string{"path": "platform/projects/" + options.Project, "mode": "helmrelease", "workload": "web"}}}, fmt.Sprintf("infrastructure/.github/chainguard/deploy-%d.sts.yaml", identity.ID): policy,
 	}
 	files := map[string][]byte{}
 	for path, document := range documents {

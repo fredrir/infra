@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,7 +17,8 @@ import (
 )
 
 func registerAutomationCommands(root, ciCommand *cobra.Command) {
-	ciCommand.AddCommand(newScannerCommand(), newProjectCICommand(), newDependenciesCommand(), newCIChannelCommand())
+	// Containerfiles in other repositories run their checks through "infra ci measure".
+	ciCommand.AddCommand(newScannerCommand(), newProjectCICommand(), newDependenciesCommand(), newWrappedCheckCommand())
 	root.AddCommand(newPackagesCommand())
 	root.AddCommand(newProjectCommands()...)
 	tag := &cobra.Command{Use: "tag-image", Short: "Tag a checksum-verified OCI manifest", Args: cobra.NoArgs}
@@ -44,10 +46,20 @@ func registerAutomationCommands(root, ciCommand *cobra.Command) {
 		return json.NewEncoder(command.OutOrStdout()).Encode(arguments)
 	}
 	ciCommand.AddCommand(tag, buildArgs)
-	deploy := &cobra.Command{Use: "deploy ROOT", Short: "Publish a provenance-verified deployment", Args: cobra.ExactArgs(1)}
+	deploy := &cobra.Command{Use: "deploy ROOT", Short: "Pin a built image in its project and push the change", Args: cobra.ExactArgs(1)}
 	deploy.RunE = func(command *cobra.Command, args []string) error {
-		options := deployment.Options{Root: args[0], RepositoryID: os.Getenv("SOURCE_REPOSITORY_ID"), Revision: os.Getenv("SOURCE_REVISION"), WorkflowRevision: os.Getenv("WORKFLOW_REVISION"), Image: os.Getenv("IMAGE_NAME"), Digest: os.Getenv("IMAGE_DIGEST"), Token: os.Getenv("DEPLOY_TOKEN")}
-		return ci.DeployAuthenticated(command.Context(), process.Runner{Stdout: command.OutOrStdout(), Stderr: command.ErrOrStderr()}, options, os.Getenv("GITHUB_ACTOR"), os.Getenv("REGISTRY_TOKEN"))
+		options := deployment.Options{Root: args[0], RepositoryID: os.Getenv("SOURCE_REPOSITORY_ID"), Revision: os.Getenv("SOURCE_REVISION"), Image: os.Getenv("IMAGE_NAME"), Digest: os.Getenv("IMAGE_DIGEST"), Token: os.Getenv("DEPLOY_TOKEN")}
+		// The building run is optional: callers of an earlier shared workflow do not send it.
+		for name, value := range map[string]*uint64{"SOURCE_RUN_ID": &options.RunID, "SOURCE_RUN_ATTEMPT": &options.Attempt} {
+			if text := os.Getenv(name); text != "" {
+				number, err := strconv.ParseUint(text, 10, 64)
+				if err != nil {
+					return fmt.Errorf("%s: %w", name, err)
+				}
+				*value = number
+			}
+		}
+		return ci.Deploy(command.Context(), process.Runner{Stdout: command.OutOrStdout(), Stderr: command.ErrOrStderr()}, options)
 	}
 	ciCommand.AddCommand(deploy)
 	reconcile := &cobra.Command{Use: "reconcile URL", Args: cobra.ExactArgs(1), Short: "Notify the deployment reconciler", RunE: func(command *cobra.Command, args []string) error {

@@ -48,61 +48,18 @@ func TestChecksumsAcceptBinaryMarkersAndRejectDuplicates(t *testing.T) {
 	}
 }
 
-func TestAttestationRequiresValidSignerDigests(t *testing.T) {
-	data := []byte(`[{"verificationResult":{"signature":{"certificate":{"buildSignerDigest":"` + strings.Repeat("a", 40) + `"}}}}]`)
-	digests, err := SignerDigests(data)
-	if err != nil || len(digests) != 1 || digests[0] != strings.Repeat("a", 40) {
-		t.Fatalf("%v %v", digests, err)
-	}
-	for _, data := range []string{`[]`, `[{}]`, `[{"verificationResult":{"signature":{"certificate":{"buildSignerDigest":"main"}}}}]`} {
-		if _, err := SignerDigests([]byte(data)); err == nil {
-			t.Fatal("accepted unverified signer")
-		}
-	}
-}
+type recordedCommands struct{ calls [][]string }
 
-type verificationCommands struct {
-	status string
-	calls  [][]string
-}
-
-func (commands *verificationCommands) Run(_ context.Context, name string, args ...string) error {
+func (commands *recordedCommands) Run(_ context.Context, name string, args ...string) error {
 	commands.calls = append(commands.calls, append([]string{name}, args...))
 	return nil
 }
-func (commands *verificationCommands) Output(_ context.Context, name string, args ...string) ([]byte, error) {
-	commands.calls = append(commands.calls, append([]string{name}, args...))
-	switch args[0] {
-	case "attestation":
-		return []byte(`[{"verificationResult":{"signature":{"certificate":{"buildSignerDigest":"` + strings.Repeat("a", 40) + `"}}}}]`), nil
-	case "api":
-		return json.Marshal(map[string]string{"status": commands.status})
-	default:
-		return nil, fmt.Errorf("unexpected command")
-	}
-}
-
-func TestAssetVerificationRequiresSignerRevisionOnMain(t *testing.T) {
-	for _, status := range []string{"ahead", "identical", "behind", "diverged"} {
-		t.Run(status, func(t *testing.T) {
-			commands := &verificationCommands{status: status}
-			source := &GitHub{Runner: commands}
-			err := source.Verify(context.Background(), "asset.tar.gz", "fredrir/tool", "v1.2.3")
-			accepted := status == "ahead" || status == "identical"
-			if (err == nil) != accepted {
-				t.Fatalf("status %s: %v", status, err)
-			}
-			args := strings.Join(commands.calls[0], " ")
-			if !strings.Contains(args, "--signer-workflow fredrir/infra/.github/workflows/rust-release.yml") || !strings.Contains(args, "--source-ref refs/tags/v1.2.3") {
-				t.Fatalf("verification lost provenance constraints: %s", args)
-			}
-		})
-	}
+func (commands *recordedCommands) Output(_ context.Context, name string, args ...string) ([]byte, error) {
+	return nil, fmt.Errorf("unexpected command %s %v", name, args)
 }
 
 type releaseFixture struct {
 	assets    map[string][]byte
-	verified  map[string]bool
 	tags      []string
 	tamperTag string
 }
@@ -118,7 +75,6 @@ func (source *releaseFixture) Releases(context.Context, string) ([]PublishedRele
 	return []PublishedRelease{published("v1.2.3", false, false, "release.json")}, nil
 }
 func (source *releaseFixture) Download(_ context.Context, _, tag, destination string, channels bool) error {
-	source.verified = map[string]bool{}
 	for name, data := range source.assets {
 		if !channels && slices.ContainsFunc(channelSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) }) {
 			continue
@@ -132,27 +88,13 @@ func (source *releaseFixture) Download(_ context.Context, _, tag, destination st
 	}
 	return nil
 }
-func (source *releaseFixture) Verify(_ context.Context, path, _, _ string) error {
-	source.verified[filepath.Base(path)] = true
-	return nil
-}
 
 type packageFixture struct {
-	source   *releaseFixture
 	built    int
 	versions []string
 }
 
-func (builder *packageFixture) Build(_ context.Context, settings release.Settings, version, directory, _, _ string) error {
-	entries, err := os.ReadDir(directory)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if entry.Name() != "checksums.txt" && !builder.source.verified[entry.Name()] {
-			return fmt.Errorf("packaging ran before %s was verified", entry.Name())
-		}
-	}
+func (builder *packageFixture) Build(_ context.Context, settings release.Settings, version, _, _, _ string) error {
 	if settings.Name != "tool" {
 		return fmt.Errorf("incorrect package identity")
 	}
@@ -161,7 +103,7 @@ func (builder *packageFixture) Build(_ context.Context, settings release.Setting
 	return nil
 }
 
-func TestCollectionVerifiesEveryAssetBeforePackaging(t *testing.T) {
+func TestCollectionComparesAssetsWithChecksumsBeforePackaging(t *testing.T) {
 	for _, scenario := range []string{"valid", "tampered", "mismatched", "history", "history-tampered"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
@@ -174,7 +116,7 @@ func TestCollectionVerifiesEveryAssetBeforePackaging(t *testing.T) {
 				repository = "fredrir/other"
 			}
 			summary, _ := json.Marshal(release.Settings{Name: "tool", Binary: "tool", Repository: repository})
-			source := &releaseFixture{assets: map[string][]byte{"release.json": summary, "tool-x86_64-unknown-linux-gnu-v1.2.3.tar.gz": []byte("archive")}, verified: map[string]bool{}}
+			source := &releaseFixture{assets: map[string][]byte{"release.json": summary, "tool-x86_64-unknown-linux-gnu-v1.2.3.tar.gz": []byte("archive")}}
 			if strings.HasPrefix(scenario, "history") {
 				source.tags = []string{"v1.2.1", "v1.2.3", "v1.2.2"}
 			}
@@ -192,7 +134,7 @@ func TestCollectionVerifiesEveryAssetBeforePackaging(t *testing.T) {
 			if scenario == "tampered" {
 				source.assets["release.json"] = []byte("tampered")
 			}
-			builder := &packageFixture{source: source}
+			builder := &packageFixture{}
 			tools, err := Collect(context.Background(), source, builder, CollectOptions{Registry: registry, Work: filepath.Join(root, "work"), Site: filepath.Join(root, "site"), Channels: filepath.Join(root, "channels")})
 			if scenario == "history-tampered" {
 				if err == nil || !slices.Equal(builder.versions, []string{"1.2.3"}) {
@@ -232,7 +174,7 @@ func TestCollectionVerifiesEveryAssetBeforePackaging(t *testing.T) {
 
 func TestDownloadRetainsPackageVerificationInputsWithoutHistoricalChannels(t *testing.T) {
 	for _, channels := range []bool{false, true} {
-		commands := &verificationCommands{}
+		commands := &recordedCommands{}
 		source := &GitHub{Runner: commands}
 		if err := source.Download(context.Background(), "fredrir/tool", "v1.2.3", t.TempDir(), channels); err != nil {
 			t.Fatal(err)

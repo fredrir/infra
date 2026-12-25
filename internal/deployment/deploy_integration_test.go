@@ -2,15 +2,11 @@ package deployment
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/fredrir/infra/internal/kustomize"
@@ -23,12 +19,9 @@ type deployFixture struct {
 	root, remote, project string
 	runner                process.Runner
 	options               Options
-	calls                 []process.Options
-	callsMutex            sync.Mutex
-	verify                func(process.Options) error
 }
 
-func newDeployFixture(t *testing.T, mode, visibility string, nested bool) *deployFixture {
+func newDeployFixture(t *testing.T, mode string, nested bool) *deployFixture {
 	t.Helper()
 	area := t.TempDir()
 	f := &deployFixture{t: t, root: filepath.Join(area, "infra"), remote: filepath.Join(area, "origin.git")}
@@ -43,9 +36,8 @@ func newDeployFixture(t *testing.T, mode, visibility string, nested bool) *deplo
 	f.git("config", "user.email", "test@example.invalid")
 	f.git("remote", "add", "origin", "https://github.com/fredrir/infra")
 	f.git("config", "url."+f.remote+".insteadOf", "https://github.com/fredrir/infra")
-	f.options = Options{Root: f.root, RepositoryID: "123", Revision: strings.Repeat("b", 40), Image: "ghcr.io/fredrir/example", Digest: "sha256:" + strings.Repeat("a", 64), Token: "deployment-secret"}
-	f.write(".github/chainguard/deploy-123.sts.yaml", "claim_pattern:\n  job_workflow_sha: '^"+strings.Repeat("d", 40)+"$'\n")
-	f.writeMapping(mode, visibility, "platform/projects/example")
+	f.options = Options{Root: f.root, RepositoryID: "123", Revision: strings.Repeat("b", 40), Image: "ghcr.io/fredrir/example", Digest: "sha256:" + strings.Repeat("a", 64), Token: "deployment-secret", RunID: 100, Attempt: 1}
+	f.writeMapping(mode, "platform/projects/example")
 	if mode == "helmrelease" {
 		f.write("platform/projects/example/release.yaml", "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata:\n  name: example\nspec:\n  values:\n    workloads:\n      web:\n        image: old\n        replicas: 0\n      worker:\n        image: untouched\n        replicas: 2\n")
 		f.kustomization("", []string{"release.yaml"}, false)
@@ -62,30 +54,6 @@ func newDeployFixture(t *testing.T, mode, visibility string, nested bool) *deplo
 	}
 	f.commit("Initial deployment")
 	f.git("push", "--quiet", "origin", "HEAD:main")
-	f.runner.Execute = func(ctx context.Context, p process.Options) (process.Result, error) {
-		if p.Name == "gh" || p.Name == "cosign" {
-			f.callsMutex.Lock()
-			f.calls = append(f.calls, p)
-			f.callsMutex.Unlock()
-			if f.git("status", "--porcelain") != "" {
-				t.Error("mutation occurred before provenance verification")
-			}
-			if strings.Contains(strings.Join(p.Args, " "), f.options.Token) {
-				t.Error("deployment token exposed in arguments")
-			}
-			if f.verify != nil {
-				if err := f.verify(p); err != nil {
-					return process.Result{}, err
-				}
-			}
-			data := `[ {"optional":{"source-run-id":"100","source-run-attempt":"1"}} ]`
-			if p.Name == "gh" {
-				data = `[ {"verificationResult":{"signature":{"certificate":{"runInvocationURI":"https://github.com/fredrir/example/actions/runs/100/attempts/1"}}}} ]`
-			}
-			return process.Result{Stdout: []byte(data)}, nil
-		}
-		return process.Run(ctx, p)
-	}
 	return f
 }
 func (f *deployFixture) git(args ...string) string {
@@ -135,8 +103,8 @@ func (f *deployFixture) run() error {
 		return err
 	})
 }
-func (f *deployFixture) writeMapping(mode, visibility, path string) {
-	f.write(".github/deployments/123.yaml", fmt.Sprintf("repository: fredrir/example\nvisibility: %s\nimages:\n  ghcr.io/fredrir/example:\n    path: %s\n    mode: %s\n    workload: web\n", visibility, path, mode))
+func (f *deployFixture) writeMapping(mode, path string) {
+	f.write(".github/deployments/123.yaml", fmt.Sprintf("repository: fredrir/example\nimages:\n  ghcr.io/fredrir/example:\n    path: %s\n    mode: %s\n    workload: web\n", path, mode))
 }
 func (f *deployFixture) application(path, name string) {
 	f.write("platform/projects/example/"+path, fmt.Sprintf("apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: %s\nspec:\n  replicas: 1\n  template:\n    spec:\n      containers:\n      - name: web\n        image: ghcr.io/fredrir/example:latest\n", name))
@@ -162,75 +130,46 @@ func (f *deployFixture) rendered(directory string) string {
 	return string(b)
 }
 
-func TestDeployVerifiesExactProvenanceAndPushesOnce(t *testing.T) {
+func TestDeployPinsDigestWritesReceiptAndPushesOnce(t *testing.T) {
 	t.Parallel()
-	for _, visibility := range []string{"public", "private"} {
-		t.Run(visibility, func(t *testing.T) {
-			f := newDeployFixture(t, "kustomize", visibility, false)
-			before := f.deployed()
-			if err := f.run(); err != nil {
-				t.Fatal(err)
-			}
-			if f.git("rev-parse", "HEAD") != f.deployed() || before == f.deployed() {
-				t.Fatal("deployment not published")
-			}
-			if f.git("diff", "--name-only", "HEAD^") != "platform/projects/example/.deployments/example.json\nplatform/projects/example/kustomization.yaml" {
-				t.Fatal("unexpected changed paths")
-			}
-			text := f.rendered("")
-			if !strings.Contains(text, f.options.Image+"@"+f.options.Digest) || !strings.Contains(text, "replicas: 1") {
-				t.Fatal(text)
-			}
-			if len(f.calls) != 1 {
-				t.Fatalf("unexpected provenance call count: %d", len(f.calls))
-			}
-			command := f.calls[0]
-			var args []string
-			if visibility == "public" {
-				args = []string{"attestation", "verify", "oci://" + f.options.Image + "@" + f.options.Digest, "--repo", "fredrir/example", "--signer-workflow", "fredrir/infra/.github/workflows/build-image.yml", "--signer-digest", strings.Repeat("d", 40), "--source-ref", "refs/heads/main", "--source-digest", f.options.Revision, "--format", "json"}
-				if command.Name != "gh" {
-					t.Fatal(command.Name)
-				}
-			} else {
-				args = []string{"verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", "--certificate-identity-regexp", "^https://github.com/fredrir/infra/\\.github/workflows/build-image\\.yml@(" + strings.Repeat("d", 40) + "|refs/tags/ci-v1)$", "--certificate-github-workflow-repository", "fredrir/example", "--certificate-github-workflow-sha", f.options.Revision, "--certificate-github-workflow-ref", "refs/heads/main", "--certificate-github-workflow-trigger", "push", "--annotations", "source-repository=fredrir/example", "--annotations", "source-revision=" + f.options.Revision, "--annotations", "workflow-revision=" + strings.Repeat("d", 40), f.options.Image + "@" + f.options.Digest}
-				if command.Name != "cosign" {
-					t.Fatal(command.Name)
-				}
-			}
-			if !reflect.DeepEqual(command.Args, args) {
-				t.Fatalf("provenance flags differ:\n%v\n%v", command.Args, args)
-			}
-			deployed := f.deployed()
-			if err := f.run(); err != nil {
-				t.Fatal(err)
-			}
-			if f.deployed() != deployed {
-				t.Fatal("no-op deployment made a commit")
-			}
-		})
+	f := newDeployFixture(t, "kustomize", false)
+	before := f.deployed()
+	if err := f.run(); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestDeployProvenanceFailuresNeverMutate(t *testing.T) {
-	t.Parallel()
-	for _, visibility := range []string{"public", "private", "internal"} {
-		t.Run(visibility, func(t *testing.T) {
-			f := newDeployFixture(t, "kustomize", visibility, false)
-			before := f.deployed()
-			f.verify = func(process.Options) error { return errors.New("verification failed") }
-			if err := f.run(); err == nil {
-				t.Fatal("unverified deployment accepted")
-			}
-			if f.deployed() != before || f.git("status", "--porcelain") != "" {
-				t.Fatal("unverified deployment mutated repository")
-			}
-		})
+	if f.git("rev-parse", "HEAD") != f.deployed() || before == f.deployed() {
+		t.Fatal("deployment not published")
+	}
+	if f.git("diff", "--name-only", "HEAD^") != "platform/projects/example/.deployments/example.json\nplatform/projects/example/kustomization.yaml" {
+		t.Fatal("unexpected changed paths")
+	}
+	text := f.rendered("")
+	if !strings.Contains(text, f.options.Image+"@"+f.options.Digest) || !strings.Contains(text, "replicas: 1") {
+		t.Fatal(text)
+	}
+	data, err := os.ReadFile(filepath.Join(f.project, ".deployments/example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 100, Attempt: 1}
+	if receipt, err := DecodeOrder(data); err != nil || receipt != want {
+		t.Fatalf("receipt %+v, %v; want %+v", receipt, err, want)
+	}
+	if body := f.git("log", "-1", "--format=%b"); !strings.Contains(body, "https://github.com/fredrir/example/commit/"+f.options.Revision) || !strings.Contains(body, "https://github.com/fredrir/example/actions/runs/100/attempts/1") {
+		t.Fatalf("commit body does not link the source commit and run: %s", body)
+	}
+	deployed := f.deployed()
+	if err := f.run(); err != nil {
+		t.Fatal(err)
+	}
+	if f.deployed() != deployed {
+		t.Fatal("repeating the deployment made a commit")
 	}
 }
 
 func TestDeployRebasesOntoMovedMain(t *testing.T) {
 	t.Parallel()
-	f := newDeployFixture(t, "kustomize", "public", false)
+	f := newDeployFixture(t, "kustomize", false)
 	other := filepath.Join(t.TempDir(), "other")
 	f.git("clone", "--quiet", "--branch", "main", f.remote, other)
 	if err := os.WriteFile(filepath.Join(other, "README"), []byte("moved\n"), 0600); err != nil {
@@ -249,7 +188,7 @@ func TestDeployRebasesOntoMovedMain(t *testing.T) {
 
 func TestDeployUpdatesEveryNestedPin(t *testing.T) {
 	t.Parallel()
-	f := newDeployFixture(t, "kustomize", "public", true)
+	f := newDeployFixture(t, "kustomize", true)
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +204,7 @@ func TestDeployUpdatesEveryNestedPin(t *testing.T) {
 
 func TestDeployHelmReleasePreservesZeroScale(t *testing.T) {
 	t.Parallel()
-	f := newDeployFixture(t, "helmrelease", "public", false)
+	f := newDeployFixture(t, "helmrelease", false)
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
@@ -291,13 +230,13 @@ func TestDeployHelmReleasePreservesZeroScale(t *testing.T) {
 
 func TestDeployRejectsInvalidMappingsAndPinsWithoutMutation(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"no-pin", "unknown-image", "traversal", "project-symlink", "helm-file-symlink", "invalid-workflow"} {
+	for _, scenario := range []string{"no-pin", "unknown-image", "traversal", "project-symlink", "helm-file-symlink", "run-without-attempt"} {
 		t.Run(scenario, func(t *testing.T) {
 			mode := "kustomize"
 			if scenario == "helm-file-symlink" {
 				mode = "helmrelease"
 			}
-			f := newDeployFixture(t, mode, "public", false)
+			f := newDeployFixture(t, mode, false)
 			outside := filepath.Join(t.TempDir(), "outside.yaml")
 			switch scenario {
 			case "no-pin":
@@ -306,7 +245,7 @@ func TestDeployRejectsInvalidMappingsAndPinsWithoutMutation(t *testing.T) {
 			case "unknown-image":
 				f.options.Image = "ghcr.io/fredrir/other"
 			case "traversal":
-				f.writeMapping(mode, "public", "platform/projects/example/../../../.github")
+				f.writeMapping(mode, "platform/projects/example/../../../.github")
 				f.commit("Invalid mapping")
 			case "project-symlink":
 				moved := f.project + "-original"
@@ -333,9 +272,8 @@ func TestDeployRejectsInvalidMappingsAndPinsWithoutMutation(t *testing.T) {
 					t.Fatal(err)
 				}
 				f.commit("Symlink release")
-			case "invalid-workflow":
-				f.write(".github/chainguard/deploy-123.sts.yaml", "claim_pattern:\n  job_workflow_sha: '^.*$'\n")
-				f.commit("Invalid trust")
+			case "run-without-attempt":
+				f.options.Attempt = 0
 			}
 			before := f.deployed()
 			external, _ := os.ReadFile(outside)
@@ -350,59 +288,5 @@ func TestDeployRejectsInvalidMappingsAndPinsWithoutMutation(t *testing.T) {
 				t.Fatal("symlink target changed")
 			}
 		})
-	}
-}
-
-func TestDeployBoundedWorkflowOverlapVerifiesBeforeMutation(t *testing.T) {
-	t.Parallel()
-	old, newRevision := strings.Repeat("d", 40), strings.Repeat("e", 40)
-	for _, visibility := range []string{"public", "private"} {
-		for _, succeed := range []bool{true, false} {
-			t.Run(fmt.Sprintf("%s/%t", visibility, succeed), func(t *testing.T) {
-				f := newDeployFixture(t, "kustomize", visibility, false)
-				f.write(".github/chainguard/deploy-123.sts.yaml", "claim_pattern:\n  job_workflow_sha: '^("+old+"|"+newRevision+")$'\n")
-				f.commit("Bounded trust overlap")
-				f.verify = func(p process.Options) error {
-					if succeed && strings.Contains(strings.Join(p.Args, " "), newRevision) {
-						return nil
-					}
-					return errors.New("wrong signer")
-				}
-				before := f.deployed()
-				err := f.run()
-				if (err == nil) != succeed {
-					t.Fatalf("unexpected verification outcome: %v", err)
-				}
-				if len(f.calls) != 2 {
-					t.Fatalf("expected two exact candidate checks, got%d", len(f.calls))
-				}
-				// Candidates are checked concurrently; compare them in revision order.
-				slices.SortFunc(f.calls, func(a, b process.Options) int {
-					return strings.Compare(strings.Join(a.Args, " "), strings.Join(b.Args, " "))
-				})
-				for i, want := range []string{old, newRevision} {
-					if !strings.Contains(strings.Join(f.calls[i].Args, " "), want) || !slices.Contains(f.calls[i].Args, "workflow-revision="+want) && visibility == "private" {
-						t.Fatal("candidate not exact", f.calls[i].Args)
-					}
-				}
-				if !succeed && (f.deployed() != before || f.git("status", "--porcelain") != "") {
-					t.Fatal("failed overlap verification mutated")
-				}
-			})
-		}
-	}
-}
-
-func TestWorkflowTrustAcceptsOnlyAnchoredExactCandidates(t *testing.T) {
-	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	for _, valid := range []string{"^" + a + "$", "^(" + a + "|" + b + ")$", "^(" + a + "|" + b + "|" + strings.Repeat("c", 40) + ")$"} {
-		if _, err := WorkflowRevisions(valid); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, invalid := range []string{a, "^" + a, "" + a + "$", "^.*$", "^(" + a + "|" + a + ")$", "^" + a + "|" + b + "$", "^(?:" + a + "|" + b + ")$", "^" + strings.Repeat("A", 40) + "$", "^" + a + "$\n"} {
-		if _, err := WorkflowRevisions(invalid); err == nil {
-			t.Fatal("unconstrained trust accepted", invalid)
-		}
 	}
 }

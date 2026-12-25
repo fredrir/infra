@@ -13,7 +13,7 @@ func newProjectCommands() []*cobra.Command {
 		return projects.NativeProvider{Runner: process.Runner{Stdout: command.OutOrStdout(), Stderr: command.ErrOrStderr()}}
 	}
 	var options projects.OnboardOptions
-	onboard := &cobra.Command{Use: "onboard REPOSITORY", Short: "Generate a restricted project and pinned workflow caller", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
+	onboard := &cobra.Command{Use: "onboard REPOSITORY", Short: "Generate a project, its build workflow and its deployment trust", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
 		options.Repository = args[0]
 		if err := projects.Onboard(command.Context(), provider(command), options); err != nil {
 			return err
@@ -25,14 +25,13 @@ func newProjectCommands() []*cobra.Command {
 	flags.StringVar(&options.Project, "project", "", "Project name")
 	flags.StringVar(&options.Image, "image", "", "Immutable image reference")
 	flags.StringVar(&options.SourceRevision, "source-revision", "", "Source commit")
-	flags.StringVar(&options.WorkflowRef, "workflow-ref", "", "Approved CI channel revision")
 	flags.IntVar(&options.Port, "port", 8080, "Application port")
 	flags.StringVar(&options.HealthPath, "health-path", "/healthz", "Health endpoint")
 	flags.StringVar(&options.Domain, "domain", "", "Shared gateway hostname")
 	flags.StringVar(&options.Architecture, "architecture", "amd64", "Qualified architecture")
 	flags.StringVar(&options.TestCommand, "test-command", "", "Build test command")
 	flags.StringVar(&options.Output, "output", "", "Fresh output directory")
-	for _, name := range []string{"project", "image", "source-revision", "workflow-ref", "domain", "test-command", "output"} {
+	for _, name := range []string{"project", "image", "source-revision", "domain", "test-command", "output"} {
 		_ = onboard.MarkFlagRequired(name)
 	}
 	var rustOptions projects.RustOptions

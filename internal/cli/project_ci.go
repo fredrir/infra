@@ -190,7 +190,7 @@ func newDependenciesCommand() *cobra.Command {
 			if plan.Image == "" {
 				return fmt.Errorf("dependency image missing: %s:%s", plan.Repository, plan.Tag)
 			}
-			if err := registry.Verify(command.Context(), runner, infraRoot, plan, plan.Image); err != nil {
+			if err := registry.Verify(command.Context(), plan, plan.Image); err != nil {
 				return err
 			}
 			plan.Build = false
@@ -210,5 +210,26 @@ func newDependenciesCommand() *cobra.Command {
 	command.Flags().StringVar(&image, "image", os.Getenv("IMAGE"), "Immutable dependency image")
 	command.Flags().StringVar(&registryBase, "registry", "https://ghcr.io", "Registry URL")
 	command.Flags().StringVar(&debianBase, "debian-archive", "https://deb.debian.org", "Debian archive URL")
+	return command
+}
+
+// newWrappedCheckCommand answers "infra ci measure --stage S --budget D
+// --report-dir DIR -- COMMAND". The Containerfiles in llunde-backend,
+// llunde-frontend and portfolio wrap their checks in that call and copy DIR
+// out of the stage, so this runs COMMAND and creates DIR; nothing is timed.
+// It can go once those recipes call their checks directly.
+func newWrappedCheckCommand() *cobra.Command {
+	var directory string
+	command := &cobra.Command{Use: "measure -- COMMAND [ARGS...]", Short: "Run a command for a project Containerfile", Args: cobra.MinimumNArgs(1), RunE: func(command *cobra.Command, args []string) error {
+		if directory != "" {
+			if err := os.MkdirAll(directory, 0o755); err != nil {
+				return err
+			}
+		}
+		return process.Runner{Stdout: command.OutOrStdout(), Stderr: command.ErrOrStderr()}.Run(command.Context(), args[0], args[1:]...)
+	}}
+	command.Flags().StringVar(&directory, "report-dir", "", "Directory the recipe copies out of its stage")
+	command.Flags().String("stage", "", "Accepted for existing recipes")
+	command.Flags().Duration("budget", 0, "Accepted for existing recipes")
 	return command
 }

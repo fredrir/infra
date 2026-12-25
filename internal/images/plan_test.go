@@ -37,7 +37,7 @@ func repository(t *testing.T) string {
 	root := t.TempDir()
 	for path, content := range map[string]string{
 		"images/catalog.yaml": catalog, ".github/workflows/images.yml": "name: Images\n", ".github/workflows/build-image.yml": "name: Build\n", ".github/workflows/infra-cli.yml": "name: CLI\n",
-		".dockerignore": ".git\n", "build/cli-release.json": "{\"sha256\": \"v1\"}\n", "pins.lock": "one\n", "go.mod": "module example\n", "internal/cli/cli.go": "package cli\n", "internal/cli/cli_test.go": "package cli\n",
+		".dockerignore": ".git\n", "pins.lock": "one\n", "go.mod": "module example\n", "internal/cli/cli.go": "package cli\n", "internal/cli/cli_test.go": "package cli\n",
 		"images/one/Containerfile": "FROM scratch\nCOPY .infra-artifacts/infra /usr/local/bin/infra\n", "images/two/Containerfile": "FROM scratch\n",
 	} {
 		write(t, root, path, content)
@@ -113,7 +113,7 @@ func TestOnlyUnpublishedImagesArePlanned(t *testing.T) {
 		t.Fatalf("unexpected matrix: %+v", before)
 	}
 	if !before[0].CLI || before[1].CLI {
-		t.Fatalf("matrix must expose which images embed the released CLI: %+v", before)
+		t.Fatalf("matrix does not say which images embed the CLI: %+v", before)
 	}
 	if before[0].Inputs != nil || before[0].ScanSkipDirs != "/nix" || before[0].Shell != `["/bin/sh", "-euc"]` || before[0].Check != "one --version" || before[0].Dockerfile != "images/one/Containerfile" {
 		t.Fatalf("matrix lost catalog metadata or exposed inputs: %+v", before[0])
@@ -249,39 +249,24 @@ func TestCancellationStopsPlanning(t *testing.T) {
 	}
 }
 
-func TestCLIImagesTrackTheReleasedCLIInsteadOfItsSources(t *testing.T) {
+func TestCLIImageTagsFollowTheCLISources(t *testing.T) {
 	p := planner(t, http.NotFound)
 	p.Refresh = true
 	before := plan(t, p)
-	for path, content := range map[string]string{"internal/cli/cli_test.go": "package cli\n\nfunc TestChanged() {}\n", ".github/workflows/infra-cli.yml": "name: Changed\n", "go.mod": "module example\n\ngo 1.27\n"} {
+	for path, content := range map[string]string{"internal/cli/cli_test.go": "package cli\n\nfunc TestChanged() {}\n", "internal/cli/BUILD.bazel": "go_library()\n", "internal/cli/testdata/case.json": "{}\n", ".github/workflows/infra-cli.yml": "name: Changed\n"} {
 		write(t, p.Root, path, content)
 		commit(t, p.Root)
 		if after := plan(t, p); !reflect.DeepEqual(before, after) {
-			t.Fatalf("%s changed image tags without a CLI release", path)
+			t.Fatalf("%s changed image tags", path)
 		}
 	}
-	write(t, p.Root, "build/cli-release.json", "{\"sha256\": \"v2\"}\n")
-	commit(t, p.Root)
-	after := plan(t, p)
-	if after[0].Tag == before[0].Tag || after[1].Tag != before[1].Tag {
-		t.Fatal("CLI release did not invalidate exactly the images that embed it")
-	}
-}
-
-func TestCLIImagesRequireTheReleasedCLI(t *testing.T) {
-	p := planner(t, func(w http.ResponseWriter, r *http.Request) {
-		t.Error("planning without the CLI release contacted the registry")
-	})
-	git(t, p.Root, "rm", "--quiet", "build/cli-release.json")
-	commit(t, p.Root)
-	if _, err := p.Plan(context.Background(), "images/catalog.yaml"); err == nil {
-		t.Fatal("planned a cli image without its CLI release")
-	}
-	p = planner(t, http.NotFound)
-	git(t, p.Root, "rm", "--quiet", "build/cli-release.json")
-	write(t, p.Root, "images/catalog.yaml", strings.Replace(catalog, "  cli: true\n", "", 1))
-	commit(t, p.Root)
-	if got := len(plan(t, p)); got != 2 {
-		t.Fatalf("images without cli required the CLI release, planned %d", got)
+	for path, content := range map[string]string{"internal/cli/cli.go": "package cli\n\nfunc Changed() {}\n", "go.mod": "module example\n\ngo 1.27\n"} {
+		write(t, p.Root, path, content)
+		commit(t, p.Root)
+		after := plan(t, p)
+		if after[0].Tag == before[0].Tag || after[1].Tag != before[1].Tag {
+			t.Fatalf("%s: tags of the image with the CLI %s -> %s, without %s -> %s", path, before[0].Tag, after[0].Tag, before[1].Tag, after[1].Tag)
+		}
+		before = after
 	}
 }

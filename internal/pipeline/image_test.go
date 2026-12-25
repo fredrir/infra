@@ -228,7 +228,7 @@ func TestImageVerificationDoesNotAlterExportedRuntime(t *testing.T) {
 		t.Fatal("runtime file missing")
 	}
 	if _, err := os.Stat(filepath.Join(options.ExportDirectory, "verification-only")); !os.IsNotExist(err) {
-		t.Fatal("file written by the verification command was exported")
+		t.Fatal("the file written by the verification command was exported")
 	}
 	options.TestCommand = "false"
 	options.ExportDirectory = filepath.Join(work, "rejected")

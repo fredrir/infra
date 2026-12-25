@@ -50,7 +50,7 @@ func newPackagesCommand() *cobra.Command {
 	publish.MarkFlagRequired("channels")
 	publish.Flags().StringVar(&knownHosts, "known-hosts", "", "Override the pinned AUR host keys")
 	var collectOptions packages.CollectOptions
-	collect := &cobra.Command{Use: "collect", Short: "Collect and package attested stable releases", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
+	collect := &cobra.Command{Use: "collect", Short: "Collect and package stable releases", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
 		tools, err := packages.Collect(command.Context(), &packages.GitHub{Runner: runner(command)}, packages.NFPM{Runner: runner(command)}, collectOptions)
 		if err != nil {
 			return err

@@ -44,7 +44,7 @@ func (provider *fixtureProvider) Encrypt(_ context.Context, plaintext []byte, _ 
 	return []byte("encrypted-document"), nil
 }
 func optionsFixture(output string) OnboardOptions {
-	return OnboardOptions{Repository: "fredrir/example", Project: "example", Image: "ghcr.io/fredrir/example@sha256:" + strings.Repeat("a", 64), SourceRevision: strings.Repeat("b", 40), WorkflowRef: strings.Repeat("c", 40), Domain: "example.fredrir.com", HealthPath: "/healthz", Architecture: "amd64", TestCommand: "npm test", Port: 8080, Output: output}
+	return OnboardOptions{Repository: "fredrir/example", Project: "example", Image: "ghcr.io/fredrir/example@sha256:" + strings.Repeat("a", 64), SourceRevision: strings.Repeat("b", 40), Domain: "example.fredrir.com", HealthPath: "/healthz", Architecture: "amd64", TestCommand: "npm test", Port: 8080, Output: output}
 }
 func readDocument(t *testing.T, path string) map[string]any {
 	t.Helper()
@@ -82,7 +82,7 @@ func TestProjectOnboardingEmitsZeroReplicaWorkloadAndExactHostedTrust(t *testing
 	}
 	policy := readDocument(t, filepath.Join(output, "infrastructure/.github/chainguard/deploy-123.sts.yaml"))
 	claims := policy["claim_pattern"].(map[string]any)
-	for field, wanted := range map[string]string{"runner_environment": "github-hosted", "repository_id": "123", "repository_owner_id": "114402558", "job_workflow_sha": options.WorkflowRef, "job_workflow_ref": imageWorkflow + "@refs/tags/ci-v1"} {
+	for field, wanted := range map[string]string{"runner_environment": "github-hosted", "repository_id": "123", "repository_owner_id": "114402558", "job_workflow_ref": imageWorkflow + "@refs/tags/ci-v1"} {
 		pattern := regexp.MustCompile(claims[field].(string))
 		if !pattern.MatchString(wanted) || pattern.MatchString(wanted+"x") {
 			t.Fatalf("weak %s claim: %s", field, pattern)

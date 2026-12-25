@@ -37,7 +37,9 @@ type Planner struct {
 	Log      io.Writer
 }
 
-const releasedCLI = "build/cli-release.json"
+// cliSources decide what the infra binary is. Images that embed it are
+// rebuilt when one of these changes; tests and build files are left out.
+var cliSources = []string{"cmd/infra", "internal", "go.mod", "go.sum"}
 
 var imageName = regexp.MustCompile(`^ghcr\.io/fredrir/[a-z0-9][a-z0-9._/-]*$`)
 
@@ -64,7 +66,6 @@ func (p Planner) Plan(ctx context.Context, catalog string) ([]Image, error) {
 	seen := make(map[string]bool)
 	sharedInputs := []string{".github/workflows/images.yml", ".github/workflows/build-image.yml", ".dockerignore"}
 	paths := append([]string(nil), sharedInputs...)
-	cliImages := false
 	for _, entry := range entries {
 		if !imageName.MatchString(entry.Image) || seen[entry.Image] {
 			return nil, fmt.Errorf("invalid or duplicate image: %q", entry.Image)
@@ -78,16 +79,13 @@ func (p Planner) Plan(ctx context.Context, catalog string) ([]Image, error) {
 				return nil, fmt.Errorf("%s has invalid input path %q", entry.Image, path)
 			}
 		}
-		cliImages = cliImages || entry.CLI
 		paths = append(paths, entry.Inputs...)
-	}
-	if cliImages {
-		paths = append(paths, releasedCLI)
 	}
 	objects, err := p.objects(ctx, paths)
 	if err != nil {
 		return nil, err
 	}
+	cli := ""
 	var shared strings.Builder
 	for _, path := range sharedInputs {
 		fmt.Fprintln(&shared, objects[path])
@@ -107,7 +105,12 @@ func (p Planner) Plan(ctx context.Context, catalog string) ([]Image, error) {
 			fmt.Fprintln(hash, objects[path])
 		}
 		if entry.CLI {
-			fmt.Fprintln(hash, "infra", objects[releasedCLI])
+			if cli == "" {
+				if cli, err = p.cliSourceDigest(ctx); err != nil {
+					return nil, err
+				}
+			}
+			fmt.Fprintln(hash, "infra", cli)
 		}
 		entry.Tag = fmt.Sprintf("inputs-%x", hash.Sum(nil))
 		if !p.Refresh && p.published(ctx, entry) {
@@ -148,6 +151,29 @@ func (p Planner) objects(ctx context.Context, paths []string) (map[string]string
 		objects[paths[index]] = object
 	}
 	return objects, nil
+}
+
+func (p Planner) cliSourceDigest(ctx context.Context) (string, error) {
+	command := exec.CommandContext(ctx, "git", append([]string{"ls-tree", "-r", "HEAD", "--"}, cliSources...)...)
+	command.Dir = p.Root
+	output, err := command.Output()
+	if err != nil {
+		return "", fmt.Errorf("read CLI sources: %w", err)
+	}
+	hash := sha256.New()
+	found := false
+	for _, line := range strings.Split(strings.TrimSuffix(string(output), "\n"), "\n") {
+		_, path, ok := strings.Cut(line, "\t")
+		if !ok || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "/BUILD.bazel") || strings.Contains(path, "/testdata/") {
+			continue
+		}
+		found = true
+		fmt.Fprintln(hash, line)
+	}
+	if !found {
+		return "", errors.New("HEAD has no CLI sources for the images that embed the CLI")
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
 
 func (p Planner) published(ctx context.Context, entry Image) bool {

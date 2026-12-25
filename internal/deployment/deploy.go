@@ -1,10 +1,7 @@
 package deployment
 
 import (
-	"bytes"
-	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -14,17 +11,22 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/fredrir/infra/internal/process"
 	"go.yaml.in/yaml/v3"
 )
 
-type Options struct{ Root, RepositoryID, Revision, WorkflowRevision, Image, Digest, Token string }
+// RunID and Attempt name the workflow run that built the image. With them a
+// request from an older run does not replace what a newer run deployed.
+// A request without them is applied as it arrives.
+type Options struct {
+	Root, RepositoryID, Revision, Image, Digest, Token string
+	RunID, Attempt                                     uint64
+}
 type Target struct{ Path, Mode, Workload string }
 type Mapping struct {
-	Repository, Visibility string
-	Images                 map[string]Target
+	Repository string
+	Images     map[string]Target
 }
 
 var revisionPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
@@ -37,6 +39,9 @@ var repositoryIDPattern = regexp.MustCompile(`^[0-9]+$`)
 func Deploy(ctx context.Context, runner process.Runner, options Options, render func(directory string) error) error {
 	if !repositoryIDPattern.MatchString(options.RepositoryID) || !revisionPattern.MatchString(options.Revision) || !imageReferencePattern.MatchString(options.Image+"@"+options.Digest) || options.Token == "" {
 		return fmt.Errorf("invalid deployment identity or credentials")
+	}
+	if (options.RunID == 0) != (options.Attempt == 0) {
+		return fmt.Errorf("a deployment run is named by both its id and its attempt")
 	}
 	root, err := filepath.EvalSymlinks(options.Root)
 	if err != nil {
@@ -77,11 +82,7 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 	if project != resolved {
 		return fmt.Errorf("deployment project must not traverse symlinks")
 	}
-	attested, err := VerifyProvenance(ctx, runner, os.DirFS(root), options.RepositoryID, mapping, options.Image, options.Digest, options.Revision, options.WorkflowRevision)
-	if err != nil {
-		return err
-	}
-	order := attested[len(attested)-1]
+	order := Order{Schema: 1, Image: options.Image, Revision: options.Revision, Digest: options.Digest, RunID: options.RunID, Attempt: options.Attempt}
 	files, err := Files(os.DirFS(root), target, order)
 	if err != nil {
 		return err
@@ -127,7 +128,10 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 		return err
 	}
 	message := fmt.Sprintf("Deploy %s %s", options.Image[strings.LastIndex(options.Image, "/")+1:], options.Revision[:12])
-	body := fmt.Sprintf("Deploy %s@%s from https://github.com/%s/commit/%s with verified provenance.", options.Image, options.Digest, mapping.Repository, options.Revision)
+	body := fmt.Sprintf("Deploy %s@%s from https://github.com/%s/commit/%s.", options.Image, options.Digest, mapping.Repository, options.Revision)
+	if options.RunID != 0 {
+		body += fmt.Sprintf("\n\nBuilt by https://github.com/%s/actions/runs/%d/attempts/%d.", mapping.Repository, options.RunID, options.Attempt)
+	}
 	if err := runner.Run(ctx, "git", "-c", "user.name=infra-release", "-c", "user.email=infra-release@users.noreply.github.com", "commit", "--quiet", "-m", message, "-m", body); err != nil {
 		return err
 	}
@@ -149,187 +153,6 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 		}
 	}
 	return fmt.Errorf("deployment push failed after three attempts")
-}
-
-func VerifyProvenance(ctx context.Context, runner process.Runner, root fs.FS, repositoryID string, mapping Mapping, image, digest, revision, workflowHint string) ([]Order, error) {
-	if !repositoryIDPattern.MatchString(repositoryID) {
-		return nil, fmt.Errorf("invalid deployment repository ID")
-	}
-	var identity struct {
-		ClaimPattern struct {
-			WorkflowSHA string `yaml:"job_workflow_sha"`
-			Event       string `yaml:"event_name"`
-		} `yaml:"claim_pattern"`
-	}
-	trust := path.Join(".github/chainguard", "deploy-"+repositoryID+".sts.yaml")
-	data, err := fs.ReadFile(root, trust)
-	if err != nil {
-		return nil, err
-	}
-	if err := yaml.Unmarshal(data, &identity); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", trust, err)
-	}
-	revisions, err := WorkflowRevisions(identity.ClaimPattern.WorkflowSHA)
-	if err != nil {
-		return nil, err
-	}
-	retryTrigger := mapping.Visibility == "private" && identity.ClaimPattern.Event == "^(push|workflow_dispatch)$"
-	if slices.Contains(revisions, workflowHint) {
-		orders, err := verifyRevisions(ctx, runner, mapping, image, digest, revision, []string{workflowHint}, retryTrigger)
-		if err == nil || ctx.Err() != nil {
-			return orders, err
-		}
-	}
-	return verifyRevisions(ctx, runner, mapping, image, digest, revision, revisions, retryTrigger)
-}
-
-func verifyRevisions(ctx context.Context, runner process.Runner, mapping Mapping, image, digest, revision string, revisions []string, retryTrigger bool) ([]Order, error) {
-	environment := append(os.Environ(), runner.Env...)
-	checks := make([]provenanceCheck, len(revisions))
-	for index, workflowRevision := range revisions {
-		name, arguments, err := ProvenanceCommand(mapping.Visibility, mapping.Repository, workflowRevision, revision, image+"@"+digest)
-		if err != nil {
-			return nil, err
-		}
-		if mapping.Visibility == "public" {
-			arguments = append(arguments, "--format", "json")
-		}
-		checks[index] = provenanceCheck{revision: workflowRevision, name: name, arguments: arguments}
-	}
-	// Approved revisions grow with every CI promotion; checking them one at a time outlives the deployment budget.
-	var group sync.WaitGroup
-	slots := make(chan struct{}, provenanceConcurrency)
-	for index := range checks {
-		group.Add(1)
-		go func(check *provenanceCheck) {
-			defer group.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			check.run(ctx, runner, environment, retryTrigger)
-		}(&checks[index])
-	}
-	group.Wait()
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	var attested []Order
-	var outputs []string
-	workflows := map[string][]string{}
-	unavailable := false
-	for index := range checks {
-		check := &checks[index]
-		if runner.Stderr != nil && check.stderr.Len() > 0 {
-			_, _ = runner.Stderr.Write(check.stderr.Bytes())
-		}
-		if check.err != nil {
-			output := redacted(cmp.Or(lastLine(check.result.Stderr), check.err.Error()), environment)
-			if workflows[output] == nil {
-				outputs = append(outputs, output)
-			}
-			workflows[output] = append(workflows[output], check.revision[:12])
-			unavailable = unavailable || UnavailableOutput(string(check.result.Stderr)) || check.result.ExitCode < 0
-			continue
-		}
-		orders, err := attestedDeploymentOrders(check.result.Stdout, mapping.Visibility, mapping.Repository, image, digest, revision)
-		if err != nil {
-			return nil, err
-		}
-		attested = append(attested, orders...)
-	}
-	if len(attested) == 0 {
-		failure := errors.New("no attestation names a deployment run")
-		if len(outputs) > 0 {
-			failure = verifierFailure(checks[0].name, outputs, workflows)
-		}
-		failure = fmt.Errorf("image provenance did not match an approved workflow revision: %w", failure)
-		if unavailable {
-			return nil, Unavailable(failure)
-		}
-		return nil, failure
-	}
-	slices.SortFunc(attested, compareDeploymentRuns)
-	return slices.Compact(attested), nil
-}
-
-const provenanceConcurrency = 8
-
-type provenanceCheck struct {
-	revision, name string
-	arguments      []string
-	stderr         bytes.Buffer
-	result         process.Result
-	err            error
-}
-
-func verifierFailure(verifier string, outputs []string, workflows map[string][]string) error {
-	failures := make([]error, len(outputs))
-	for index, output := range outputs {
-		at := "workflow " + workflows[output][0]
-		if len(workflows[output]) > 1 {
-			at = fmt.Sprintf("%d workflows", len(workflows[output]))
-		}
-		failures[index] = fmt.Errorf("%s at %s: %s", verifier, at, output)
-	}
-	return errors.Join(failures...)
-}
-
-func (check *provenanceCheck) run(ctx context.Context, runner process.Runner, environment []string, retryTrigger bool) {
-	cache, err := os.MkdirTemp("", "provenance-")
-	if err != nil {
-		check.result, check.err = process.Result{ExitCode: -1}, err
-		return
-	}
-	defer os.RemoveAll(cache)
-	// Verifiers sharing a TUF cache overwrite each other's metadata mid-refresh.
-	environment = append(slices.Clone(environment), "TUF_ROOT="+cache, "XDG_CACHE_HOME="+cache)
-	check.result, check.err = runner.Invoke(ctx, process.Options{Name: check.name, Args: check.arguments, Dir: runner.Dir, Env: environment, Stderr: &check.stderr})
-	if check.err == nil || !retryTrigger || ctx.Err() != nil {
-		return
-	}
-	// Only a trigger mismatch deserves a second attempt; a wrong revision fails the same way under either trigger.
-	output := strings.ToLower(string(check.result.Stderr) + check.stderr.String() + check.err.Error())
-	if !strings.Contains(output, "trigger") {
-		return
-	}
-	arguments := slices.Clone(check.arguments)
-	for index, argument := range arguments {
-		if argument == "--certificate-github-workflow-trigger" {
-			arguments[index+1] = "workflow_dispatch"
-			break
-		}
-	}
-	check.result, check.err = runner.Invoke(ctx, process.Options{Name: check.name, Args: arguments, Dir: runner.Dir, Env: environment, Stderr: &check.stderr})
-}
-
-func lastLine(output []byte) string {
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-	return strings.TrimSpace(lines[len(lines)-1])
-}
-
-func redacted(text string, environment []string) string {
-	for _, entry := range environment {
-		name, value, _ := strings.Cut(entry, "=")
-		if len(value) >= 8 && (strings.Contains(name, "TOKEN") || strings.Contains(name, "PASSWORD") || strings.Contains(name, "SECRET")) {
-			text = strings.ReplaceAll(text, value, "[redacted]")
-		}
-	}
-	return text
-}
-
-func ProvenanceCommand(visibility, repository, workflowRevision, revision, image string) (string, []string, error) {
-	const workflow = "fredrir/infra/.github/workflows/build-image.yml"
-	if !repositoryPattern.MatchString(repository) || !revisionPattern.MatchString(workflowRevision) || !revisionPattern.MatchString(revision) || !imageReferencePattern.MatchString(image) {
-		return "", nil, fmt.Errorf("invalid provenance identity")
-	}
-	switch visibility {
-	case "public":
-		return "gh", []string{"attestation", "verify", "oci://" + image, "--repo", repository, "--signer-workflow", workflow, "--signer-digest", workflowRevision, "--source-ref", "refs/heads/main", "--source-digest", revision}, nil
-	case "private":
-		identity := "^https://github.com/" + regexp.QuoteMeta(workflow) + "@(" + workflowRevision + "|refs/tags/ci-v1)$"
-		return "cosign", []string{"verify", "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", "--certificate-identity-regexp", identity, "--certificate-github-workflow-repository", repository, "--certificate-github-workflow-sha", revision, "--certificate-github-workflow-ref", "refs/heads/main", "--certificate-github-workflow-trigger", "push", "--annotations", "source-repository=" + repository, "--annotations", "source-revision=" + revision, "--annotations", "workflow-revision=" + workflowRevision, image}, nil
-	default:
-		return "", nil, fmt.Errorf("unsupported repository visibility")
-	}
 }
 
 func Files(root fs.FS, target Target, order Order) (map[string][]byte, error) {
@@ -459,27 +282,6 @@ func readYAML(path string, destination any) error {
 	return nil
 }
 
-func WorkflowRevisions(pattern string) ([]string, error) {
-	if len(pattern) > 32768 || !strings.HasPrefix(pattern, "^") || !strings.HasSuffix(pattern, "$") {
-		return nil, fmt.Errorf("workflow trust requires anchored exact revisions")
-	}
-	body := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
-	if strings.HasPrefix(body, "(") && strings.HasSuffix(body, ")") {
-		body = body[1 : len(body)-1]
-	}
-	revisions := strings.Split(body, "|")
-	seen := map[string]bool{}
-	for _, revision := range revisions {
-		if !revisionPattern.MatchString(revision) || seen[revision] {
-			return nil, fmt.Errorf("workflow trust requires unique exact revisions")
-		}
-		seen[revision] = true
-	}
-	if len(revisions) > 1 && !strings.HasPrefix(pattern, "^(") {
-		return nil, fmt.Errorf("workflow alternatives require grouping")
-	}
-	return revisions, nil
-}
 func pinImage(data []byte, image, digest string) ([]byte, error) {
 	var document yaml.Node
 	if err := yaml.Unmarshal(data, &document); err != nil {

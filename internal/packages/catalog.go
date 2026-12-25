@@ -135,7 +135,6 @@ func VerifyChecksum(path, expected string) error {
 type ReleaseSource interface {
 	Releases(context.Context, string) ([]PublishedRelease, error)
 	Download(context.Context, string, string, string, bool) error
-	Verify(context.Context, string, string, string) error
 }
 
 type Commands interface {
@@ -143,10 +142,7 @@ type Commands interface {
 	Output(context.Context, string, ...string) ([]byte, error)
 }
 
-type GitHub struct {
-	Runner  Commands
-	trusted map[string]bool
-}
+type GitHub struct{ Runner Commands }
 
 func (source *GitHub) Releases(ctx context.Context, repository string) ([]PublishedRelease, error) {
 	data, err := source.Runner.Output(ctx, "gh", "api", "repos/"+repository+"/releases?per_page=100")
@@ -164,67 +160,6 @@ func (source *GitHub) Download(ctx context.Context, repository, tag, destination
 		args = append(args, "--pattern", "*.rb", "--pattern", "*.nix", "--pattern", "*.pkgbuild", "--pattern", "*.srcinfo")
 	}
 	return source.Runner.Run(ctx, "gh", args...)
-}
-
-func (source *GitHub) Verify(ctx context.Context, path, repository, tag string) error {
-	data, err := source.Runner.Output(ctx, "gh", "attestation", "verify", path, "--repo", repository, "--signer-workflow", "fredrir/infra/.github/workflows/rust-release.yml", "--source-ref", "refs/tags/"+tag, "--format", "json")
-	if err != nil {
-		return err
-	}
-	digests, err := SignerDigests(data)
-	if err != nil {
-		return err
-	}
-	if source.trusted == nil {
-		source.trusted = map[string]bool{}
-	}
-	for _, digest := range digests {
-		if source.trusted[digest] {
-			continue
-		}
-		data, err := source.Runner.Output(ctx, "gh", "api", "repos/fredrir/infra/compare/"+digest+"...main")
-		if err != nil {
-			return err
-		}
-		var comparison struct{ Status string }
-		if err := json.Unmarshal(data, &comparison); err != nil {
-			return err
-		}
-		if comparison.Status != "ahead" && comparison.Status != "identical" {
-			return fmt.Errorf("asset signer is not an infra revision on main")
-		}
-		source.trusted[digest] = true
-	}
-	return nil
-}
-
-func SignerDigests(data []byte) ([]string, error) {
-	var attestations []struct {
-		VerificationResult struct {
-			Signature struct {
-				Certificate struct {
-					Digest string `json:"buildSignerDigest"`
-				}
-			}
-		}
-	}
-	if err := json.Unmarshal(data, &attestations); err != nil {
-		return nil, err
-	}
-	if len(attestations) == 0 {
-		return nil, fmt.Errorf("attestation has no signer")
-	}
-	var digests []string
-	for _, attestation := range attestations {
-		digest := attestation.VerificationResult.Signature.Certificate.Digest
-		if !regexp.MustCompile(`^[a-f0-9]{40}$`).MatchString(digest) {
-			return nil, fmt.Errorf("invalid attestation signer digest")
-		}
-		if !slices.Contains(digests, digest) {
-			digests = append(digests, digest)
-		}
-	}
-	return digests, nil
 }
 
 type PackageBuilder interface {
@@ -295,9 +230,6 @@ func Collect(ctx context.Context, source ReleaseSource, builder PackageBuilder, 
 				}
 				path := filepath.Join(directory, entry.Name())
 				if err := VerifyChecksum(path, digest); err != nil {
-					return nil, err
-				}
-				if err := source.Verify(ctx, path, project.Repository, tag); err != nil {
 					return nil, err
 				}
 			}
