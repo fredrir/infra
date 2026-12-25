@@ -22,7 +22,7 @@ type TagOptions struct{ Image, Tag, Registry, Actor, Token string }
 func TagImage(ctx context.Context, client *http.Client, options TagOptions) error {
 	match := imageReferencePattern.FindStringSubmatch(options.Image)
 	if match == nil || !imageTagPattern.MatchString(options.Tag) || options.Actor == "" || options.Token == "" {
-		return fmt.Errorf("a verified image, valid tag, actor and registry token are required")
+		return fmt.Errorf("an image by digest, a tag, an actor and a registry token are needed")
 	}
 	base, err := url.Parse(options.Registry)
 	if err != nil || base.Host == "" || (base.Scheme != "https" && base.Scheme != "http") || base.User != nil || base.RawQuery != "" || base.Fragment != "" {
@@ -56,7 +56,7 @@ func TagImage(ctx context.Context, client *http.Client, options TagOptions) erro
 	request.Header.Set("Accept", "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json")
 	body, err = registryRequest(client, request)
 	if err != nil {
-		return fmt.Errorf("read verified manifest: %w", err)
+		return fmt.Errorf("read manifest: %w", err)
 	}
 	digest := sha256.Sum256(body)
 	if "sha256:"+hex.EncodeToString(digest[:]) != match[2] {

@@ -80,7 +80,7 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 		return err
 	}
 	if project != resolved {
-		return fmt.Errorf("deployment project must not traverse symlinks")
+		return fmt.Errorf("deployment project is behind a symlink")
 	}
 	order := Order{Schema: 1, Image: options.Image, Revision: options.Revision, Digest: options.Digest, RunID: options.RunID, Attempt: options.Attempt}
 	files, err := Files(os.DirFS(root), target, order)
@@ -104,8 +104,8 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 	if err := render(project); err != nil {
 		return err
 	}
-	relativeReceipt := deploymentReceiptPath(target.Path, options.Image)
-	if err := runner.Run(ctx, "git", "add", "--intent-to-add", "--", relativeReceipt); err != nil {
+	relativeRecord := deploymentRecordPath(target.Path, options.Image)
+	if err := runner.Run(ctx, "git", "add", "--intent-to-add", "--", relativeRecord); err != nil {
 		return err
 	}
 	if err := runner.Run(ctx, "git", "diff", "--check"); err != nil {
@@ -145,7 +145,7 @@ func Deploy(ctx context.Context, runner process.Runner, options Options, render 
 		if err := publisher.Run(ctx, "git", "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "origin", "main"); err != nil {
 			return err
 		}
-		if err := checkFetchedDeploymentOrder(ctx, runner, relativeReceipt, order); err != nil {
+		if err := checkFetchedDeploymentOrder(ctx, runner, relativeRecord, order); err != nil {
 			return err
 		}
 		if err := runner.Run(ctx, "git", "-c", "user.name=infra-release", "-c", "user.email=infra-release@users.noreply.github.com", "rebase", "--quiet", "FETCH_HEAD"); err != nil {
@@ -159,15 +159,15 @@ func Files(root fs.FS, target Target, order Order) (map[string][]byte, error) {
 	if !projectPattern.MatchString(target.Path) {
 		return nil, fmt.Errorf("image has no valid deployment mapping")
 	}
-	receipt := deploymentReceiptPath(target.Path, order.Image)
-	if err := checkLocalDeploymentOrder(root, receipt, order); err != nil {
+	record := deploymentRecordPath(target.Path, order.Image)
+	if err := checkLocalDeploymentOrder(root, record, order); err != nil {
 		return nil, err
 	}
 	encoded, err := encodeDeploymentOrder(order)
 	if err != nil {
 		return nil, err
 	}
-	files := map[string][]byte{receipt: encoded}
+	files := map[string][]byte{record: encoded}
 	switch target.Mode {
 	case "kustomize":
 		err := fs.WalkDir(root, target.Path, func(name string, entry fs.DirEntry, err error) error {

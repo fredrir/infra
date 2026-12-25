@@ -48,7 +48,7 @@ func newEnrollmentCommand() *cobra.Command {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
 	}}
 	enrollmentFlags(command, &target)
-	command.Flags().StringVar(&binary, "remote-infra", "/usr/local/bin/infra", "Verified compiled binary on the SSH host")
+	command.Flags().StringVar(&binary, "remote-infra", "/usr/local/bin/infra", "infra binary on the SSH host")
 	command.Flags().BoolVar(&sudo, "sudo", false, "Invoke the remote binary through noninteractive sudo")
 	return command
 }
@@ -95,7 +95,7 @@ func enrollmentFlags(command *cobra.Command, target *enrollment.Target) {
 	command.Flags().StringVar(&target.Node, "node", "", "Concrete fleet node")
 	command.Flags().StringVar(&target.Role, "role", "", "control, worker or volatile")
 	_ = command.RegisterFlagCompletionFunc("role", choices("control", "worker", "volatile"))
-	command.Flags().StringVar(&target.Host, "host", "", "Verified SSH host alias")
+	command.Flags().StringVar(&target.Host, "host", "", "SSH host alias")
 	command.Flags().StringVar(&target.KeyFile, "key-file", enrollment.KeyFile, "Private runtime key path")
 	command.Flags().StringVar(&target.KeyID, "key-id", "", "Key identity for revocation")
 	_ = command.MarkFlagRequired("node")

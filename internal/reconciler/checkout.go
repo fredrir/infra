@@ -53,7 +53,7 @@ var hardenedGit = []string{
 	"GIT_CONFIG_VALUE_1=false",
 }
 
-const reviewedBranch = "main"
+const sourceBranch = "main"
 
 type publication struct {
 	Revision string
@@ -86,11 +86,11 @@ func (e executor) clone(ctx context.Context, source, repository string, branches
 }
 
 func (e executor) checkoutPublished(ctx context.Context, source, repository string) (publication, error) {
-	revisions, err := e.clone(ctx, source, repository, publishedBranch, reviewedBranch)
+	revisions, err := e.clone(ctx, source, repository, publishedBranch, sourceBranch)
 	if err != nil {
 		return publication{}, err
 	}
-	revision, main := revisions[publishedBranch], revisions[reviewedBranch]
+	revision, main := revisions[publishedBranch], revisions[sourceBranch]
 	if _, err := e.output(ctx, "", "git", "-C", source, "checkout", "--quiet", "--detach", revision); err != nil {
 		return publication{}, err
 	}
@@ -98,14 +98,14 @@ func (e executor) checkoutPublished(ctx context.Context, source, repository stri
 }
 
 func (e executor) checkoutMain(ctx context.Context, source, repository string) (string, error) {
-	revisions, err := e.clone(ctx, source, repository, reviewedBranch)
+	revisions, err := e.clone(ctx, source, repository, sourceBranch)
 	if err != nil {
 		return "", err
 	}
-	if _, err := e.output(ctx, "", "git", "-C", source, "checkout", "--quiet", "--detach", revisions[reviewedBranch]); err != nil {
+	if _, err := e.output(ctx, "", "git", "-C", source, "checkout", "--quiet", "--detach", revisions[sourceBranch]); err != nil {
 		return "", err
 	}
-	return revisions[reviewedBranch], nil
+	return revisions[sourceBranch], nil
 }
 
 func (e executor) ancestor(ctx context.Context, source, revision, descendant string) (bool, error) {
@@ -123,13 +123,13 @@ func (e executor) ancestor(ctx context.Context, source, revision, descendant str
 }
 
 func (e executor) remoteMain(ctx context.Context, repository string) (string, error) {
-	output, err := e.output(ctx, "", "git", "ls-remote", "--exit-code", repository, "refs/heads/"+reviewedBranch)
+	output, err := e.output(ctx, "", "git", "ls-remote", "--exit-code", repository, "refs/heads/"+sourceBranch)
 	if err != nil {
 		return "", err
 	}
 	revision, _, _ := strings.Cut(output, "\t")
 	if !revisionPattern.MatchString(revision) {
-		return "", fmt.Errorf("%s resolved to an invalid revision", reviewedBranch)
+		return "", fmt.Errorf("%s resolved to an invalid revision", sourceBranch)
 	}
 	return revision, nil
 }

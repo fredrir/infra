@@ -174,7 +174,7 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 			return true, nil
 		}
 	}
-	fmt.Fprintf(log, "Reconciling %s at %s\n", reviewedBranch, revision)
+	fmt.Fprintf(log, "Reconciling %s at %s\n", sourceBranch, revision)
 	// Reading the state here reports an unreachable bucket as its own stage,
 	// before anything is built or downloaded.
 	if _, err := a.state(credentials).Read(ctx); err != nil {

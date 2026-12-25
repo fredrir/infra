@@ -34,7 +34,7 @@ func ValidateTarget(t Target) error {
 		return fmt.Errorf("concrete fleet node and role required")
 	}
 	if !regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`).MatchString(t.Host) {
-		return fmt.Errorf("verified SSH host alias required")
+		return fmt.Errorf("SSH host alias required")
 	}
 	if !regexp.MustCompile(`^/run/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+$`).MatchString(t.KeyFile) || path.Clean(t.KeyFile) != t.KeyFile {
 		return fmt.Errorf("private runtime key path under /run required")
@@ -52,7 +52,7 @@ func validateMetadata(document map[string]any, role, description string, now tim
 		return nil, fmt.Errorf("key identifier missing or malformed")
 	}
 	if !reflect.DeepEqual(document["capabilities"], capabilities(role)) || document["description"] != description {
-		return nil, fmt.Errorf("key metadata differs from node and role contract")
+		return nil, fmt.Errorf("key metadata differs from the node and role")
 	}
 	createdText, cok := document["created"].(string)
 	expiresText, eok := document["expires"].(string)
@@ -62,7 +62,7 @@ func validateMetadata(document map[string]any, role, description string, now tim
 		return nil, fmt.Errorf("key timestamps require timezone")
 	}
 	if lifetime := expires.Sub(created); lifetime < time.Second || lifetime > 605*time.Second {
-		return nil, fmt.Errorf("key lifetime exceeds ten-minute contract")
+		return nil, fmt.Errorf("key lifetime is not between one second and ten minutes")
 	}
 	invalid, hasInvalid := document["invalid"]
 	revoked := document["revoked"]

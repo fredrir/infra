@@ -38,7 +38,7 @@ func newPackagesCommand() *cobra.Command {
 		return packages.SmokeInstallBatch(command.Context(), runner(command), args[0], args[1:])
 	}}
 	var repository string
-	pages := &cobra.Command{Use: "publish-pages SITE", Short: "Publish verified repositories to GitHub Pages", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
+	pages := &cobra.Command{Use: "publish-pages SITE", Short: "Publish the package repositories to GitHub Pages", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
 		return packages.PublishPages(command.Context(), runner(command), args[0], repository)
 	}}
 	pages.Flags().StringVar(&repository, "repository", os.Getenv("GITHUB_REPOSITORY"), "Package site repository")
@@ -46,7 +46,7 @@ func newPackagesCommand() *cobra.Command {
 	publish := &cobra.Command{Use: "publish-channels", Short: "Publish Homebrew, NUR and AUR channels", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
 		return packages.PublishChannels(command.Context(), runner(command), channels, knownHosts)
 	}}
-	publish.Flags().StringVar(&channels, "channels", "", "Verified channel directory")
+	publish.Flags().StringVar(&channels, "channels", "", "Channel directory")
 	publish.MarkFlagRequired("channels")
 	publish.Flags().StringVar(&knownHosts, "known-hosts", "", "Override the pinned AUR host keys")
 	var collectOptions packages.CollectOptions

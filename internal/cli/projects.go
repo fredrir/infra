@@ -28,7 +28,7 @@ func newProjectCommands() []*cobra.Command {
 	flags.IntVar(&options.Port, "port", 8080, "Application port")
 	flags.StringVar(&options.HealthPath, "health-path", "/healthz", "Health endpoint")
 	flags.StringVar(&options.Domain, "domain", "", "Shared gateway hostname")
-	flags.StringVar(&options.Architecture, "architecture", "amd64", "Qualified architecture")
+	flags.StringVar(&options.Architecture, "architecture", "amd64", "Architecture")
 	flags.StringVar(&options.TestCommand, "test-command", "", "Build test command")
 	flags.StringVar(&options.Output, "output", "", "Fresh output directory")
 	for _, name := range []string{"project", "image", "source-revision", "domain", "test-command", "output"} {

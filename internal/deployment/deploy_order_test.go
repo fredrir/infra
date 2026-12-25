@@ -30,16 +30,16 @@ func TestDeploymentOrderComparesRuns(t *testing.T) {
 	unordered := deployed
 	unordered.RunID, unordered.Attempt = 0, 0
 	if err := checkDeploymentOrder(Order{Image: deployed.Image, RunID: 1, Attempt: 1}, unordered); err != nil {
-		t.Errorf("run 1/1 against a receipt without a run gave %v", err)
+		t.Errorf("run 1/1 against a record without a run gave %v", err)
 	}
 	other := deployed
 	other.Image = "ghcr.io/fredrir/other"
 	if err := checkDeploymentOrder(other, deployed); err == nil {
-		t.Error("a receipt of ghcr.io/fredrir/example was compared with ghcr.io/fredrir/other")
+		t.Error("a record of ghcr.io/fredrir/example was compared with ghcr.io/fredrir/other")
 	}
 }
 
-func TestReceiptRoundTripsWithAndWithoutRun(t *testing.T) {
+func TestRecordRoundTripsWithAndWithoutRun(t *testing.T) {
 	for _, order := range []Order{
 		{Schema: 1, Image: "ghcr.io/fredrir/example", Revision: strings.Repeat("a", 40), Digest: "sha256:" + strings.Repeat("b", 64), RunID: 20, Attempt: 2},
 		{Schema: 1, Image: "ghcr.io/fredrir/example", Revision: strings.Repeat("a", 40), Digest: "sha256:" + strings.Repeat("b", 64)},
@@ -56,7 +56,7 @@ func TestReceiptRoundTripsWithAndWithoutRun(t *testing.T) {
 
 func TestDeployRejectsOlderQueuedRunWithoutMutation(t *testing.T) {
 	f := newDeployFixture(t, "kustomize", false)
-	f.receipt(f.root, Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 101, Attempt: 1})
+	f.record(f.root, Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 101, Attempt: 1})
 	f.commit("Accept newer run")
 	f.git("push", "--quiet", "origin", "HEAD:main")
 	before := f.deployed()
@@ -72,7 +72,7 @@ func TestDeployRejectsNewerRunDuringPushRace(t *testing.T) {
 	f := newDeployFixture(t, "kustomize", false)
 	other := filepath.Join(t.TempDir(), "other")
 	f.git("clone", "--quiet", "--branch", "main", f.remote, other)
-	f.receipt(other, Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 101, Attempt: 1})
+	f.record(other, Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 101, Attempt: 1})
 	for _, args := range [][]string{{"add", "."}, {"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "Accept newer deployment"}, {"push", "--quiet", "origin", "HEAD:main"}} {
 		f.git(append([]string{"-C", other}, args...)...)
 	}
@@ -85,29 +85,29 @@ func TestDeployRejectsNewerRunDuringPushRace(t *testing.T) {
 	}
 }
 
-func TestDeployWithoutRunReplacesReceiptOfNewerRun(t *testing.T) {
+func TestDeployWithoutRunReplacesRecordOfNewerRun(t *testing.T) {
 	f := newDeployFixture(t, "kustomize", false)
-	f.receipt(f.root, Order{Schema: 1, Image: f.options.Image, Revision: strings.Repeat("e", 40), Digest: "sha256:" + strings.Repeat("c", 64), RunID: 101, Attempt: 1})
+	f.record(f.root, Order{Schema: 1, Image: f.options.Image, Revision: strings.Repeat("e", 40), Digest: "sha256:" + strings.Repeat("c", 64), RunID: 101, Attempt: 1})
 	f.commit("Deploy run 101")
 	f.git("push", "--quiet", "origin", "HEAD:main")
 	f.options.RunID, f.options.Attempt = 0, 0
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(f.root, deploymentReceiptPath("platform/projects/example", f.options.Image)))
+	data, err := os.ReadFile(filepath.Join(f.root, deploymentRecordPath("platform/projects/example", f.options.Image)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest}
-	if receipt, err := DecodeOrder(data); err != nil || receipt != want {
-		t.Fatalf("receipt %+v, %v; want %+v", receipt, err, want)
+	if record, err := DecodeOrder(data); err != nil || record != want {
+		t.Fatalf("record %+v, %v; want %+v", record, err, want)
 	}
 	if !strings.Contains(f.rendered(""), f.options.Image+"@"+f.options.Digest) {
 		t.Fatal("rendered project does not use the requested digest")
 	}
 }
 
-func TestDeploymentReceiptRejectsSymlink(t *testing.T) {
+func TestDeploymentRecordRejectsSymlink(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "platform/projects/example"), 0o700); err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestDeploymentReceiptRejectsSymlink(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "platform/projects/example/.deployments")); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkLocalDeploymentOrder(os.DirFS(root), deploymentReceiptPath("platform/projects/example", "ghcr.io/fredrir/example"), Order{}); err == nil {
+	if err := checkLocalDeploymentOrder(os.DirFS(root), deploymentRecordPath("platform/projects/example", "ghcr.io/fredrir/example"), Order{}); err == nil {
 		t.Fatal("symlink accepted")
 	}
 }

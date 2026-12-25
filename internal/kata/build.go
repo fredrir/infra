@@ -147,7 +147,7 @@ func validateBinary(path string) error {
 	}
 	for _, p := range f.Progs {
 		if p.Type == elf.PT_INTERP {
-			return errors.New("statically linked infra binary required")
+			return errors.New("the infra binary is dynamically linked and would not start in the guest")
 		}
 	}
 	return nil

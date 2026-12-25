@@ -122,7 +122,7 @@ func newDevCommand() *cobra.Command {
 			return json.NewEncoder(cmd.OutOrStdout()).Encode(status)
 		}}
 	engine.AddCommand(engineStart, engineStop, engineStatus)
-	qualify := &cobra.Command{Use: "qualify SUITE [-- go test flags]", Short: "Run a gated qualification suite: " + strings.Join(dev.SuiteNames(), ", "), Args: cobra.MinimumNArgs(1),
+	qualify := &cobra.Command{Use: "qualify SUITE [-- go test flags]", Short: "Run an opt-in integration suite: " + strings.Join(dev.SuiteNames(), ", "), Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			runner := process.Runner{Stdout: cmd.ErrOrStderr(), Stderr: cmd.ErrOrStderr()}
 			return dev.Qualify(cmd.Context(), dev.QualifyOptions{State: dev.NewState(root), Runner: runner, Suite: args[0], Args: args[1:], Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr(), Log: cmd.ErrOrStderr()})

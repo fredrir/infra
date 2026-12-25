@@ -76,13 +76,13 @@ func (f *deployFixture) write(path, text string) {
 		f.t.Fatal(err)
 	}
 }
-func (f *deployFixture) receipt(root string, order Order) {
+func (f *deployFixture) record(root string, order Order) {
 	f.t.Helper()
 	data, err := encodeDeploymentOrder(order)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	path := filepath.Join(root, deploymentReceiptPath("platform/projects/example", order.Image))
+	path := filepath.Join(root, deploymentRecordPath("platform/projects/example", order.Image))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		f.t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func (f *deployFixture) rendered(directory string) string {
 	return string(b)
 }
 
-func TestDeployPinsDigestWritesReceiptAndPushesOnce(t *testing.T) {
+func TestDeployPinsDigestWritesRecordAndPushesOnce(t *testing.T) {
 	t.Parallel()
 	f := newDeployFixture(t, "kustomize", false)
 	before := f.deployed()
@@ -152,8 +152,8 @@ func TestDeployPinsDigestWritesReceiptAndPushesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Order{Schema: 1, Image: f.options.Image, Revision: f.options.Revision, Digest: f.options.Digest, RunID: 100, Attempt: 1}
-	if receipt, err := DecodeOrder(data); err != nil || receipt != want {
-		t.Fatalf("receipt %+v, %v; want %+v", receipt, err, want)
+	if record, err := DecodeOrder(data); err != nil || record != want {
+		t.Fatalf("record %+v, %v; want %+v", record, err, want)
 	}
 	if body := f.git("log", "-1", "--format=%b"); !strings.Contains(body, "https://github.com/fredrir/example/commit/"+f.options.Revision) || !strings.Contains(body, "https://github.com/fredrir/example/actions/runs/100/attempts/1") {
 		t.Fatalf("commit body does not link the source commit and run: %s", body)

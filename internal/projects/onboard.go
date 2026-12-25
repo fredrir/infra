@@ -77,7 +77,7 @@ func (options OnboardOptions) Validate() error {
 		return fmt.Errorf("port must be between 1024 and 65535")
 	}
 	if options.Architecture != "amd64" {
-		return fmt.Errorf("native ARM runners and deployment images are not qualified")
+		return fmt.Errorf("runners and deployment images exist for amd64 only")
 	}
 	if options.TestCommand == "" || options.Output == "" {
 		return fmt.Errorf("test command and output are required")

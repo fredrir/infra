@@ -68,7 +68,7 @@ func newKataCommand() *cobra.Command {
 	qualify.Flags().StringVar(&q.Archive, "archive", "", "Candidate runtime archive")
 	qualify.Flags().StringVar(&q.Manifest, "manifest", "", "Candidate checksum manifest")
 	qualify.Flags().StringVar(&q.Image, "image", "", "Digest-pinned qualification image")
-	qualify.Flags().StringVar(&q.Output, "output", "", "Qualification evidence JSON")
+	qualify.Flags().StringVar(&q.Output, "output", "", "Result JSON")
 	qualify.Flags().StringVar(&q.Address, "containerd-address", "/run/containerd/containerd.sock", "Disposable host containerd socket")
 	qualify.Flags().DurationVar(&q.Timeout, "timeout", 10*time.Minute, "Qualification deadline")
 	qualify.Flags().BoolVar(&q.DisposableHost, "disposable-host", false, "Confirm isolated disposable native qualification host")

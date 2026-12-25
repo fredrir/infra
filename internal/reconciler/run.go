@@ -187,7 +187,7 @@ func (s Supervisor) requestRepair(run Run, main string, log io.Writer) {
 			fmt.Fprintf(log, "request repair: %v\n", err)
 			return
 		}
-		fmt.Fprintf(log, "Requested a full reconciliation of %s at %s\n", reviewedBranch, main)
+		fmt.Fprintf(log, "Requested a full reconciliation of %s at %s\n", sourceBranch, main)
 	case reconcile.OutcomeMatches:
 		if err := os.Remove(requestPath(s.Config.Shared, RequestRepair)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(log, "withdraw repair: %v\n", err)

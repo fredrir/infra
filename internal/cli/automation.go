@@ -21,9 +21,9 @@ func registerAutomationCommands(root, ciCommand *cobra.Command) {
 	ciCommand.AddCommand(newScannerCommand(), newProjectCICommand(), newDependenciesCommand(), newWrappedCheckCommand())
 	root.AddCommand(newPackagesCommand())
 	root.AddCommand(newProjectCommands()...)
-	tag := &cobra.Command{Use: "tag-image", Short: "Tag a checksum-verified OCI manifest", Args: cobra.NoArgs}
+	tag := &cobra.Command{Use: "tag-image", Short: "Add a tag to an image in the registry", Args: cobra.NoArgs}
 	var tagOptions ci.TagOptions
-	tag.Flags().StringVar(&tagOptions.Image, "image", os.Getenv("IMAGE"), "Immutable image reference")
+	tag.Flags().StringVar(&tagOptions.Image, "image", os.Getenv("IMAGE"), "Image, by digest")
 	tag.Flags().StringVar(&tagOptions.Tag, "tag", os.Getenv("TAG"), "Destination tag")
 	tag.Flags().StringVar(&tagOptions.Registry, "registry", envDefault("REGISTRY_URL", "https://ghcr.io"), "Registry URL")
 	tag.RunE = func(command *cobra.Command, _ []string) error {
@@ -181,10 +181,10 @@ func registerAutomationCommands(root, ciCommand *cobra.Command) {
 	buildRelease.Flags().BoolVar(&snapshot, "snapshot", os.Getenv("SNAPSHOT") == "true", "Create a snapshot release")
 	var draftBundle, draftRepository, draftTag string
 	var prerelease bool
-	draftRelease := &cobra.Command{Use: "draft", Short: "Upload a verified draft release", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
+	draftRelease := &cobra.Command{Use: "draft", Short: "Upload a draft release", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
 		return release.Draft(command.Context(), process.Runner{Stdout: command.OutOrStdout(), Stderr: command.ErrOrStderr()}, draftBundle, draftRepository, draftTag, prerelease)
 	}}
-	draftRelease.Flags().StringVar(&draftBundle, "bundle", "", "Verified release bundle")
+	draftRelease.Flags().StringVar(&draftBundle, "bundle", "", "Release bundle")
 	draftRelease.MarkFlagRequired("bundle")
 	draftRelease.Flags().StringVar(&draftRepository, "repository", os.Getenv("GITHUB_REPOSITORY"), "Source repository")
 	draftRelease.Flags().StringVar(&draftTag, "tag", os.Getenv("GITHUB_REF_NAME"), "Release tag")

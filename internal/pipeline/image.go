@@ -165,7 +165,7 @@ func Image(ctx context.Context, opts ImageOptions) (string, error) {
 	if opts.RegistryToken != "" {
 		host, _, found := strings.Cut(opts.Image, "/")
 		if !found || opts.RegistryUser == "" {
-			return "", errors.New("registry credentials require a qualified image and registry user")
+			return "", errors.New("registry credentials need an image with a registry host, and a registry user")
 		}
 		container = container.WithRegistryAuth(host, opts.RegistryUser, client.SetSecret("registry-token", opts.RegistryToken))
 	}

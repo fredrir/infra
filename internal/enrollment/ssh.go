@@ -21,7 +21,7 @@ func SSHTransport(binary string, sudo bool) (Transport, error) {
 
 func sshTransport(binary string, sudo bool, run func(context.Context, process.Options) (process.Result, error)) (Transport, error) {
 	if len(binary) > 4096 || !regexp.MustCompile(`^/(?:[A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+$`).MatchString(binary) || path.Clean(binary) != binary {
-		return nil, fmt.Errorf("verified absolute remote binary path required")
+		return nil, fmt.Errorf("absolute remote binary path required")
 	}
 	return func(ctx context.Context, mode string, target Target, payload map[string]any) error {
 		if err := ValidateTarget(target); err != nil {

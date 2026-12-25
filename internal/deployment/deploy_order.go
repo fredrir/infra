@@ -12,7 +12,7 @@ import (
 	"github.com/fredrir/infra/internal/process"
 )
 
-// Order is the receipt kept beside a project: what is deployed and, when the
+// Order is the record kept beside a project: what is deployed and, when the
 // request said so, which workflow run built it.
 type Order struct {
 	Schema   int    `json:"schema"`
@@ -29,16 +29,16 @@ func DecodeOrder(data []byte) (Order, error) {
 		return order, err
 	}
 	if order.Schema != 1 || !revisionPattern.MatchString(order.Revision) || !imageReferencePattern.MatchString(order.Image+"@"+order.Digest) || (order.RunID == 0) != (order.Attempt == 0) {
-		return order, fmt.Errorf("deployment receipt does not describe a deployed image")
+		return order, fmt.Errorf("deployment record does not describe a deployed image")
 	}
 	return order, nil
 }
 
 func checkDeploymentOrder(candidate, accepted Order) error {
 	if candidate.Image != accepted.Image {
-		return fmt.Errorf("deployment receipt belongs to %s", accepted.Image)
+		return fmt.Errorf("deployment record belongs to %s", accepted.Image)
 	}
-	// The comparison needs a run on both sides; a request or a receipt without one is not ordered.
+	// The comparison needs a run on both sides; a request or a record without one is not ordered.
 	if candidate.RunID == 0 || accepted.RunID == 0 {
 		return nil
 	}
@@ -48,12 +48,12 @@ func checkDeploymentOrder(candidate, accepted Order) error {
 	return nil
 }
 
-func deploymentReceiptPath(project, image string) string {
+func deploymentRecordPath(project, image string) string {
 	return path.Join(project, ".deployments", image[strings.LastIndex(image, "/")+1:]+".json")
 }
 
-func checkLocalDeploymentOrder(root fs.FS, receipt string, candidate Order) error {
-	for _, name := range []string{path.Dir(receipt), receipt} {
+func checkLocalDeploymentOrder(root fs.FS, record string, candidate Order) error {
+	for _, name := range []string{path.Dir(record), record} {
 		info, err := fs.Lstat(root, name)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -62,10 +62,10 @@ func checkLocalDeploymentOrder(root fs.FS, receipt string, candidate Order) erro
 			return err
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("deployment receipt must not traverse symlinks")
+			return fmt.Errorf("deployment record is behind a symlink")
 		}
 	}
-	data, err := fs.ReadFile(root, receipt)
+	data, err := fs.ReadFile(root, record)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

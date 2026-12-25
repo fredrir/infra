@@ -105,7 +105,7 @@ func newProjectCICommand() *cobra.Command {
 	check.Flags().StringVar(&suite, "suite", "", "Check suite")
 	check.MarkFlagRequired("suite")
 	check.Flags().StringVar(&report, "report-dir", "/reports", "Check reports")
-	check.Flags().BoolVar(&capture, "capture-result", false, "Export failure reports for the host to enforce")
+	check.Flags().BoolVar(&capture, "capture-result", false, "Export failure reports for the host to act on")
 	var binary, runSuite, runReport string
 	run := &cobra.Command{Use: "run", Short: "Run a shared project check through Dagger", Args: cobra.NoArgs, RunE: func(command *cobra.Command, _ []string) error {
 		profile, err := ci.ReadProject(infraRoot, repository, repositoryID)
@@ -166,7 +166,7 @@ func newProjectCICommand() *cobra.Command {
 
 func newDependenciesCommand() *cobra.Command {
 	var root, infraRoot, output, image, registryBase, debianBase string
-	command := &cobra.Command{Use: "dependencies plan|lookup|verify|resolve", Short: "Resolve verified runtime dependency images", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
+	command := &cobra.Command{Use: "dependencies plan|lookup|verify|resolve", Short: "Resolve runtime dependency images", Args: cobra.ExactArgs(1), RunE: func(command *cobra.Command, args []string) error {
 		if !strings.Contains("|plan|lookup|verify|resolve|", "|"+args[0]+"|") {
 			return errors.New("unknown dependency operation")
 		}

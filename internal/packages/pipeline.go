@@ -131,11 +131,11 @@ func linuxBinary(path string) (string, error) {
 	}
 	defer file.Close()
 	if file.Class != elf.ELFCLASS64 || file.Machine != elf.EM_X86_64 {
-		return "", fmt.Errorf("infra binary must target Linux amd64")
+		return "", fmt.Errorf("the infra binary is not a Linux amd64 executable")
 	}
 	for _, segment := range file.Progs {
 		if segment.Type == elf.PT_INTERP {
-			return "", fmt.Errorf("infra binary must be statically linked")
+			return "", fmt.Errorf("the infra binary is dynamically linked, and the distribution containers it is mounted into may not start it")
 		}
 	}
 	return path, nil
