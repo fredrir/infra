@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/fredrir/infra/internal/process"
-	"github.com/fredrir/infra/internal/reconcile"
 )
 
 const publishedBranch = "production"
@@ -59,7 +58,6 @@ const reviewedBranch = "main"
 type publication struct {
 	Revision string
 	Main     string
-	OnMain   bool
 }
 
 func (e executor) clone(ctx context.Context, source, repository string, branches ...string) (map[string]string, error) {
@@ -93,17 +91,10 @@ func (e executor) checkoutPublished(ctx context.Context, source, repository stri
 		return publication{}, err
 	}
 	revision, main := revisions[publishedBranch], revisions[reviewedBranch]
-	contained, err := e.ancestor(ctx, source, revision, main)
-	switch {
-	case err != nil:
-		return publication{}, fmt.Errorf("%s ancestry: %w", publishedBranch, err)
-	case !contained:
-		return publication{Revision: revision, Main: main}, nil
-	}
 	if _, err := e.output(ctx, "", "git", "-C", source, "checkout", "--quiet", "--detach", revision); err != nil {
 		return publication{}, err
 	}
-	return publication{Revision: revision, Main: main, OnMain: true}, nil
+	return publication{Revision: revision, Main: main}, nil
 }
 
 func (e executor) checkoutMain(ctx context.Context, source, repository string) (string, error) {
@@ -141,16 +132,6 @@ func (e executor) remoteMain(ctx context.Context, repository string) (string, er
 		return "", fmt.Errorf("%s resolved to an invalid revision", reviewedBranch)
 	}
 	return revision, nil
-}
-
-func offMain(revision string) *reconcile.Verification {
-	return &reconcile.Verification{
-		Revision:    revision,
-		Scope:       reconcile.ScopeCloud,
-		Outcome:     reconcile.OutcomeDiffers,
-		Differences: []reconcile.Difference{{System: "revision", Item: publishedBranch + " at " + revision + " is not on " + reviewedBranch}},
-		Errors:      []string{},
-	}
 }
 
 func clearDirectory(path string) error {

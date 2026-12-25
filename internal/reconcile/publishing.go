@@ -153,6 +153,10 @@ func gitTracing(entry string) bool {
 	return strings.HasPrefix(name, "GIT_TRACE") || name == "GIT_CURL_VERBOSE"
 }
 
+// push moves production to revision. Production follows the applied commit,
+// so after main was rewritten the push replaces the branch instead of waiting
+// for someone to reset it. The lease on the revision read just before leaves
+// a publish that landed in between alone.
 func (c *Commands) push(ctx context.Context, revision string) error {
 	if c.Publisher == nil || len(c.Publisher.PrivateKey) == 0 {
 		return errors.New("publisher App private key required")
@@ -167,9 +171,19 @@ func (c *Commands) push(ctx context.Context, revision string) error {
 		}
 	}()
 	git := tokenGit(c.Runner, token)
-	push := process.Options{Name: "git", Args: []string{"push", "--no-verify", c.Publisher.Remote, revision + ":refs/heads/" + publishedBranch}, Dir: git.Dir, Env: append(os.Environ(), git.Env...), Stdout: git.Stdout, Stderr: git.Stderr}
+	ref := "refs/heads/" + publishedBranch
+	push := func() (process.Result, error) {
+		options := process.Options{Name: "git", Args: []string{"ls-remote", c.Publisher.Remote, ref}, Dir: git.Dir, Env: append(os.Environ(), git.Env...), Stderr: git.Stderr}
+		listed, err := git.Invoke(ctx, options)
+		if err != nil {
+			return listed, err
+		}
+		published, _, _ := strings.Cut(string(listed.Stdout), "\t")
+		options.Args, options.Stdout = []string{"push", "--no-verify", "--force-with-lease=" + ref + ":" + published, c.Publisher.Remote, revision + ":" + ref}, git.Stdout
+		return git.Invoke(ctx, options)
+	}
 	for attempt := 1; ; attempt++ {
-		result, err := git.Invoke(ctx, push)
+		result, err := push()
 		if err == nil || result.ExitCode != gitFatal || attempt == pushAttempts {
 			return err
 		}

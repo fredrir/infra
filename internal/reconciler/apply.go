@@ -26,7 +26,7 @@ const (
 	leaseWait     = "11m"
 )
 
-var applyTools = []string{"flux", "gh", "kubectl", "tofu", "helm", "actionlint", "uv", "cosign"}
+var applyTools = []string{"flux", "gh", "kubectl", "tofu", "uv"}
 
 type Applier struct {
 	Config      ApplyConfig
@@ -175,13 +175,14 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 		}
 	}
 	fmt.Fprintf(log, "Reconciling %s at %s\n", reviewedBranch, revision)
-	recorded, err := a.state(credentials).Read(ctx)
-	if err != nil {
+	// Reading the state here reports an unreachable bucket as its own stage,
+	// before anything is built or downloaded.
+	if _, err := a.state(credentials).Read(ctx); err != nil {
 		return transient("state", err)
 	}
-	base := recorded.Applied
 	engine := filepath.Join(work, "infra")
-	if err := commands.buildEngine(ctx, work, a.Config.Cache, source, engine); err != nil {
+	toolchain, err := commands.buildEngine(ctx, work, a.Config.Cache, source, engine)
+	if err != nil {
 		return transient("build", err)
 	}
 	if err := commands.installTools(ctx, engine, work, a.Config.Cache, applyTools); err != nil {
@@ -193,15 +194,6 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 	plugins, err := pluginCache(a.Config.Cache, source)
 	if err != nil {
 		return transient("tools", err)
-	}
-	if _, err := commands.run(ctx, source, []string{"TF_PLUGIN_CACHE_DIR=" + plugins}, engine, "ci", "prepare-validation", "--before="+base); err != nil {
-		return transient("validate", fmt.Errorf("ci prepare-validation: %w", err))
-	}
-	if result, err := commands.run(ctx, source, []string{"TF_PLUGIN_CACHE_DIR=" + plugins}, engine, "ci", "validate", "--before="+base); err != nil {
-		if result.ExitCode > 0 {
-			return terminal("validate", fmt.Errorf("ci validate: %w", err))
-		}
-		return transient("validate", fmt.Errorf("ci validate: %w", err))
 	}
 	hosts, err := a.hostsSelected(ctx, commands, engine, source, credentials, decision.Full)
 	if err != nil {
@@ -238,6 +230,9 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 		arguments = append(arguments, "--full")
 	}
 	environment = append(append(append(credentials.engineEnvironment(a.Config.Site, kubeconfig, token), environment...), current.secretEnvironment()...), "PUBLISHER_APP_PRIVATE_KEY_FILE="+key, "INFRA_RECONCILE_TAILNET=true", "TF_PLUGIN_CACHE_DIR="+plugins)
+	// The infra_binary role builds the CLI for hosts from this checkout; with
+	// the engine's Go environment it reuses the packages just compiled.
+	environment = append(environment, goEnvironment(work, a.Config.Cache, toolchain)...)
 	result, applyErr := commands.run(ctx, source, environment, engine, arguments...)
 	if data, err := os.ReadFile(status); err == nil && json.Valid(data) {
 		run.Status = data

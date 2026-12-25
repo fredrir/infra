@@ -133,7 +133,9 @@ func sshConfig(identity, knownHosts string) string {
 }
 
 func (s session) pythonEnvironment(ctx context.Context, cache string) error {
-	environment := []string{"UV_CACHE_DIR=" + filepath.Join(cache, "uv"), "UV_PROJECT_ENVIRONMENT=" + filepath.Join(s.work, "venv"), "UV_PYTHON_DOWNLOADS=never", "UV_LINK_MODE=copy", "UV_NO_CONFIG=1"}
+	// uv uses the host's Python when it satisfies pyproject.toml and otherwise
+	// fetches one into the cache, so a Python bump rolls out with the push.
+	environment := []string{"UV_CACHE_DIR=" + filepath.Join(cache, "uv"), "UV_PYTHON_INSTALL_DIR=" + filepath.Join(cache, "python"), "UV_PROJECT_ENVIRONMENT=" + filepath.Join(s.work, "venv"), "UV_LINK_MODE=copy", "UV_NO_CONFIG=1"}
 	if _, err := s.commands.run(ctx, s.source, environment, "uv", "sync", "--frozen", "--group", "ci", "--no-install-project"); err != nil {
 		return fmt.Errorf("Ansible environment: %w", err)
 	}

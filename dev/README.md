@@ -50,7 +50,7 @@ infra dev clean --all
 | Role | Guests |
 | --- | --- |
 | `ubuntu`, `firewall`, `k3s` | `site.yml` runs against `dev-server-1` and `dev-agent-1` |
-| `reconciler` | `reconciler.yml` runs against `dev-reconciler-1`, in `reconcilers` outside `ubuntu`, with `--skip-tags=transport,infra_binary`; `hosts up` starts it only when named |
+| `reconciler` | `reconciler.yml` runs against `dev-reconciler-1`, in `reconcilers` outside `ubuntu`, with `--skip-tags=transport`; `hosts up` starts it only when named |
 | `tailscale` | Skipped; `tailscale0` is a renamed multicast NIC carrying the fake tailnet address at MTU 1280, and a stub `tailscaled.service` satisfies the K3s unit dependency |
 | `build_vm`, `build_engine`, `build_runner`, `ci_runtime`, `gatus`, `control_backup` | Need nested KVM, GitHub credentials or secrets encrypted to the guest host key |
 
@@ -65,11 +65,10 @@ infra dev clean --all
 | `onboarding` | `INFRA_ONBOARD_INTEGRATION=1` | age-keygen, sops, helm, kustomize |
 | `image` | `INFRA_DAGGER_IMAGE_TEST_ROOT` | engine |
 | `reconcile-plan` | `INFRA_RECONCILE_PLAN_QUALIFY=1` | tofu |
-| `publishing` | `INFRA_PUBLISHING_QUALIFY=1` | live `fredrir/infra`; `GH_TOKEN` administrator with `workflow` scope; `PUBLISHER_APP_PRIVATE_KEY_FILE`; [publishing](../docs/runbook.md#publishing) |
 | `kustomize` | `INFRA_KUSTOMIZE_QUALIFY=1` | kubectl |
 | `packages` | `INFRA_PACKAGE_QUALIFY=1` | nfpm, gpg, openssl, go, engine, binary |
 | `kata` | `INFRA_KATA_ENGINE_TEST=1` | kata engine profile, binary |
-| `reconciler` | `INFRA_RECONCILER_QUALIFY=1` | `dev-reconciler-1`, started by the suite; binary; Git daemon; Go; SeaweedFS from its pinned release archive with versioning and SSE-S3, and Gatus from the role's pinned layer, both on loopback |
+| `reconciler` | `INFRA_RECONCILER_QUALIFY=1` | `dev-reconciler-1`, started by the suite; Git daemon; Go; SeaweedFS from its pinned release archive with versioning and SSE-S3, and Gatus from the role's pinned layer, both on loopback |
 
 | Platform | Support |
 | --- | --- |

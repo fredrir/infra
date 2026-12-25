@@ -348,7 +348,7 @@ func (h *applyHarness) execute(t *testing.T) func(context.Context, process.Optio
 			}
 			return process.Result{}, os.WriteFile(options.Args[3], []byte("engine"), 0o755)
 		case "uv":
-			for _, variable := range []string{"UV_PROJECT_ENVIRONMENT=" + filepath.Join(call.work, "venv"), "UV_PYTHON_DOWNLOADS=never", "UV_CACHE_DIR=" + filepath.Join(h.applier.Config.Cache, "uv")} {
+			for _, variable := range []string{"UV_PROJECT_ENVIRONMENT=" + filepath.Join(call.work, "venv"), "UV_PYTHON_INSTALL_DIR=" + filepath.Join(h.applier.Config.Cache, "python"), "UV_CACHE_DIR=" + filepath.Join(h.applier.Config.Cache, "uv")} {
 				if !slices.Contains(options.Env, variable) {
 					t.Errorf("uv runs without %s", variable)
 				}
@@ -394,7 +394,7 @@ func (h *applyHarness) inspectApply(t *testing.T, call engineCall) {
 		runnerToken = fmt.Sprintf("ghs_%d", runnerInstall)
 	}
 	secrets := filepath.Dir(environment["KUBECONFIG"])
-	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
+	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "GOTOOLCHAIN": "go1.27.1", "GOCACHE": filepath.Join(call.work, "go", "cache"), "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
 		if environment[name] != want {
 			t.Errorf("engine %s = %q, want %q", name, environment[name], want)
 		}
@@ -505,16 +505,16 @@ func TestApplyBuildsTheMainTipAndPublishesThroughTheEngine(t *testing.T) {
 	if err := h.applier.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	build, validate, apply := h.index(t, "go build"), h.index(t, "infra ci validate --before="+h.applied), h.index(t, "infra reconcile apply")
-	if build < 0 || build > validate || validate > apply || h.index(t, "uv sync") > validate || h.index(t, "infra ci prepare-validation --before="+h.applied) > validate {
+	build, requirements, apply := h.index(t, "go build"), h.index(t, "infra reconcile requirements"), h.index(t, "infra reconcile apply")
+	if build < 0 || build > requirements || requirements > apply || h.index(t, "uv sync") > apply || h.index(t, "infra ci validate") >= 0 {
 		t.Fatalf("commands ran in order %q", h.commands)
 	}
 	source := filepath.Join(h.applies[0].work, "source")
 	if want := []string{"reconcile", "apply", "--root=" + source, "--state-bucket=llunde-pyparser-bucket", "--state-prefix=reconciliation/production", "--wait=11m", "--report=" + filepath.Join(h.applies[0].work, "status.json")}; len(h.applies) != 1 || !slices.Equal(h.applies[0].args, want) {
 		t.Fatalf("engine applied %q, want %q", h.applies[0].args, want)
 	}
-	if requirements := h.commands[h.index(t, "infra reconcile requirements")]; requirements != "infra reconcile requirements --root="+source+" --state-bucket=llunde-pyparser-bucket --state-prefix=reconciliation/production" || h.index(t, "infra reconcile requirements") < validate {
-		t.Errorf("requirements ran as %q", requirements)
+	if ran := h.commands[requirements]; ran != "infra reconcile requirements --root="+source+" --state-bucket=llunde-pyparser-bucket --state-prefix=reconciliation/production" {
+		t.Errorf("requirements ran as %q", ran)
 	}
 	if len(h.github.unexpected) != 0 {
 		t.Errorf("supervisor called GitHub beyond the runner token: %q", h.github.unexpected)
@@ -616,14 +616,6 @@ func TestTransientFailuresRetryAndDeterministicFailuresWait(t *testing.T) {
 				return process.Result{}, nil
 			}
 		}},
-		{name: "provider download during validation", stage: "validate", prepare: func(h *applyHarness) {
-			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) {
-				if name == "prepare-validation" {
-					return process.Result{ExitCode: 1}, errors.New("registry.opentofu.org: 503")
-				}
-				return process.Result{}, nil
-			}
-		}},
 		{name: "state unreadable for requirements", stage: "requirements", prepare: func(h *applyHarness) {
 			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) {
 				if name == "requirements" {
@@ -636,14 +628,6 @@ func TestTransientFailuresRetryAndDeterministicFailuresWait(t *testing.T) {
 		{name: "missing credential", stage: "credentials", prepare: func(h *applyHarness) { delete(h.credentials, KubernetesToken) }},
 		{name: "engine killed", stage: "apply", prepare: func(h *applyHarness) {
 			h.engine = func(t *testing.T, call engineCall) (int, string) { return -1, "" }
-		}},
-		{name: "invalid declarations", stage: "validate", terminal: true, prepare: func(h *applyHarness) {
-			h.step = func(t *testing.T, name string, call engineCall) (process.Result, error) {
-				if name == "validate" {
-					return process.Result{ExitCode: 1}, errors.New("tofu validate failed")
-				}
-				return process.Result{}, nil
-			}
 		}},
 		{name: "engine failure", stage: "apply", terminal: true, prepare: func(h *applyHarness) {
 			h.engine = func(t *testing.T, call engineCall) (int, string) {

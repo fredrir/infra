@@ -118,7 +118,7 @@ func TestFullVerificationFailsWithoutHostAccess(t *testing.T) {
 	}
 }
 
-func TestVerificationRequestsARepairOnlyForRepairableDifferences(t *testing.T) {
+func TestVerificationRequestsARepairWhenProductionDiffers(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name        string
@@ -127,8 +127,7 @@ func TestVerificationRequestsARepairOnlyForRepairableDifferences(t *testing.T) {
 		wantRequest bool
 		withdraw    bool
 	}{
-		{name: "declaration drift", code: 1, report: verification("differs", []reconcile.Difference{{System: "opentofu", Item: "cloudflare_dns_record.grafana update"}, {System: "rulesets", Item: "production"}}, []string{}), wantRequest: true},
-		{name: "rulesets only", code: 1, report: verification("differs", []reconcile.Difference{{System: "rulesets", Item: "production"}}, []string{}), withdraw: true},
+		{name: "declaration drift", code: 1, report: verification("differs", []reconcile.Difference{{System: "opentofu", Item: "cloudflare_dns_record.grafana update"}}, []string{}), wantRequest: true},
 		{name: "matches", report: verification("matches", []reconcile.Difference{}, []string{}), withdraw: true},
 		{name: "errors", code: 1, report: verification("failed", []reconcile.Difference{}, []string{"kubectl failed"})},
 		{name: "lease held", code: 75, report: verification("failed", []reconcile.Difference{}, []string{"comparisons skipped: reconciliation locked"})},
@@ -153,28 +152,12 @@ func TestVerificationRequestsARepairOnlyForRepairableDifferences(t *testing.T) {
 			switch {
 			case test.withdraw && requested:
 				t.Fatalf("a matching verification left %+v", request)
-			case test.wantRequest && (request.Revision != main || !request.Full || !strings.HasPrefix(request.Reason, "2 differences: opentofu") || !request.Requested.Equal(time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC))):
+			case test.wantRequest && (request.Revision != main || !request.Full || !strings.HasPrefix(request.Reason, "1 differences: opentofu") || !request.Requested.Equal(time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC))):
 				t.Errorf("repair request %+v", request)
 			case !test.wantRequest && !test.withdraw && request != earlier:
 				t.Errorf("repair request changed to %+v", request)
 			}
 		})
-	}
-}
-
-func TestOffMainProductionRequestsARepairOfMain(t *testing.T) {
-	t.Parallel()
-	origin, forged := offMainOrigin(t)
-	h := newHarnessAt(t, origin, forged, verifyCredentialValues(), func(t *testing.T, _, _ []string) (int, string) {
-		t.Error("the engine ran for an off-main revision")
-		return 0, ""
-	}, nil)
-	if err := h.supervisor.Verify(context.Background()); err == nil {
-		t.Fatal("an off-main revision verified")
-	}
-	requests, invalid := readRequests(h.supervisor.Config.Shared, time.Date(2026, 9, 26, 3, 0, 0, 0, time.UTC))
-	if len(invalid) != 0 || requests[RequestRepair].Revision != branchTip(t, origin, "main") {
-		t.Fatalf("requests %+v, %+v", requests, invalid)
 	}
 }
 

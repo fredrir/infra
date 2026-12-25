@@ -118,16 +118,10 @@ func (s Supervisor) Verify(ctx context.Context) (err error) {
 	}
 	run.Revision = published.Revision
 	defer func() { s.requestRepair(run, published.Main, log) }()
-	if !published.OnMain {
-		run.Verification = offMain(published.Revision)
-		run.Outcome = run.Verification.Outcome
-		fmt.Fprintf(log, "Refusing %s at %s: not on %s\n", publishedBranch, published.Revision, reviewedBranch)
-		return nil
-	}
 	fmt.Fprintf(log, "Verifying %s at %s\n", publishedBranch, run.Revision)
 	run.Stage = "build"
 	engine := filepath.Join(work, "infra")
-	if err := commands.buildEngine(ctx, work, s.Config.Cache, source, engine); err != nil {
+	if _, err := commands.buildEngine(ctx, work, s.Config.Cache, source, engine); err != nil {
 		return fail("build", err)
 	}
 	run.Stage = "tools"
@@ -186,16 +180,15 @@ func (s Supervisor) Verify(ctx context.Context) (err error) {
 }
 
 func (s Supervisor) requestRepair(run Run, main string, log io.Writer) {
-	repairable := run.Outcome == reconcile.OutcomeDiffers && slices.ContainsFunc(run.Verification.Differences, func(difference reconcile.Difference) bool { return difference.System != "rulesets" })
-	switch {
-	case repairable:
+	switch run.Outcome {
+	case reconcile.OutcomeDiffers:
 		request := Request{Kind: RequestRepair, Revision: main, Full: true, Reason: truncate(run.failure().Error()), Requested: s.now()}
 		if err := WriteRequest(s.Config.Shared, request); err != nil {
 			fmt.Fprintf(log, "request repair: %v\n", err)
 			return
 		}
 		fmt.Fprintf(log, "Requested a full reconciliation of %s at %s\n", reviewedBranch, main)
-	case run.Outcome == reconcile.OutcomeMatches || run.Outcome == reconcile.OutcomeDiffers:
+	case reconcile.OutcomeMatches:
 		if err := os.Remove(requestPath(s.Config.Shared, RequestRepair)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintf(log, "withdraw repair: %v\n", err)
 		}

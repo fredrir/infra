@@ -16,7 +16,6 @@ import (
 	"github.com/fredrir/infra/internal/fluxartifacts"
 	"github.com/fredrir/infra/internal/kustomize"
 	"github.com/fredrir/infra/internal/process"
-	"github.com/google/go-github/v88/github"
 )
 
 type Commands struct {
@@ -25,7 +24,6 @@ type Commands struct {
 	Retained    []string
 	RequireMain bool
 	Publisher   *Publisher
-	GitHub      *github.Client
 	RunnerToken string
 	kubernetes  *kubernetesState
 
@@ -268,14 +266,6 @@ func (c *Commands) fetchMain(ctx context.Context) (string, error) {
 	}
 	data, err := c.Runner.Output(ctx, "git", "rev-parse", "FETCH_HEAD")
 	return strings.TrimSpace(string(data)), err
-}
-
-func (c *Commands) OnMain(ctx context.Context, revision string) (bool, error) {
-	head, err := c.fetchMain(ctx)
-	if err != nil {
-		return false, err
-	}
-	return c.contains(ctx, head, revision)
 }
 
 func (c *Commands) currentMain(ctx context.Context, revision string) error {

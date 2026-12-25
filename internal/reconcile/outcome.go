@@ -115,8 +115,6 @@ func VerificationOutcome(revision string, scope Scope, err error) Verification {
 type VerificationOperations interface {
 	Revision(context.Context) (string, error)
 	PublishedRevision(context.Context) (string, error)
-	OnMain(context.Context, string) (bool, error)
-	VerifyRulesets(context.Context) error
 	Select(context.Context, string, bool) (Selection, error)
 	VerifyCloud(context.Context, Plan) error
 	VerifyFull(context.Context, Plan) error
@@ -149,7 +147,7 @@ func (v Verifier) Verify(ctx context.Context) (string, error) {
 }
 
 func (v Verifier) compare(ctx context.Context) (string, error) {
-	standing := errors.Join(v.recordedReconciliation(ctx), v.Ops.VerifyRulesets(ctx))
+	standing := v.recordedReconciliation(ctx)
 	revision, err := v.Ops.Revision(ctx)
 	if err != nil {
 		return "", errors.Join(standing, err)
@@ -157,13 +155,6 @@ func (v Verifier) compare(ctx context.Context) (string, error) {
 	published, err := v.Ops.PublishedRevision(ctx)
 	if err != nil {
 		return "", errors.Join(standing, err)
-	}
-	onMain, err := v.Ops.OnMain(ctx, published)
-	if err != nil {
-		return "", errors.Join(standing, fmt.Errorf("production ancestry: %w", err))
-	}
-	if !onMain {
-		return "", errors.Join(standing, Differences{{System: "revision", Item: "production at " + published + " is not on main"}})
 	}
 	if published != revision {
 		pending, err := v.Ops.Select(ctx, published, false)

@@ -202,16 +202,15 @@ func (f *publishingFixture) assertTokenConfinedToThePush() {
 			f.t.Errorf("token in argv: %s %q", options.Name, options.Args)
 		}
 		if slices.ContainsFunc(options.Env, func(entry string) bool { return strings.Contains(entry, publisherSecret) }) {
-			if options.Name != "git" || len(options.Args) == 0 || options.Args[0] != "push" {
+			if options.Name != "git" || len(options.Args) == 0 || (options.Args[0] != "push" && options.Args[0] != "ls-remote") {
 				f.t.Errorf("token in the environment of %s %q", options.Name, options.Args)
 			}
 			if tracing := slices.DeleteFunc(slices.Clone(options.Env), func(entry string) bool { return !gitTracing(entry) }); !slices.Equal(tracing, []string{"GIT_TRACE_REDACT=1"}) {
-				f.t.Errorf("push traces with %q", tracing)
+				f.t.Errorf("%s traces with %q", options.Args[0], tracing)
 			}
-			pushes++
-		}
-		if slices.Contains(options.Args, "--force") || slices.ContainsFunc(options.Args, func(arg string) bool { return strings.HasPrefix(arg, "+") }) {
-			f.t.Errorf("forced push %q", options.Args)
+			if options.Args[0] == "push" {
+				pushes++
+			}
 		}
 	}
 	if pushes != 1 {
@@ -333,20 +332,41 @@ func TestPublishRetriesATransientlyForbiddenPush(t *testing.T) {
 	}
 }
 
-func TestPublishNeverForcesProduction(t *testing.T) {
+func TestPublishFollowsARewrittenMain(t *testing.T) {
 	f := newPublishingFixture(t)
 	revision := f.run(f.checkout, "rev-parse", "HEAD")
-	rogue := f.rogue("production")
-	if err := f.commands.Publish(context.Background(), revision); err == nil {
-		t.Fatal("published over a divergent production")
+	f.rogue("production")
+	if err := f.commands.Publish(context.Background(), revision); err != nil {
+		t.Fatalf("publish over a production that left main: %v\n%s", err, f.logs.String())
 	}
-	if production := f.production(); production != rogue {
-		t.Fatalf("production moved to %q", production)
+	if production := f.production(); production != revision {
+		t.Fatalf("production at %q, want %s", production, revision)
+	}
+	f.assertTokenConfinedToThePush()
+}
+
+func TestPublishLeavesAConcurrentPublishAlone(t *testing.T) {
+	f := newPublishingFixture(t)
+	revision := f.run(f.checkout, "rev-parse", "HEAD")
+	f.rogue("production")
+	var concurrent string
+	record := f.commands.Runner.Execute
+	f.commands.Runner.Execute = func(ctx context.Context, options process.Options) (process.Result, error) {
+		result, err := record(ctx, options)
+		if options.Name == "git" && options.Args[0] == "ls-remote" && slices.Contains(options.Args, "refs/heads/production") {
+			concurrent = f.commitTo("production", "concurrent.txt")
+		}
+		return result, err
+	}
+	if err := f.commands.Publish(context.Background(), revision); err == nil {
+		t.Fatal("published over a revision that landed after production was read")
+	}
+	if production := f.production(); production != concurrent {
+		t.Fatalf("production moved to %q, want %s", production, concurrent)
 	}
 	if pushes := f.pushes(); pushes != 1 {
 		t.Fatalf("retried a rejected push %d times", pushes-1)
 	}
-	f.assertTokenConfinedToThePush()
 }
 
 func TestPublishMintsNoTokenWhenMainAdvanced(t *testing.T) {
@@ -363,20 +383,5 @@ func TestPublishMintsNoTokenWhenMainAdvanced(t *testing.T) {
 	f.commands.Publisher = nil
 	if err := f.commands.Publish(context.Background(), revision); err == nil || !strings.Contains(err.Error(), "publisher App private key required") {
 		t.Fatalf("publish without the publisher App returned %v", err)
-	}
-}
-
-func TestProductionAncestryFollowsCurrentMain(t *testing.T) {
-	f := newPublishingFixture(t)
-	published := f.run(f.checkout, "rev-parse", "HEAD")
-	f.commit("docs/later.md")
-	commands := &Commands{Runner: process.Runner{Dir: f.checkout}}
-	if onMain, err := commands.OnMain(context.Background(), published); err != nil || !onMain {
-		t.Fatalf("published ancestor of main: %t, %v", onMain, err)
-	}
-	rogue := f.rogue("rogue")
-	f.run(f.checkout, "fetch", "--quiet", "origin", "refs/heads/rogue")
-	if onMain, err := commands.OnMain(context.Background(), rogue); err != nil || onMain {
-		t.Fatalf("commit off main reported on main: %t, %v", onMain, err)
 	}
 }

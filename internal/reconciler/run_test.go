@@ -586,45 +586,33 @@ func TestVerifyKeepsOnlyReverifiedCachesAcrossRuns(t *testing.T) {
 	}
 }
 
-func TestVerifyRefusesToBuildProductionOffMain(t *testing.T) {
+func TestVerifyBuildsProductionOffMain(t *testing.T) {
 	t.Parallel()
-	origin, forged := offMainOrigin(t)
-	h := newHarnessAt(t, origin, forged, verifyCredentialValues(), func(t *testing.T, _, _ []string) (int, string) {
-		t.Error("off-main production code ran")
-		return 0, ""
-	}, errors.New("off-main production built"))
-	want := "production at " + forged + " is not on main"
-	if err := h.supervisor.Verify(context.Background()); err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("verify returned %v, want %q", err, want)
-	}
-	if slices.ContainsFunc(h.commands, func(command string) bool { return !strings.HasPrefix(command, "git ") }) {
-		t.Fatalf("off-main production ran %q", h.commands)
+	origin, rewritten := offMainOrigin(t)
+	h := newHarnessAt(t, origin, rewritten, verifyCredentialValues(), func(t *testing.T, _, _ []string) (int, string) {
+		return 0, verification("matches", []reconcile.Difference{}, []string{})
+	}, nil)
+	if err := h.supervisor.Verify(context.Background()); err != nil {
+		t.Fatalf("verify returned %v", err)
 	}
 	run, log := h.uploaded(t)
-	wantVerification := reconcile.Verification{Revision: forged, Scope: reconcile.ScopeCloud, Outcome: reconcile.OutcomeDiffers, Differences: []reconcile.Difference{{System: "revision", Item: want}}, Errors: []string{}}
-	if run.Revision != forged || run.Stage != "checkout" || run.Outcome != reconcile.OutcomeDiffers || run.Verification == nil || !reflect.DeepEqual(*run.Verification, wantVerification) {
+	if run.Revision != rewritten || run.Stage != "verify" || run.Outcome != reconcile.OutcomeMatches {
 		t.Fatalf("uploaded run %+v", run)
 	}
-	if !strings.Contains(log, "Refusing production at "+forged+": not on main\n") {
+	if !strings.Contains(log, "Verifying production at "+rewritten+"\n") {
 		t.Fatalf("uploaded log:\n%s", log)
-	}
-	if want := []url.Values{{"success": {"false"}, "error": {"1 differences: revision: " + want}}}; !reflect.DeepEqual(h.heartbeats.received, want) {
-		t.Fatalf("heartbeats %v, want %v", h.heartbeats.received, want)
-	}
-	if len(h.app.minted) != 0 {
-		t.Fatalf("observer tokens minted for off-main production: %v", h.app.minted)
 	}
 }
 
-func TestVerifyFailsClosedWithoutMain(t *testing.T) {
+func TestVerifyWithoutMainFailsAtCheckout(t *testing.T) {
 	t.Parallel()
 	origin, published := originRepository(t)
 	gitCommand(t, origin, "checkout", "--quiet", "production")
 	gitCommand(t, origin, "branch", "-D", "main")
 	h := newHarnessAt(t, origin, published, verifyCredentialValues(), func(t *testing.T, _, _ []string) (int, string) {
-		t.Error("engine ran without a main ancestry check")
+		t.Error("engine ran without a main branch")
 		return 0, ""
-	}, errors.New("built without a main ancestry check"))
+	}, errors.New("built without a main branch"))
 	if err := h.supervisor.Verify(context.Background()); err == nil || !strings.Contains(err.Error(), "checkout: git") {
 		t.Fatalf("verify returned %v, want a checkout failure", err)
 	}

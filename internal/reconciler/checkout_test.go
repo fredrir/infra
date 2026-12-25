@@ -24,7 +24,7 @@ func TestCheckoutBuildsOnlyThePublishedRevision(t *testing.T) {
 	}
 	source := filepath.Join(t.TempDir(), "source")
 	checked, err := hardenedExecutor(t).checkoutPublished(ctx, source, "file://"+origin)
-	if err != nil || checked != (publication{Revision: published, Main: main, OnMain: true}) {
+	if err != nil || checked != (publication{Revision: published, Main: main}) {
 		t.Fatalf("checkout resolved %+v, %v; want production %s on main", checked, err, published)
 	}
 	if head := gitCommand(t, source, "rev-parse", "HEAD"); head != published {
@@ -59,31 +59,31 @@ func buildOffMainOrigin(t *testing.T) string {
 		t.Fatal(err)
 	}
 	gitCommand(t, origin, "checkout", "--quiet", "production")
-	if err := os.WriteFile(filepath.Join(origin, "forged"), []byte("unreviewed"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(origin, "rewritten"), []byte("left behind when main was rewritten"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	gitCommand(t, origin, "add", ".")
-	gitCommand(t, origin, "commit", "--quiet", "--no-gpg-sign", "-m", "forged")
+	gitCommand(t, origin, "commit", "--quiet", "--no-gpg-sign", "-m", "rewritten")
 	gitCommand(t, origin, "checkout", "--quiet", "main")
 	return origin
 }
 
-func TestCheckoutRefusesProductionOffMain(t *testing.T) {
+func TestCheckoutFollowsProductionOffMain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	origin, forged := offMainOrigin(t)
+	origin, rewritten := offMainOrigin(t)
 	source := filepath.Join(t.TempDir(), "source")
 	checked, err := hardenedExecutor(t).checkoutPublished(ctx, source, "file://"+origin)
-	if err != nil || checked != (publication{Revision: forged, Main: branchTip(t, origin, "main")}) {
-		t.Fatalf("off-main production resolved %+v, %v; want %s refused", checked, err, forged)
+	if err != nil || checked != (publication{Revision: rewritten, Main: branchTip(t, origin, "main")}) {
+		t.Fatalf("off-main production resolved %+v, %v; want %s", checked, err, rewritten)
 	}
-	if entries, err := os.ReadDir(source); err != nil || len(entries) != 1 || entries[0].Name() != ".git" {
-		t.Fatalf("off-main production checked out %v: %v", entries, err)
+	if head := gitCommand(t, source, "rev-parse", "HEAD"); head != rewritten {
+		t.Fatalf("checkout at %s, want %s", head, rewritten)
 	}
 	gitCommand(t, origin, "checkout", "--quiet", "--detach", "production")
 	gitCommand(t, origin, "branch", "-D", "main")
 	if _, err := hardenedExecutor(t).checkoutPublished(ctx, filepath.Join(t.TempDir(), "source"), "file://"+origin); err == nil {
-		t.Fatal("production ancestry accepted without main")
+		t.Fatal("checkout resolved without a main branch to name in repair requests")
 	}
 }
 

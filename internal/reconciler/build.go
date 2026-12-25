@@ -41,18 +41,18 @@ func goEnvironment(work, cache, toolchain string) []string {
 	}
 }
 
-func (e executor) buildEngine(ctx context.Context, work, cache, source, output string) error {
+func (e executor) buildEngine(ctx context.Context, work, cache, source, output string) (string, error) {
 	toolchain, err := goToolchain(source)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if _, err := e.run(ctx, source, goEnvironment(work, cache, toolchain), "go", "build", "-trimpath", "-o", output, "./cmd/infra"); err != nil {
-		return fmt.Errorf("build engine with %s: %w", toolchain, err)
+		return "", fmt.Errorf("build engine with %s: %w", toolchain, err)
 	}
 	if err := mirrorModuleDownloads(filepath.Join(work, "go", "mod", "cache", "download"), cache); err != nil {
-		return fmt.Errorf("cache verified module downloads: %w", err)
+		return "", fmt.Errorf("cache verified module downloads: %w", err)
 	}
-	return nil
+	return toolchain, nil
 }
 
 func (e executor) installTools(ctx context.Context, engine, work, cache string, tools []string) error {
