@@ -1,4 +1,4 @@
-FROM ghcr.io/fredrir/infra-runner-rust@sha256:1df48e3f7153dd7acd547791b102125de01492ba7b2b18088b560f3f8ac84267 AS rust-deep
+FROM ghcr.io/fredrir/infra-runner-rust@sha256:e125c73dc195e4f6b3730fdc922b18f4c46cbcd5ef10791e7ccf94e5b9830df1 AS rust-deep
 USER root
 ENV CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 RUN apt-get update && apt-get install -y --no-install-recommends neovim && rm -rf /var/lib/apt/lists/*

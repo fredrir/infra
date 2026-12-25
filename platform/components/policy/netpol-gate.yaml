@@ -32,7 +32,7 @@ spec:
           (has(object.spec.initContainers) ? [] : [JSONPatch{op: "add", path: "/spec/initContainers", value: []}])
           + [JSONPatch{op: "add", path: "/spec/initContainers/0", value: Object.spec.initContainers{
             name: "netpol-gate",
-            image: "ghcr.io/fredrir/netpol-gate@sha256:b5ba08135d0e3a2a2429c7697ff00c98501940d031916c50b326310ca33d45f4",
+            image: "ghcr.io/fredrir/netpol-gate@sha256:1d57734ccc2183b8e665151d40c8ab2dc03029ac9669d7fbf04ab0da0697db17",
             imagePullPolicy: "IfNotPresent",
             args: ["wait", "--canary", "10.43.0.21", "--canary", "10.43.0.22"],
             terminationMessagePolicy: "FallbackToLogsOnError",
@@ -87,7 +87,7 @@ spec:
         request.operation != "CREATE" || (
           has(object.spec.initContainers) && object.spec.initContainers.size() > 0
           && object.spec.initContainers[0].name == "netpol-gate"
-          && object.spec.initContainers[0].image == "ghcr.io/fredrir/netpol-gate@sha256:b5ba08135d0e3a2a2429c7697ff00c98501940d031916c50b326310ca33d45f4"
+          && object.spec.initContainers[0].image == "ghcr.io/fredrir/netpol-gate@sha256:1d57734ccc2183b8e665151d40c8ab2dc03029ac9669d7fbf04ab0da0697db17"
           && has(object.spec.initContainers[0].args) && object.spec.initContainers[0].args == ["wait", "--canary", "10.43.0.21", "--canary", "10.43.0.22"]
           && !has(object.spec.initContainers[0].command) && !has(object.spec.initContainers[0].workingDir)
           && !has(object.spec.initContainers[0].env) && !has(object.spec.initContainers[0].envFrom)
