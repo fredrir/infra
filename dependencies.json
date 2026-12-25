@@ -1096,8 +1096,8 @@
       "revision": "3268eb413133e2960fa4ae0e963ca76380c54cd9"
     },
     "tailscale/github-action": {
-      "version": "v4.1.2",
-      "revision": "306e68a486fd2350f2bfc3b19fcd143891a4a2d8"
+      "version": "v4.4.0",
+      "revision": "064b10558093f38325e838ddea35486bdc6b1d5c"
     }
   },
   "providers": {
