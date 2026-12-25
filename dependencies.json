@@ -886,7 +886,7 @@
       "version": "5.30.0"
     },
     "hashicorp/aws": {
-      "version": "5.100.0"
+      "version": "6.75.0"
     },
     "hetznercloud/hcloud": {
       "version": "1.72.0"
