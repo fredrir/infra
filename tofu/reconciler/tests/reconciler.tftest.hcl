@@ -18,19 +18,19 @@ override_data {
   target = data.cloudflare_account_api_token_permission_groups_list.account
   values = {
     result = [
-      { id = "zone-read", name = "Zone Read", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "zone-write", name = "Zone Write", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "dns-read", name = "DNS Read", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "dns-write", name = "DNS Write", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "tunnel-read", name = "Cloudflare Tunnel Read", scopes = ["com.cloudflare.api.account"] },
-      { id = "tunnel-write", name = "Cloudflare Tunnel Write", scopes = ["com.cloudflare.api.account"] },
-      { id = "logs-read-account", name = "Logs Read", scopes = ["com.cloudflare.api.account"] },
-      { id = "logs-read-zone", name = "Logs Read", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "access-apps-read-zone", name = "Access: Apps and Policies Read", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "access-apps-read", name = "Access: Apps and Policies Read", scopes = ["com.cloudflare.api.account"] },
-      { id = "access-apps-write-zone", name = "Access: Apps and Policies Write", scopes = ["com.cloudflare.api.account.zone"] },
-      { id = "access-apps-write", name = "Access: Apps and Policies Write", scopes = ["com.cloudflare.api.account"] },
-      { id = "access-idp-read", name = "Access: Organizations, Identity Providers, and Groups Read", scopes = ["com.cloudflare.api.account"] },
+      { id = "zone-read", name = "Zone Read", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "zone-write", name = "Zone Write", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "dns-read", name = "DNS Read", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "dns-write", name = "DNS Write", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "tunnel-read", name = "Cloudflare Tunnel Read", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
+      { id = "tunnel-write", name = "Cloudflare Tunnel Write", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
+      { id = "logs-read-account", name = "Logs Read", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
+      { id = "logs-read-zone", name = "Logs Read", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "access-apps-read-zone", name = "Access: Apps and Policies Read", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "access-apps-read", name = "Access: Apps and Policies Read", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
+      { id = "access-apps-write-zone", name = "Access: Apps and Policies Write", scopes = ["com.cloudflare.api.account.zone"], category = "Mock", is_selectable = true },
+      { id = "access-apps-write", name = "Access: Apps and Policies Write", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
+      { id = "access-idp-read", name = "Access: Organizations, Identity Providers, and Groups Read", scopes = ["com.cloudflare.api.account"], category = "Mock", is_selectable = true },
     ]
   }
 }

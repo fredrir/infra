@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: bazel-remote
-          image: docker.io/buchgr/bazel-remote-cache:v2.6.2@sha256:8109f1f39eb17d898cf51e08b41e4eabaaaeb1f584c2f22c1be45b7568fcc512
+          image: docker.io/buchgr/bazel-remote-cache:v2.6.4@sha256:10285c1183e606679eb450b725c2495c055a45eb532a6c80f6b6f9771f6d2f67
           command:
             - /bazel-remote-linux-amd64
           args:
