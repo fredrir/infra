@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+# A commit that changes dependencies.json or pyproject.toml takes along what
+# follows from it. infra deps sync looks up the digests and checksums of the
+# edited entries, writes the consumers and the generated files, and the paths
+# it wrote are staged here as whole files.
+cd "$(git rev-parse --show-toplevel)"
+if git diff --cached --quiet -- dependencies.json pyproject.toml; then
+  exit 0
+fi
+PATH="$PWD/.venv/bin:$PWD/.cache/dev/tools:$PATH"
+if ! written=$(go run ./cmd/infra deps sync); then
+  echo "pre-commit: infra deps sync failed; git commit --no-verify skips it" >&2
+  exit 1
+fi
+printf '%s\n' "$written" | while IFS= read -r path; do
+  if [ -n "$path" ]; then
+    git add -- "$path"
+  fi
+done

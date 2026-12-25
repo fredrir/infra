@@ -10,6 +10,8 @@ import (
 
 const (
 	registrySource = "oci"
+	layerSource    = "oci+layer"
+	memberSource   = "oci+file"
 	gitSource      = "git"
 	fileSource     = "https"
 	chartSource    = "helm"
@@ -19,32 +21,40 @@ const (
 
 var releaseAsset = regexp.MustCompile(`^https://github\.com/([^/]+/[^/]+)/releases/download/(.+)/[^/]+$`)
 
+// A source says where a field's value is looked up. The member of an
+// oci+layer or oci+file source is a file in the linux/amd64 image: the first
+// yields the digest of the layer that holds it, the second the file's checksum.
 type source struct {
 	kind     string
 	locator  string
 	selector string
+	member   string
 }
 
 func parseSource(text string) (source, error) {
 	switch {
-	case strings.HasPrefix(text, "oci://"):
-		reference := strings.TrimPrefix(text, "oci://")
+	case strings.HasPrefix(text, "oci://"), strings.HasPrefix(text, layerSource+"://"), strings.HasPrefix(text, memberSource+"://"):
+		kind, reference, _ := strings.Cut(text, "://")
+		reference, member, _ := strings.Cut(reference, "#")
 		colon := strings.LastIndex(reference, ":")
 		if colon <= strings.LastIndex(reference, "/") {
 			return source{}, fmt.Errorf("source %q names no tag", text)
 		}
-		return source{registrySource, reference[:colon], reference[colon+1:]}, nil
+		if (kind == registrySource) != (member == "") {
+			return source{}, fmt.Errorf("source %q names a file only for %s and %s", text, layerSource, memberSource)
+		}
+		return source{kind, reference[:colon], reference[colon+1:], member}, nil
 	case strings.HasPrefix(text, "git+https://"):
 		repository, ref, found := strings.Cut(strings.TrimPrefix(text, "git+"), "#")
 		if !found || ref == "" {
 			return source{}, fmt.Errorf("source %q names no ref", text)
 		}
-		return source{gitSource, repository, ref}, nil
+		return source{kind: gitSource, locator: repository, selector: ref}, nil
 	case strings.HasPrefix(text, "https://"):
 		location, selector, _ := strings.Cut(text, "#")
-		return source{fileSource, location, selector}, nil
+		return source{kind: fileSource, locator: location, selector: selector}, nil
 	}
-	return source{}, fmt.Errorf("source %q is not oci://, git+https:// or https://", text)
+	return source{}, fmt.Errorf("source %q is not oci://, %s://, %s://, git+https:// or https://", text, layerSource, memberSource)
 }
 
 func (s source) searches(field string) bool {
@@ -52,7 +62,7 @@ func (s source) searches(field string) bool {
 }
 
 func (s source) String() string {
-	return s.kind + " " + s.locator + " " + s.selector
+	return strings.TrimSpace(s.kind + " " + s.locator + " " + s.selector + " " + s.member)
 }
 
 func encoding(value string) *regexp.Regexp {
@@ -86,23 +96,23 @@ func (e Entry) upstreams(section, id string) (map[string]source, error) {
 	sources := map[string]source{}
 	switch section {
 	case Images:
-		tag := source{registrySource, "{name}", "{version}"}
+		tag := source{kind: registrySource, locator: "{name}", selector: "{version}"}
 		sources["version"], sources["digest"] = tag, tag
 	case Charts:
 		if repository, registry := strings.CutPrefix(e.Fields["repository"], "oci://"); registry {
-			sources["version"] = source{registrySource, repository + "/" + id, "{version}"}
+			sources["version"] = source{kind: registrySource, locator: repository + "/" + id, selector: "{version}"}
 		} else {
-			sources["version"] = source{chartSource, "{repository}", id}
+			sources["version"] = source{kind: chartSource, locator: "{repository}", selector: id}
 		}
 	case Actions:
-		tag := source{gitSource, "https://github.com/" + id, "{version}"}
+		tag := source{kind: gitSource, locator: "https://github.com/" + id, selector: "{version}"}
 		sources["version"], sources["revision"] = tag, tag
 	case Providers:
-		sources["version"] = source{providerSource, "https://registry.opentofu.org/v1/providers/" + id + "/versions", ""}
+		sources["version"] = source{kind: providerSource, locator: "https://registry.opentofu.org/v1/providers/" + id + "/versions"}
 	case Tools:
-		sources["sha256"] = source{fileSource, "{url}", ""}
+		sources["sha256"] = source{kind: fileSource, locator: "{url}"}
 		if match := releaseAsset.FindStringSubmatch(e.Fields["url"]); match != nil && !placeholder.MatchString(e.Fields["version"]) {
-			sources["version"] = source{gitSource, "https://github.com/" + match[1], match[2]}
+			sources["version"] = source{kind: gitSource, locator: "https://github.com/" + match[1], selector: match[2]}
 		}
 	}
 	for field, text := range e.Sources {
@@ -120,7 +130,7 @@ func (e Entry) upstreams(section, id string) (map[string]source, error) {
 		if from.searches(field) && placeholder.MatchString(e.Fields[field]) {
 			return nil, fmt.Errorf("source searches for %s, which is composed of other fields", field)
 		}
-		for _, match := range placeholder.FindAllStringSubmatch(from.locator+from.selector, -1) {
+		for _, match := range placeholder.FindAllStringSubmatch(from.locator+from.selector+from.member, -1) {
 			if !e.has(match[1]) {
 				return nil, fmt.Errorf("source for %s refers to undeclared %s", field, match[1])
 			}
@@ -137,16 +147,6 @@ func (e Entry) upstreams(section, id string) (map[string]source, error) {
 		}
 	}
 	return sources, nil
-}
-
-func (e Entry) tracked(section, id string) bool {
-	sources, _ := e.upstreams(section, id)
-	for field, from := range sources {
-		if e.versioned(field, from) {
-			return true
-		}
-	}
-	return e.Hold != ""
 }
 
 func (e Entry) with(fields map[string]string) Entry {

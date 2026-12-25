@@ -27,11 +27,13 @@ var (
 )
 
 type fake struct {
-	mutex    sync.Mutex
-	images   map[string]map[string]string
-	refs     map[string][]string
-	files    map[string]string
-	refusals map[string]int
+	mutex     sync.Mutex
+	images    map[string]map[string]string
+	manifests map[string]string
+	blobs     map[string]string
+	refs      map[string][]string
+	files     map[string]string
+	refusals  map[string]int
 }
 
 func (f *fake) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -64,9 +66,23 @@ func (f *fake) serve(response http.ResponseWriter, request *http.Request) {
 			response.Header().Set("Link", "</v2/"+image+"/tags/list?last="+tags[1]+`>; rel="next"`)
 		}
 		fmt.Fprintf(response, `{"tags": ["%s"]}`, strings.Join(tags, `", "`))
+	case registry && strings.Contains(path, "/blobs/"):
+		_, pinned, _ := strings.Cut(path, "/blobs/")
+		body, published := f.blobs[pinned]
+		if !published {
+			http.NotFound(response, request)
+			return
+		}
+		io.WriteString(response, body)
 	case registry:
 		image, tag, _ := strings.Cut(path, "/manifests/")
 		pinned, published := f.images[host+"/"+image][tag]
+		if body, stored := f.manifests[tag]; stored {
+			pinned, published = tag, true
+			defer io.WriteString(response, body)
+		} else if published {
+			defer io.WriteString(response, f.manifests[pinned])
+		}
 		if !published {
 			http.NotFound(response, request)
 			return
@@ -271,44 +287,48 @@ func TestUpgradeMovesEveryEntryToItsNewestRelease(t *testing.T) {
 	}
 }
 
-func TestHeldEntriesMoveOnlyWhenNamed(t *testing.T) {
-	catalog := func(version, image string) string {
-		return `{"toolchain": {"caddy": {"version": "` + version + `", "image": "` + image + `", "hold": "the image overrides modules of this release",
+func TestUpgradeMovesOnlyWhatIsSelected(t *testing.T) {
+	catalog := func(caddy, image, alpine, base string) string {
+		return `{"toolchain": {"caddy": {"version": "` + caddy + `", "image": "` + image + `",
 			"sources": {"version": "oci://docker.io/library/caddy:{version}-alpine", "image": "oci://docker.io/library/caddy:{version}-alpine"},
-			"pins": {"images/caddy/Containerfile": ["caddy/v2@v{version} ", "caddy:{version}-alpine@{image}"]}}}}`
+			"pins": {"images/caddy/Containerfile": ["caddy:{version}-alpine@{image}"]}}},
+			"images": {"alpine": {"name": "docker.io/library/alpine", "version": "` + alpine + `", "digest": "` + base + `"}}}`
 	}
 	root := repository(t, map[string]string{
-		File:                         catalog("2.11.4", first),
-		"images/caddy/Containerfile": "RUN go get caddy/v2@v2.11.4 \nFROM caddy:2.11.4-alpine@" + first + "\n",
+		File:                         catalog("2.11.4", first, "3.24.4", first),
+		"images/caddy/Containerfile": "FROM caddy:2.11.4-alpine@" + first + "\nFROM docker.io/library/alpine:3.24.4@" + first + "\n",
 	})
 	from := &fake{
-		images: map[string]map[string]string{"registry-1.docker.io/library/caddy": {"2.11.4-alpine": fourth, "2.11.9-alpine": fifth, "2.11.9": third}},
-		files:  map[string]string{"auth.example.test/token": `{"access_token": "granted"}`},
+		images: map[string]map[string]string{
+			"registry-1.docker.io/library/caddy":  {"2.11.4-alpine": first, "2.11.9-alpine": fifth, "2.11.9": third},
+			"registry-1.docker.io/library/alpine": {"3.24.4": first, "3.25.1": fourth},
+		},
+		files: map[string]string{"auth.example.test/token": `{"access_token": "granted"}`},
 	}
-	held := []string{"toolchain.caddy 2.11.4 refreshed", "toolchain.caddy 2.11.4 held, 2.11.9 available: the image overrides modules of this release"}
-	if lines, err := upgraded(t, root, from, UpgradeOptions{DryRun: true}); err != nil || !slices.Equal(lines, held) || content(t, root, File) != catalog("2.11.4", first) {
+	moved := []string{"toolchain.caddy 2.11.4 -> 2.11.9", "images.alpine 3.24.4 -> 3.25.1"}
+	if lines, err := upgraded(t, root, from, UpgradeOptions{DryRun: true}); err != nil || !slices.Equal(lines, moved) || content(t, root, File) != catalog("2.11.4", first, "3.24.4", first) {
 		t.Fatalf("dry run reported %v and wrote\n%s\n%v", lines, content(t, root, File), err)
 	}
-	if lines, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"toolchain"}}); err != nil || !slices.Equal(lines, held) || content(t, root, File) != catalog("2.11.4", fourth) {
-		t.Fatalf("section upgrade reported %v and wrote\n%s\n%v", lines, content(t, root, File), err)
-	}
-	if _, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"toolchain.caddy", "images", "toolchain.absent"}}); err == nil || err.Error() != "dependencies.json has no images, toolchain.absent" {
+	if _, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"toolchain.caddy", "charts", "toolchain.absent"}}); err == nil || err.Error() != "dependencies.json has no charts, toolchain.absent" {
 		t.Errorf("unknown selection: %v", err)
 	}
 	lines, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"toolchain.caddy"}})
-	if err != nil || !slices.Equal(lines, []string{"toolchain.caddy 2.11.4 -> 2.11.9"}) || content(t, root, File) != catalog("2.11.9", fifth) {
+	if err != nil || !slices.Equal(lines, moved[:1]) || content(t, root, File) != catalog("2.11.9", fifth, "3.24.4", first) {
 		t.Fatalf("named upgrade reported %v and wrote\n%s\n%v", lines, content(t, root, File), err)
 	}
-	if got, want := content(t, root, "images/caddy/Containerfile"), "RUN go get caddy/v2@v2.11.9 \nFROM caddy:2.11.9-alpine@"+fifth+"\n"; got != want {
+	if got, want := content(t, root, "images/caddy/Containerfile"), "FROM caddy:2.11.9-alpine@"+fifth+"\nFROM docker.io/library/alpine:3.24.4@"+first+"\n"; got != want {
 		t.Errorf("Containerfile rendered\n%s", got)
+	}
+	if lines, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"images"}}); err != nil || !slices.Equal(lines, moved[1:]) || content(t, root, File) != catalog("2.11.9", fifth, "3.25.1", fourth) {
+		t.Fatalf("section upgrade reported %v and wrote\n%s\n%v", lines, content(t, root, File), err)
 	}
 }
 
-func TestEntriesFollowTheFilesTheyExpect(t *testing.T) {
+func TestUpgradeMovesModuleRequirements(t *testing.T) {
 	root := repository(t, map[string]string{
 		File: `{"toolchain": {"dagger": {"version": "0.21.9", "engine": "` + first + `",
 			"sources": {"version": "oci://registry.dagger.io/engine:v{version}", "engine": "oci://registry.dagger.io/engine:v{version}"},
-			"pins": {"engine.yml": ["engine:v{version}@{engine}"]}, "expects": {"go.mod": ["dagger.io/dagger v{version}\n"]}}}}`,
+			"pins": {"engine.yml": ["engine:v{version}@{engine}"]}, "modules": {"go.mod": "dagger.io/dagger@v{version}"}}}}`,
 		"engine.yml": "image: registry.dagger.io/engine:v0.21.9@" + first + "\n",
 		"go.mod":     "require dagger.io/dagger v0.21.9\n",
 	})
@@ -316,19 +336,97 @@ func TestEntriesFollowTheFilesTheyExpect(t *testing.T) {
 		images: map[string]map[string]string{"registry.dagger.io/engine": {"v0.21.9": first, "v0.21.12": fourth}},
 		files:  map[string]string{"auth.example.test/token": `{"token": "granted"}`},
 	}
-	lines, err := upgraded(t, root, from, UpgradeOptions{Only: []string{"toolchain.dagger"}})
-	if want := []string{`toolchain.dagger 0.21.9 held, 0.21.12 available: go.mod has no "dagger.io/dagger v0.21.12\n"`}; err != nil || !slices.Equal(lines, want) {
-		t.Fatalf("upgrade ahead of go.mod reported %v: %v", lines, err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("require dagger.io/dagger v0.21.12\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	lines, err = upgraded(t, root, from, UpgradeOptions{})
+	lines, err := upgraded(t, root, from, UpgradeOptions{Options: Options{RequireModule: func(_ context.Context, directory, module, version string) error {
+		return os.WriteFile(filepath.Join(directory, "go.mod"), []byte("require "+module+" "+version+"\n"), 0o644)
+	}}})
 	if err != nil || !slices.Equal(lines, []string{"toolchain.dagger 0.21.9 -> 0.21.12"}) {
-		t.Fatalf("upgrade behind go.mod reported %v: %v", lines, err)
+		t.Fatalf("upgrade reported %v: %v", lines, err)
 	}
 	if got, want := content(t, root, "engine.yml"), "image: registry.dagger.io/engine:v0.21.12@"+fourth+"\n"; got != want {
 		t.Errorf("engine.yml rendered\n%s", got)
+	}
+	if got, want := content(t, root, "go.mod"), "require dagger.io/dagger v0.21.12\n"; got != want {
+		t.Errorf("go.mod rendered\n%s", got)
+	}
+	if err := Check(root); err != nil {
+		t.Errorf("upgraded repository is rejected: %v", err)
+	}
+}
+
+func TestEditedEntriesHaveTheirValuesLookedUp(t *testing.T) {
+	layer := archive(t, map[string]string{"gatus": "monitor", "etc/passwd": "users"})
+	index, manifest := "sha256:"+checksum("index"), "sha256:"+checksum("manifest")
+	catalog := func(yq, binary, alpine, base, gatus, archived, monitor, cache string) string {
+		return `{
+  "hosts": {
+    "gatus": {
+      "version": "` + gatus + `",
+      "archive_sha256": "` + archived + `",
+      "binary_sha256": "` + monitor + `",
+      "sources": {
+        "version": "oci://docker.io/twinproduction/gatus:v{version}",
+        "archive_sha256": "oci+layer://docker.io/twinproduction/gatus:v{version}#gatus",
+        "binary_sha256": "oci+file://docker.io/twinproduction/gatus:v{version}#gatus"
+      },
+      "pins": {"gatus.yml": ["archive: {archive_sha256}", "binary: {binary_sha256}"]}
+    }
+  },
+  "tools": {
+    "yq": {"version": "` + yq + `", "url": "https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64", "sha256": "` + binary + `", "binaries": {"yq": ""}}
+  },
+  "images": {
+    "alpine": {"name": "docker.io/library/alpine", "version": "` + alpine + `", "digest": "` + base + `"}
+  },
+  "actions": {
+    "actions/cache": {"version": "v6.1.0", "revision": "` + cache + `"}
+  }
+}
+`
+	}
+	committed := catalog("4.53.6", first[7:], "3.24.4", first, "5.36.0", second[7:], third[7:], commit)
+	root := repository(t, map[string]string{
+		File:                         catalog("4.55.1", first[7:], "3.25.1", first, "5.38.0", second[7:], third[7:], strings.Repeat("4", 40)),
+		"images/app/Containerfile":   "FROM docker.io/library/alpine:3.24.4@" + first + "\n",
+		"gatus.yml":                  "archive: " + second[7:] + "\nbinary: " + third[7:] + "\n",
+		".github/workflows/test.yml": "      - uses: actions/cache@" + commit + "\n",
+	})
+	from := &fake{
+		images: map[string]map[string]string{
+			"registry-1.docker.io/library/alpine":       {"3.24.4": first, "3.25.1": fifth},
+			"registry-1.docker.io/twinproduction/gatus": {"v5.38.0": index},
+		},
+		manifests: map[string]string{
+			index:    `{"manifests": [{"digest": "sha256:` + checksum("arm") + `", "platform": {"os": "linux", "architecture": "arm64"}}, {"digest": "` + manifest + `", "platform": {"os": "linux", "architecture": "amd64"}}]}`,
+			manifest: `{"layers": [{"digest": "sha256:` + checksum(layer) + `"}, {"digest": "sha256:` + checksum("config") + `"}]}`,
+		},
+		blobs: map[string]string{"sha256:" + checksum(layer): layer, "sha256:" + checksum("config"): archive(t, map[string]string{"config/config.yaml": "endpoints"})},
+		files: map[string]string{
+			"auth.example.test/token": `{"token": "granted"}`,
+			"github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_amd64": "yq",
+		},
+	}
+	var resolved []string
+	options := Options{Previous: []byte(committed), Client: &http.Client{Transport: from}, Resolved: func(change Change) { resolved = append(resolved, change.String()) }}
+	changed, err := Sync(context.Background(), root, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"hosts.gatus 5.38.0 refreshed", "tools.yq 4.55.1 refreshed", "images.alpine 3.25.1 refreshed"}; !slices.Equal(resolved, want) {
+		t.Errorf("synchronization looked up %q", resolved)
+	}
+	if want := []string{".github/workflows/test.yml", File, "gatus.yml", "images/app/Containerfile", ToolAssets}; !slices.Equal(changed, want) {
+		t.Errorf("synchronization changed %q", changed)
+	}
+	if got, want := content(t, root, File), catalog("4.55.1", checksum("yq"), "3.25.1", fifth, "5.38.0", checksum(layer), checksum("monitor"), strings.Repeat("4", 40)); got != want {
+		t.Errorf("catalog rewritten as\n%s", got)
+	}
+	if got, want := content(t, root, "gatus.yml"), "archive: "+checksum(layer)+"\nbinary: "+checksum("monitor")+"\n"; got != want {
+		t.Errorf("gatus.yml rendered\n%s", got)
+	}
+	resolved = nil
+	options.Previous = []byte(content(t, root, File))
+	if changed, err := Sync(context.Background(), root, options); err != nil || len(changed)+len(resolved) != 0 {
+		t.Errorf("second synchronization changed %q and looked up %q: %v", changed, resolved, err)
 	}
 }
 
@@ -381,7 +479,7 @@ func TestFailedEntriesLeaveTheOthersApplied(t *testing.T) {
 	tool := func(name, version, sum string) string {
 		return `"` + name + `": {"version": "` + version + `", "url": "https://github.com/example/` + name + `/releases/download/v{version}/` + name + `", "sha256": "` + sum + `", "binaries": {"` + name + `": ""}}`
 	}
-	gatus := `"hosts": {"gatus": {"version": "5.36.0", "layer_sha256": "` + third[7:] + `", "hold": "checksums are read by hand", "sources": {"version": "oci://docker.io/twinproduction/gatus:v{version}"}}}`
+	gatus := `"hosts": {"gatus": {"version": "5.36.0", "layer_sha256": "` + third[7:] + `", "sources": {"version": "oci://docker.io/twinproduction/gatus:v{version}"}}}`
 	root := repository(t, map[string]string{File: `{` + gatus + `, "tools": {` + tool("age", "1.3.2", first[7:]) + `, ` + tool("yq", "4.53.6", second[7:]) + `}}`})
 	from := &fake{
 		images: map[string]map[string]string{"registry-1.docker.io/twinproduction/gatus": {"v5.36.0": first, "v5.38.0": fourth}},
@@ -413,16 +511,16 @@ func TestFailedEntriesLeaveTheOthersApplied(t *testing.T) {
 func TestCatalogRejectsUnusableSources(t *testing.T) {
 	entry := func(members string) string { return `{"toolchain": {"go": {"version": "1.27.3", ` + members + `}}}` }
 	for name, test := range map[string]struct{ catalog, problem string }{
-		"untracked":         {`{"toolchain": {"go": {"version": "1.27.3"}}}`, `toolchain\.go names neither a source for its version nor a hold`},
-		"unknown scheme":    {entry(`"sources": {"version": "ftp://example.test/{version}"}`), `is not oci://, git\+https:// or https://`},
-		"untagged image":    {entry(`"sources": {"version": "oci://docker.io/library/golang"}`), `names no tag`},
-		"unnamed ref":       {entry(`"sources": {"version": "git+https://github.com/golang/go"}`), `names no ref`},
-		"undeclared field":  {entry(`"sources": {"sha256": "https://example.test/go{version}.tar.gz"}`), `source for undeclared sha256`},
-		"undeclared value":  {entry(`"sources": {"version": "oci://docker.io/library/golang:{release}"}`), `refers to undeclared release`},
-		"composed version":  {`{"toolchain": {"go": {"version": "{upstream}-infra.1", "upstream": "1.27.3", "sources": {"version": "oci://docker.io/library/golang:{version}"}}}}`, `searches for version, which is composed of other fields`},
-		"circular checksum": {entry(`"sha256": "` + first[7:] + `", "sources": {"sha256": "https://example.test/{sha256}"}`), `source for sha256 locates itself`},
-		"chained checksums": {entry(`"sha256": "` + first[7:] + `", "digest": "` + first + `", "sources": {"sha256": "https://example.test/go", "digest": "oci://example.test/go:{sha256}"}`), `source for digest depends on sha256, which is not a version`},
-		"invalid allow":     {entry(`"hold": "fixture", "allow": "("`), `invalid allow "\("`},
+		"unknown scheme":     {entry(`"sources": {"version": "ftp://example.test/{version}"}`), `is not oci://, oci\+layer://, oci\+file://, git\+https:// or https://`},
+		"untagged image":     {entry(`"sources": {"version": "oci://docker.io/library/golang"}`), `names no tag`},
+		"unnamed ref":        {entry(`"sources": {"version": "git+https://github.com/golang/go"}`), `names no ref`},
+		"undeclared field":   {entry(`"sources": {"sha256": "https://example.test/go{version}.tar.gz"}`), `source for undeclared sha256`},
+		"undeclared value":   {entry(`"sources": {"version": "oci://docker.io/library/golang:{release}"}`), `refers to undeclared release`},
+		"composed version":   {`{"toolchain": {"go": {"version": "{upstream}-infra.1", "upstream": "1.27.3", "sources": {"version": "oci://docker.io/library/golang:{version}"}}}}`, `searches for version, which is composed of other fields`},
+		"circular checksum":  {entry(`"sha256": "` + first[7:] + `", "sources": {"sha256": "https://example.test/{sha256}"}`), `source for sha256 locates itself`},
+		"chained checksums":  {entry(`"sha256": "` + first[7:] + `", "digest": "` + first + `", "sources": {"sha256": "https://example.test/go", "digest": "oci://example.test/go:{sha256}"}`), `source for digest depends on sha256, which is not a version`},
+		"invalid allow":      {entry(`"allow": "("`), `invalid allow "\("`},
+		"layer without file": {entry(`"sha256": "` + first[7:] + `", "sources": {"sha256": "oci+layer://docker.io/library/golang:{version}"}`), `names a file only for oci\+layer and oci\+file`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rejected(t, repository(t, map[string]string{File: test.catalog}), test.problem)

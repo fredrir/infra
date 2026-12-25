@@ -3,7 +3,6 @@
     "backup-kubectl": {
       "version": "1.37.1",
       "revision": "f78e722310e50bcaca9276be22276d9e91d91308",
-      "hold": "platform/components/backups/tools.Dockerfile overrides modules of this release",
       "sources": {
         "version": "git+https://github.com/kubernetes/kubernetes#v{version}",
         "revision": "git+https://github.com/kubernetes/kubernetes#v{version}"
@@ -48,10 +47,8 @@
           "caddy version | grep -F 'v{version} '"
         ]
       },
-      "expects": {
-        "platform/components/object-store/filtertest/go.mod": [
-          "github.com/caddyserver/caddy/v2 v{version}\n"
-        ]
+      "modules": {
+        "platform/components/object-store/filtertest/go.mod": "github.com/caddyserver/caddy/v2@v{version}"
       }
     },
     "cargo-audit": {
@@ -127,10 +124,8 @@
           "registry.dagger.io/engine:v{version}@{engine}"
         ]
       },
-      "expects": {
-        "go.mod": [
-          "dagger.io/dagger v{version}\n"
-        ]
+      "modules": {
+        "go.mod": "dagger.io/dagger@v{version}"
       }
     },
     "go": {
@@ -184,7 +179,6 @@
     "rclone": {
       "version": "1.75.1",
       "revision": "687d264b689b8c49a67e2e52a8a5e0caa01c04ce",
-      "hold": "platform/components/backups/tools.Dockerfile overrides modules of this release",
       "sources": {
         "version": "git+https://github.com/rclone/rclone#v{version}",
         "revision": "git+https://github.com/rclone/rclone#v{version}"
@@ -199,7 +193,6 @@
     "restic": {
       "version": "0.19.1",
       "revision": "6099d4b5c4376368d42b9982c7d3e93ba13d83b1",
-      "hold": "platform/components/backups/tools.Dockerfile overrides modules of this release",
       "sources": {
         "version": "git+https://github.com/restic/restic#v{version}",
         "revision": "git+https://github.com/restic/restic#v{version}"
@@ -214,7 +207,6 @@
     "runner-kubectl": {
       "version": "1.36.5",
       "source_sha256": "e768e95c34605f3829116736e189f46af54c6416c3229cadd7308e524202735b",
-      "hold": "images/runner-check/patches/kubectl.patch applies to this release",
       "sources": {
         "version": "git+https://github.com/kubernetes/kubernetes#v{version}",
         "source_sha256": "https://codeload.github.com/kubernetes/kubernetes/tar.gz/refs/tags/v{version}"
@@ -229,7 +221,6 @@
     "runner-yq": {
       "version": "4.54.1",
       "source_sha256": "0cec36e7035dd56c508bda56245cbd71e4495d2317bc2528165c4162bce79335",
-      "hold": "images/runner-check/patches/yq.patch applies to this release",
       "sources": {
         "version": "git+https://github.com/mikefarah/yq#v{version}",
         "source_sha256": "https://codeload.github.com/mikefarah/yq/tar.gz/refs/tags/v{version}"
@@ -256,7 +247,6 @@
     },
     "rust-secondary": {
       "version": "1.95.0",
-      "hold": "the runner image keeps this second toolchain apart from toolchain.rust",
       "pins": {
         "images/runner-rust/Containerfile": [
           "rustup toolchain install {version} "
@@ -302,7 +292,6 @@
       "release": "2",
       "revision": "06cb1109bfa7834e8403e2b543d9838e1623f85a",
       "source_sha256": "f01d3eb03353089627dc384842da2fe7fdfedc05178f25ded8104affb1e90d3f",
-      "hold": "images/source-watcher/dependencies.patch applies to this release",
       "sources": {
         "upstream": "git+https://github.com/fluxcd/source-watcher#v{upstream}",
         "revision": "git+https://github.com/fluxcd/source-watcher#v{upstream}",
@@ -387,9 +376,10 @@
       "version": "5.36.0",
       "archive_sha256": "02712d9cc6130a8a8bfd734988c9703b66e827d1cd90a2ddb24b2571983b65f8",
       "binary_sha256": "99c60412a77edd1dd887e68a49754d4ba9e06a48e1812e32fde155fd092815f6",
-      "hold": "the layer and binary checksums are read from the image by hand",
       "sources": {
-        "version": "oci://docker.io/twinproduction/gatus:v{version}"
+        "version": "oci://docker.io/twinproduction/gatus:v{version}",
+        "archive_sha256": "oci+layer://docker.io/twinproduction/gatus:v{version}#gatus",
+        "binary_sha256": "oci+file://docker.io/twinproduction/gatus:v{version}#gatus"
       },
       "pins": {
         "ansible/roles/gatus/defaults/main.yml": [
@@ -465,7 +455,6 @@
       "url": "https://github.com/rhysd/actionlint/releases/download/v{version}/actionlint_{version}_linux_amd64.tar.gz",
       "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
       "source_sha256": "454800bd4f854592bcfe79b161f71d56e35940eb7016e48a26dd356adc9d400a",
-      "hold": "images/runner-check/patches/actionlint.patch applies to this release",
       "sources": {
         "source_sha256": "https://codeload.github.com/rhysd/actionlint/tar.gz/refs/tags/v{version}"
       },
@@ -506,7 +495,6 @@
       "sha256": "cc1d16eed1413d7ccd6518ba2eaa1a9bd66966630f21f58bfcf0a3a31cb9a175",
       "revision": "0e48502cf5ef34e2e60bbd3617aa19945712f705",
       "source_sha256": "438339dec811a8352837bc140ca0e987c12e6b6403d4da7ce12cd226fee6c800",
-      "hold": "build/tools/cosign releases this version from patched source",
       "sources": {
         "upstream": "git+https://github.com/sigstore/cosign#v{upstream}",
         "revision": "git+https://github.com/sigstore/cosign#v{upstream}",
@@ -534,11 +522,6 @@
       "sha256": "b853df82adfd7736f580692f9f734473d571606307139f8fd20c2a80dd1ff473",
       "binaries": {
         "flux": "flux"
-      },
-      "expects": {
-        "platform/clusters/production/flux-system/gotk-components.yaml": [
-          "# Flux Version: v{version}\n"
-        ]
       }
     },
     "gh": {
@@ -549,7 +532,6 @@
       "sha256": "a003e397a8679d61f97fe6fda8c7766cbc1787966d6f186f3c9774177d7a08fc",
       "revision": "63837fb778d6a39f02be0ce76ff89f2bc8d74bdc",
       "source_sha256": "bb148138a3a2fe023e57c78042fe3b42fc09171c0e8fff4cf983b227b7a2eade",
-      "hold": "build/tools/gh releases this version from patched source",
       "sources": {
         "upstream": "git+https://github.com/cli/cli#v{upstream}",
         "revision": "git+https://github.com/cli/cli#v{upstream}",
@@ -591,7 +573,6 @@
       "url": "https://get.helm.sh/helm-v{version}-linux-amd64.tar.gz",
       "sha256": "86584a54def73570558f66f5111cc53dfed56689637ae32c1201205d494f54fb",
       "source_sha256": "c9c930efa3abf03c331da421db81d61fb942218c7a7b80a8c0f0132d79fb5f62",
-      "hold": "images/runner-check/patches/helm.patch applies to this release",
       "sources": {
         "version": "git+https://github.com/helm/helm#v{version}",
         "source_sha256": "https://codeload.github.com/helm/helm/tar.gz/refs/tags/v{version}"
@@ -638,7 +619,6 @@
       "url": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version}/kustomize_v{version}_linux_amd64.tar.gz",
       "sha256": "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d",
       "source_sha256": "4ea5a974c46ad6efcde4fd9c339ab1bd278a80b6872dda2d1a366936e4638475",
-      "hold": "images/runner-check/patches/kustomize.patch applies to this release",
       "sources": {
         "source_sha256": "https://codeload.github.com/kubernetes-sigs/kustomize/tar.gz/refs/tags/kustomize/v{version}"
       },
@@ -665,7 +645,6 @@
       "url": "https://github.com/getsops/sops/releases/download/v{version}/sops-v{version}.linux.amd64",
       "sha256": "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b",
       "source_sha256": "49811c5ed80f6b4d4e98cef98e3f7378406aa692fd773dfb72ad1b4dfb940448",
-      "hold": "images/runner-check/patches/sops.patch applies to this release",
       "sources": {
         "source_sha256": "https://codeload.github.com/getsops/sops/tar.gz/refs/tags/v{version}"
       },
@@ -718,7 +697,6 @@
       "url": "https://github.com/opentofu/opentofu/releases/download/v{version}/tofu_{version}_linux_amd64.tar.gz",
       "sha256": "50a6106fa4de523d09c87af85f3db1dd47535fc005727fdca6852146476b88ec",
       "source_sha256": "d6b49908a66ad277d7de33e9a218ae11b956cd094e39c82300b9b75cac2479ba",
-      "hold": "images/runner-check/patches/tofu.patch applies to this release",
       "sources": {
         "source_sha256": "https://codeload.github.com/opentofu/opentofu/tar.gz/refs/tags/v{version}"
       },
@@ -794,10 +772,8 @@
       "name": "docker.io/buchgr/bazel-remote-cache",
       "version": "v2.6.4",
       "digest": "sha256:10285c1183e606679eb450b725c2495c055a45eb532a6c80f6b6f9771f6d2f67",
-      "expects": {
-        "platform/components/bazel-cache/filtertest/go.mod": [
-          "github.com/buchgr/bazel-remote/v2 {version}\n"
-        ]
+      "modules": {
+        "platform/components/bazel-cache/filtertest/go.mod": "github.com/buchgr/bazel-remote/v2@{version}"
       }
     },
     "buildpack-deps": {

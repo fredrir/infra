@@ -43,11 +43,10 @@ type Entry struct {
 	Fields   map[string]string
 	Binaries map[string]string
 	Untagged bool
-	Hold     string
 	Allow    string
 	Sources  map[string]string
 	Pins     map[string][]string
-	Expects  map[string][]string
+	Modules  map[string]string
 }
 
 func (e *Entry) UnmarshalJSON(data []byte) error {
@@ -61,14 +60,12 @@ func (e *Entry) UnmarshalJSON(data []byte) error {
 		switch key {
 		case "pins":
 			err = json.Unmarshal(value, &e.Pins)
-		case "expects":
-			err = json.Unmarshal(value, &e.Expects)
+		case "modules":
+			err = json.Unmarshal(value, &e.Modules)
 		case "binaries":
 			err = json.Unmarshal(value, &e.Binaries)
 		case "untagged":
 			err = json.Unmarshal(value, &e.Untagged)
-		case "hold":
-			err = json.Unmarshal(value, &e.Hold)
 		case "allow":
 			err = json.Unmarshal(value, &e.Allow)
 		case "sources":
@@ -137,9 +134,14 @@ func (e Entry) validate(section, id string) error {
 			return err
 		}
 	}
-	for _, path := range slices.Concat(slices.Collect(maps.Keys(e.Pins)), slices.Collect(maps.Keys(e.Expects))) {
+	for _, path := range slices.Concat(slices.Collect(maps.Keys(e.Pins)), slices.Collect(maps.Keys(e.Modules))) {
 		if filepath.IsAbs(path) || filepath.ToSlash(filepath.Clean(path)) != path || strings.HasPrefix(path, "../") {
 			return fmt.Errorf("pin path %q is not a repository path", path)
+		}
+	}
+	for _, path := range slices.Sorted(maps.Keys(e.Modules)) {
+		if _, err := e.module(path); err != nil {
+			return err
 		}
 	}
 	require := func(field string, pattern *regexp.Regexp) error {

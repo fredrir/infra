@@ -7,14 +7,51 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 )
 
+// Options carries what synchronization cannot do by rewriting text. A lock,
+// requirement or export whose function is nil is reported as stale instead.
 type Options struct {
+	// LockProviders rewrites the provider lock of an OpenTofu directory.
 	LockProviders func(ctx context.Context, directory string) error
+	// RequireModule moves a requirement of the Go module in a directory.
+	RequireModule func(ctx context.Context, directory, module, version string) error
+	// ExportFlux returns the manifests of Flux components at a version.
+	ExportFlux func(ctx context.Context, version string, components []string) ([]byte, error)
+	// Generate runs after everything else is written and returns the
+	// repository paths it changed.
+	Generate func(ctx context.Context, root string) ([]string, error)
+	// Previous is an earlier dependencies.json. Entries edited since then
+	// have their checksums, digests and revisions looked up through Client.
+	Previous []byte
+	Client   *http.Client
+	Resolved func(Change)
+}
+
+// pending lists what follows from the catalog but is produced by a tool.
+type pending struct {
+	locks   []string
+	modules []requirement
+	exports []export
+}
+
+func (p pending) paths() []string {
+	var paths []string
+	for _, directory := range p.locks {
+		paths = append(paths, directory+"/.terraform.lock.hcl")
+	}
+	for _, module := range p.modules {
+		paths = append(paths, module.path)
+	}
+	for _, export := range p.exports {
+		paths = append(paths, export.path)
+	}
+	return paths
 }
 
 type tree struct {
@@ -87,36 +124,35 @@ func (t *tree) files(roots []string, keep func(string) bool) ([]string, error) {
 	return slices.Compact(paths), nil
 }
 
-func plan(root string, proposed []byte) (*tree, Catalog, []string, error) {
+func plan(root string, proposed []byte) (*tree, Catalog, pending, error) {
 	files := &tree{root: root, current: map[string][]byte{}, disk: map[string][]byte{}}
 	if proposed != nil {
 		files.write(File, proposed)
 	}
 	data, err := files.read(File)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, pending{}, err
 	}
 	catalog, err := Parse(data)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, pending{}, err
 	}
 	covered, problems := applyPins(files, catalog)
-	for _, section := range sections {
-		for _, id := range slices.Sorted(maps.Keys(catalog[section])) {
-			if !catalog[section][id].tracked(section, id) {
-				problems = append(problems, fmt.Errorf("%s.%s names neither a source for its version nor a hold", section, id))
-			}
-		}
-	}
 	for _, kind := range []reference{images(covered), actions, charts, providers} {
 		problems = append(problems, kind.apply(files, catalog)...)
 	}
-	stale, lockProblems := staleLocks(files, catalog)
-	problems = append(problems, lockProblems...)
+	var todo pending
+	var found []error
+	todo.locks, found = staleLocks(files, catalog)
+	problems = append(problems, found...)
+	todo.modules, found = staleModules(files, catalog)
+	problems = append(problems, found...)
+	todo.exports, found = staleExports(files, catalog)
+	problems = append(problems, found...)
 	if err := writeTools(files, catalog); err != nil {
 		problems = append(problems, err)
 	}
-	return files, catalog, stale, errors.Join(problems...)
+	return files, catalog, todo, errors.Join(problems...)
 }
 
 func applyPins(files *tree, catalog Catalog) (map[string][]string, []error) {
@@ -147,35 +183,24 @@ func applyPins(files *tree, catalog Catalog) (map[string][]string, []error) {
 				}
 				files.write(path, content)
 			}
-			for _, path := range slices.Sorted(maps.Keys(entry.Expects)) {
-				content, err := files.read(path)
-				if err != nil {
-					problems = append(problems, fmt.Errorf("%s.%s: %w", section, id, err))
-					continue
-				}
-				for _, template := range entry.Expects[path] {
-					expected, err := entry.pin(template)
-					if err != nil {
-						problems = append(problems, fmt.Errorf("%s.%s: %s: %w", section, id, path, err))
-					} else if !bytes.Contains(content, []byte(expected.rendered)) {
-						problems = append(problems, fmt.Errorf("%s.%s: %s has no %q", section, id, path, expected.rendered))
-					}
-				}
-			}
 		}
 	}
 	return covered, problems
 }
 
 func Sync(ctx context.Context, root string, options Options) ([]string, error) {
-	files, _, stale, err := plan(root, nil)
+	resolved, err := resolve(ctx, root, options)
 	if err != nil {
 		return nil, err
 	}
-	return files.commit(ctx, stale, options)
+	files, _, todo, err := plan(root, resolved)
+	if err != nil {
+		return nil, err
+	}
+	return files.commit(ctx, todo, options)
 }
 
-func (t *tree) commit(ctx context.Context, stale []string, options Options) ([]string, error) {
+func (t *tree) commit(ctx context.Context, todo pending, options Options) ([]string, error) {
 	changed := t.changed()
 	for _, path := range changed {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(t.root, path)), 0o755); err != nil {
@@ -185,7 +210,7 @@ func (t *tree) commit(ctx context.Context, stale []string, options Options) ([]s
 			return nil, err
 		}
 	}
-	for _, directory := range stale {
+	for _, directory := range todo.locks {
 		if options.LockProviders == nil {
 			return nil, fmt.Errorf("%s/.terraform.lock.hcl is stale", directory)
 		}
@@ -194,20 +219,60 @@ func (t *tree) commit(ctx context.Context, stale []string, options Options) ([]s
 		}
 		changed = append(changed, directory+"/.terraform.lock.hcl")
 	}
-	return changed, nil
+	for _, module := range todo.modules {
+		if options.RequireModule == nil {
+			return nil, fmt.Errorf("%s is stale", module.path)
+		}
+		if err := options.RequireModule(ctx, filepath.Dir(filepath.Join(t.root, module.path)), module.module, module.version); err != nil {
+			return nil, fmt.Errorf("require %s %s in %s: %w", module.module, module.version, module.path, err)
+		}
+		changed = append(changed, module.path)
+		if sums := strings.TrimSuffix(module.path, ".mod") + ".sum"; t.exists(sums) {
+			changed = append(changed, sums)
+		}
+	}
+	for _, export := range todo.exports {
+		if options.ExportFlux == nil {
+			return nil, fmt.Errorf("%s is stale", export.path)
+		}
+		manifests, err := options.ExportFlux(ctx, export.version, export.components)
+		if err != nil {
+			return nil, fmt.Errorf("export Flux %s into %s: %w", export.version, export.path, err)
+		}
+		if err := os.WriteFile(filepath.Join(t.root, export.path), manifests, 0o644); err != nil {
+			return nil, err
+		}
+		changed = append(changed, export.path)
+	}
+	if options.Generate != nil {
+		generated, err := options.Generate(ctx, t.root)
+		if err != nil {
+			return nil, err
+		}
+		changed = append(changed, generated...)
+	}
+	var paths []string
+	for _, path := range changed {
+		if !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
+	}
+	return paths, nil
+}
+
+func (t *tree) exists(path string) bool {
+	_, err := os.Stat(filepath.Join(t.root, path))
+	return err == nil
 }
 
 func Check(root string) error {
-	files, _, stale, err := plan(root, nil)
+	files, _, todo, err := plan(root, nil)
 	if err != nil {
 		return err
 	}
 	var problems []error
-	for _, path := range files.changed() {
+	for _, path := range slices.Concat(files.changed(), todo.paths()) {
 		problems = append(problems, fmt.Errorf("%s differs from %s", path, File))
-	}
-	for _, directory := range stale {
-		problems = append(problems, fmt.Errorf("%s/.terraform.lock.hcl differs from %s", directory, File))
 	}
 	return errors.Join(problems...)
 }

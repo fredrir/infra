@@ -268,6 +268,90 @@ func (u *upstream) manifest(ctx context.Context, image, tag string) (string, err
 	})
 }
 
+type imageManifest struct {
+	Manifests []struct {
+		Digest   string `json:"digest"`
+		Platform struct {
+			Architecture string `json:"architecture"`
+			OS           string `json:"os"`
+		} `json:"platform"`
+	} `json:"manifests"`
+	Layers []struct {
+		Digest string `json:"digest"`
+	} `json:"layers"`
+}
+
+func (u *upstream) layers(ctx context.Context, image, reference string) (imageManifest, error) {
+	address := registryAddress(image) + "/manifests/" + reference
+	response, err := u.registry(ctx, http.MethodGet, address)
+	if err != nil {
+		return imageManifest{}, err
+	}
+	defer response.Body.Close()
+	var manifest imageManifest
+	if err := json.NewDecoder(io.LimitReader(response.Body, documentLimit)).Decode(&manifest); err != nil {
+		return imageManifest{}, fmt.Errorf("%s: %w", address, err)
+	}
+	return manifest, nil
+}
+
+type layerFile struct{ layer, checksum string }
+
+// layer returns the topmost layer of the linux/amd64 image that holds a file,
+// with the checksum of that file.
+func (u *upstream) layer(ctx context.Context, image, tag, member string) (layerFile, error) {
+	return remember(u, "layer "+image+":"+tag+"#"+member, func() (layerFile, error) {
+		manifest, err := u.layers(ctx, image, tag)
+		if err != nil {
+			return layerFile{}, err
+		}
+		for _, platform := range manifest.Manifests {
+			if platform.Platform.OS == "linux" && platform.Platform.Architecture == "amd64" {
+				if manifest, err = u.layers(ctx, image, platform.Digest); err != nil {
+					return layerFile{}, err
+				}
+				break
+			}
+		}
+		for index := len(manifest.Layers) - 1; index >= 0; index-- {
+			pinned := manifest.Layers[index].Digest
+			address := registryAddress(image) + "/blobs/" + pinned
+			response, err := u.registry(ctx, http.MethodGet, address)
+			if err != nil {
+				return layerFile{}, err
+			}
+			checksum, err := memberChecksum(response.Body, member)
+			response.Body.Close()
+			if err != nil {
+				return layerFile{}, fmt.Errorf("%s: %w", address, err)
+			}
+			if checksum != "" {
+				return layerFile{strings.TrimPrefix(pinned, "sha256:"), checksum}, nil
+			}
+		}
+		return layerFile{}, fmt.Errorf("%s:%s has no layer with %s for linux/amd64", image, tag, member)
+	})
+}
+
+func memberChecksum(layer io.Reader, member string) (string, error) {
+	archive, err := gzip.NewReader(layer)
+	if err != nil {
+		return "", err
+	}
+	for entries := tar.NewReader(archive); ; {
+		header, err := entries.Next()
+		if err == io.EOF {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if header.Typeflag == tar.TypeReg && strings.TrimPrefix(strings.TrimPrefix(header.Name, "./"), "/") == strings.TrimPrefix(member, "/") {
+			return digest(entries)
+		}
+	}
+}
+
 func (u *upstream) references(ctx context.Context, repository string) (map[string]string, error) {
 	return remember(u, "references "+repository, func() (map[string]string, error) {
 		address := repository + "/git-upload-pack"
@@ -390,6 +474,15 @@ func (u *upstream) lookup(ctx context.Context, from source, moved bool) (string,
 	switch from.kind {
 	case registrySource:
 		return u.manifest(ctx, from.locator, from.selector)
+	case layerSource, memberSource:
+		if !moved {
+			return "", nil
+		}
+		found, err := u.layer(ctx, from.locator, from.selector, from.member)
+		if from.kind == layerSource {
+			return found.layer, err
+		}
+		return found.checksum, err
 	case gitSource:
 		references, err := u.references(ctx, from.locator)
 		if err != nil {

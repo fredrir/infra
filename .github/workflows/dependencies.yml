@@ -26,16 +26,20 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: proposal
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
           go-version-file: go.mod
-      - name: Write pinned versions into their consumers
+      - name: Write the proposed versions into everything that follows from them
         id: sync
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           go build -o "$RUNNER_TEMP/infra" ./cmd/infra
           "$RUNNER_TEMP/infra" ci install-tools tofu
-          PATH="$RUNNER_TEMP/tools:$PATH" "$RUNNER_TEMP/infra" deps sync --root proposal > "$RUNNER_TEMP/changed"
+          base=$(git -C proposal merge-base HEAD "$BASE")
+          PATH="$RUNNER_TEMP/tools:$PATH" "$RUNNER_TEMP/infra" deps sync --root proposal --base "$base" > "$RUNNER_TEMP/changed"
           if [ -s "$RUNNER_TEMP/changed" ]; then
             printf 'changed=true\n' >> "$GITHUB_OUTPUT"
           fi
@@ -57,5 +61,5 @@ jobs:
             additions=$(jq --arg path "$path" --arg contents "$(base64 --wrap=0 "proposal/$path")" '. + [{path: $path, contents: $contents}]' <<< "$additions")
           done < "$RUNNER_TEMP/changed"
           jq -n --arg repository "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg head "$HEAD" --argjson additions "$additions" \
-            '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }", variables: {input: {branch: {repositoryNameWithOwner: $repository, branchName: $branch}, expectedHeadOid: $head, message: {headline: "Write the pinned dependencies into their consumers"}, fileChanges: {additions: $additions}}}}' \
+            '{query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }", variables: {input: {branch: {repositoryNameWithOwner: $repository, branchName: $branch}, expectedHeadOid: $head, message: {headline: "Write the proposed versions into what follows from them"}, fileChanges: {additions: $additions}}}}' \
             | gh api graphql --input -

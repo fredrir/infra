@@ -188,7 +188,7 @@
   },
   "automerge": false,
   "dependencyDashboard": true,
-  "prConcurrentLimit": 3,
+  "prConcurrentLimit": 0,
   "rangeStrategy": "pin",
   "packageRules": [
     {
@@ -227,12 +227,6 @@
         "docker.io/library/nginx"
       ],
       "allowedVersions": "/^1\\.[0-9]*[02468]\\.[0-9]+-alpine-slim$/"
-    },
-    {
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "dependencyDashboardApproval": true
     },
     {
       "matchDatasources": [

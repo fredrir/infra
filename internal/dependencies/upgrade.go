@@ -22,7 +22,6 @@ const upgradeConcurrency = 8
 
 type UpgradeOptions struct {
 	Options
-	Client *http.Client
 	Only   []string
 	Major  bool
 	DryRun bool
@@ -32,64 +31,36 @@ type Change struct {
 	Dependency string
 	From       string
 	To         string
-	Available  string
-	Reason     string
 }
 
 func (c Change) String() string {
-	switch {
-	case c.Available != "":
-		return fmt.Sprintf("%s %s held, %s available: %s", c.Dependency, c.From, c.Available, c.Reason)
-	case c.From != c.To:
+	if c.From != c.To {
 		return fmt.Sprintf("%s %s -> %s", c.Dependency, c.From, c.To)
 	}
 	return fmt.Sprintf("%s %s refreshed", c.Dependency, c.From)
 }
 
-func Upgrade(ctx context.Context, root string, options UpgradeOptions) ([]Change, error) {
-	data, err := os.ReadFile(filepath.Join(root, File))
-	if err != nil {
-		return nil, err
-	}
-	catalog, err := Parse(data)
-	if err != nil {
-		return nil, err
-	}
+type target struct {
+	section, id string
+	fields      map[string]string
+	change      *Change
+	err         error
+}
+
+// lookUp asks upstream about every target at once and returns the catalog
+// with the answers written in, or nil when nothing moved.
+func lookUp(client *http.Client, data []byte, targets []*target, visit func(*upstream, *target)) ([]byte, []Change, error) {
 	directory, err := os.MkdirTemp("", "infra-upgrade-")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer os.RemoveAll(directory)
-	from := &upstream{client: options.Client, directory: directory, calls: map[string]*call{}}
-
-	type target struct {
-		section, id string
-		forced      bool
-		fields      map[string]string
-		changes     []Change
-		err         error
-	}
-	var targets []*target
-	unknown := slices.Clone(options.Only)
-	for _, section := range sections {
-		for _, id := range slices.Sorted(maps.Keys(catalog[section])) {
-			name := section + "." + id
-			forced := slices.Contains(options.Only, name)
-			if len(options.Only) > 0 && !forced && !slices.Contains(options.Only, section) {
-				continue
-			}
-			targets = append(targets, &target{section: section, id: id, forced: forced})
-			unknown = slices.DeleteFunc(unknown, func(selected string) bool { return selected == name || selected == section })
-		}
-	}
-	if len(unknown) > 0 {
-		return nil, fmt.Errorf("%s has no %s", File, strings.Join(unknown, ", "))
-	}
+	from := &upstream{client: client, directory: directory, calls: map[string]*call{}}
 	var group errgroup.Group
 	group.SetLimit(upgradeConcurrency)
 	for _, target := range targets {
 		group.Go(func() error {
-			target.fields, target.changes, target.err = from.upgrade(ctx, root, target.section, target.id, catalog[target.section][target.id], target.forced, options.Major)
+			visit(from, target)
 			return nil
 		})
 	}
@@ -103,31 +74,112 @@ func Upgrade(ctx context.Context, root string, options UpgradeOptions) ([]Change
 			problems = append(problems, fmt.Errorf("%s.%s: %w", target.section, target.id, target.err))
 			continue
 		}
-		changes = append(changes, target.changes...)
+		if target.change != nil {
+			changes = append(changes, *target.change)
+		}
 		for field, value := range target.fields {
 			values[[3]string{target.section, target.id, field}] = value
 		}
 	}
 	if len(values) == 0 {
-		return changes, errors.Join(problems...)
+		return nil, changes, errors.Join(problems...)
 	}
 	updated, err := rewrite(data, values)
-	if err != nil {
-		return nil, errors.Join(append(problems, err)...)
-	}
-	files, _, stale, err := plan(root, updated)
-	if err != nil {
-		return nil, errors.Join(append(problems, fmt.Errorf("the upgraded %s is rejected: %w", File, err))...)
-	}
-	if !options.DryRun {
-		if _, err := files.commit(ctx, stale, options.Options); err != nil {
-			problems = append(problems, err)
-		}
-	}
-	return changes, errors.Join(problems...)
+	return updated, changes, errors.Join(append(problems, err)...)
 }
 
-func (u *upstream) upgrade(ctx context.Context, root, section, id string, entry Entry, forced, major bool) (map[string]string, []Change, error) {
+func Upgrade(ctx context.Context, root string, options UpgradeOptions) ([]Change, error) {
+	data, err := os.ReadFile(filepath.Join(root, File))
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	var targets []*target
+	unknown := slices.Clone(options.Only)
+	for _, section := range sections {
+		for _, id := range slices.Sorted(maps.Keys(catalog[section])) {
+			name := section + "." + id
+			if len(options.Only) > 0 && !slices.Contains(options.Only, name) && !slices.Contains(options.Only, section) {
+				continue
+			}
+			targets = append(targets, &target{section: section, id: id})
+			unknown = slices.DeleteFunc(unknown, func(selected string) bool { return selected == name || selected == section })
+		}
+	}
+	if len(unknown) > 0 {
+		return nil, fmt.Errorf("%s has no %s", File, strings.Join(unknown, ", "))
+	}
+	updated, changes, failure := lookUp(options.Client, data, targets, func(from *upstream, target *target) {
+		target.fields, target.change, target.err = from.upgrade(ctx, target.section, target.id, catalog[target.section][target.id], false, options.Major)
+	})
+	if updated == nil {
+		return changes, failure
+	}
+	files, _, todo, err := plan(root, updated)
+	if err != nil {
+		return nil, errors.Join(failure, fmt.Errorf("the upgraded %s is rejected: %w", File, err))
+	}
+	if !options.DryRun {
+		if _, err := files.commit(ctx, todo, options.Options); err != nil {
+			failure = errors.Join(failure, err)
+		}
+	}
+	return changes, failure
+}
+
+// resolve looks up the checksums, digests and revisions of the entries that
+// were edited since an earlier catalog, so that a version typed by hand
+// brings the values that depend on it along. It returns nil when nothing
+// was edited.
+func resolve(ctx context.Context, root string, options Options) ([]byte, error) {
+	if options.Previous == nil || options.Client == nil {
+		return nil, nil
+	}
+	data, err := os.ReadFile(filepath.Join(root, File))
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	var before map[string]map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(options.Previous, &before); err != nil {
+		return nil, fmt.Errorf("the earlier %s: %w", File, err)
+	}
+	var targets []*target
+	for _, section := range sections {
+		for _, id := range slices.Sorted(maps.Keys(catalog[section])) {
+			earlier, known := before[section][id]
+			edited := !known
+			for name, value := range catalog[section][id].Fields {
+				var was string
+				json.Unmarshal(earlier[name], &was)
+				edited = edited || !opaque(value) && value != was
+			}
+			if edited {
+				targets = append(targets, &target{section: section, id: id})
+			}
+		}
+	}
+	updated, changes, err := lookUp(options.Client, data, targets, func(from *upstream, target *target) {
+		target.fields, target.change, target.err = from.upgrade(ctx, target.section, target.id, catalog[target.section][target.id], true, false)
+	})
+	if options.Resolved != nil {
+		for _, change := range changes {
+			options.Resolved(change)
+		}
+	}
+	return updated, err
+}
+
+// upgrade returns the fields of an entry that upstream answers differently.
+// A pinned entry keeps its version and has only the values that follow from
+// it looked up.
+func (u *upstream) upgrade(ctx context.Context, section, id string, entry Entry, pinned, major bool) (map[string]string, *Change, error) {
 	sources, err := entry.upstreams(section, id)
 	if err != nil {
 		return nil, nil, err
@@ -140,16 +192,16 @@ func (u *upstream) upgrade(ctx context.Context, root, section, id string, entry 
 		}
 		locator, err := e.render(from.locator, "")
 		selector, selectorErr := e.render(from.selector, except)
-		return source{from.kind, locator, selector}, errors.Join(err, selectorErr)
+		member, memberErr := e.render(from.member, "")
+		return source{from.kind, locator, selector, member}, errors.Join(err, selectorErr, memberErr)
 	}
 	change := Change{Dependency: section + "." + id}
 	change.From, _ = entry.Value("version")
 	next := entry.with(nil)
-	var held []Change
-	moved := false
+	moved := pinned
 	fields := slices.Sorted(maps.Keys(sources))
 	for _, field := range fields {
-		if !entry.versioned(field, sources[field]) {
+		if pinned || !entry.versioned(field, sources[field]) {
 			continue
 		}
 		from, err := resolve(next, field)
@@ -160,20 +212,9 @@ func (u *upstream) upgrade(ctx context.Context, root, section, id string, entry 
 		if err != nil {
 			return nil, nil, err
 		}
-		newest := latest(candidates, entry.Fields[field], entry.Allow, major)
-		if newest == entry.Fields[field] {
-			continue
+		if newest := latest(candidates, entry.Fields[field], entry.Allow, major); newest != entry.Fields[field] {
+			next, moved = next.with(map[string]string{field: newest}), true
 		}
-		proposed := next.with(map[string]string{field: newest})
-		reason := entry.Hold
-		if forced || reason == "" {
-			reason = proposed.unmet(root)
-		}
-		if reason != "" {
-			held = append(held, Change{Dependency: change.Dependency, From: change.From, Available: newest, Reason: reason})
-			continue
-		}
-		next, moved = proposed, true
 	}
 	for _, field := range fields {
 		if entry.versioned(field, sources[field]) {
@@ -204,7 +245,7 @@ func (u *upstream) upgrade(ctx context.Context, root, section, id string, entry 
 	}
 	changed := map[string]string{}
 	for _, field := range slices.Sorted(maps.Keys(entry.Fields)) {
-		if _, sourced := sources[field]; moved && !sourced && opaque(entry.Fields[field]) {
+		if _, sourced := sources[field]; moved && !pinned && !sourced && opaque(entry.Fields[field]) {
 			return nil, nil, fmt.Errorf("no source for %s", field)
 		}
 		if next.Fields[field] != entry.Fields[field] {
@@ -212,10 +253,10 @@ func (u *upstream) upgrade(ctx context.Context, root, section, id string, entry 
 		}
 	}
 	if len(changed) == 0 {
-		return nil, held, nil
+		return nil, nil, nil
 	}
 	change.To, _ = next.Value("version")
-	return changed, append([]Change{change}, held...), nil
+	return changed, &change, nil
 }
 
 func latest(candidates []string, current, allow string, major bool) string {
@@ -242,18 +283,6 @@ func order(left, right string) int {
 		}
 	}
 	return cmp.Compare(len(a), len(b))
-}
-
-func (e Entry) unmet(root string) string {
-	for _, path := range slices.Sorted(maps.Keys(e.Expects)) {
-		content, _ := os.ReadFile(filepath.Join(root, path))
-		for _, template := range e.Expects[path] {
-			if expected, err := e.pin(template); err != nil || !bytes.Contains(content, []byte(expected.rendered)) {
-				return fmt.Sprintf("%s has no %q", path, cmp.Or(expected.rendered, template))
-			}
-		}
-	}
-	return ""
 }
 
 func rewrite(data []byte, values map[[3]string]string) ([]byte, error) {
