@@ -39,7 +39,7 @@ spec:
   values:
     fullnameOverride: valkey
     image:
-      tag: 8.1.13-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
+      tag: 9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     podSecurityContext:
       runAsNonRoot: true
       fsGroup: 1000
