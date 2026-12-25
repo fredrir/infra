@@ -759,8 +759,8 @@
     },
     "ubuntu-jammy": {
       "name": "public.ecr.aws/docker/library/ubuntu",
-      "version": "22.04",
-      "digest": "sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f",
+      "version": "22.10",
+      "digest": "sha256:e322f4808315c387868a9135beeb11435b5b83130a8599fd7d0014452c34f489",
       "allow": "22\\.04",
       "pins": {
         "internal/packages/pipeline.go": [
