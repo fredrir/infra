@@ -2,7 +2,10 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "images",
-    srcs = ["plan.go"],
+    srcs = [
+        "pin.go",
+        "plan.go",
+    ],
     importpath = "github.com/fredrir/infra/internal/images",
     visibility = ["//:__subpackages__"],
     deps = ["@in_yaml_go_yaml_v3//:yaml"],
@@ -10,6 +13,9 @@ go_library(
 
 go_test(
     name = "images_test",
-    srcs = ["plan_test.go"],
+    srcs = [
+        "pin_test.go",
+        "plan_test.go",
+    ],
     deps = [":images"],
 )

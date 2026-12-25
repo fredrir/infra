@@ -42,3 +42,32 @@ jobs:
     uses: ./.github/workflows/images.yml
     with:
       cli-artifact: ${{ needs.cli.outputs.artifact }}
+  # Writes the digests of the images built above into the files that name them
+  # and pushes that to main, which starts this workflow again. A run that finds
+  # every reference in place makes no commit, so the rounds end there.
+  pin:
+    needs: [cli, images]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.repository == 'fredrir/infra' && needs.cli.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The next push pins what this one missed, so a registry error here leaves the run green.
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-cli
+        with:
+          artifact: ${{ needs.cli.outputs.artifact }}
+      - uses: octo-sts/action@fe23f0a967928f8663833226426540d43551608f
+        id: token
+        with:
+          scope: fredrir/infra
+          identity: pin-images
+      - name: Pin images
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: infra ci pin-images --push
