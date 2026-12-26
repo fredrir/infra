@@ -121,7 +121,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: backup
-              image: ghcr.io/fredrir/platform-backup-tools@sha256:6615e5c6ebf7c2a8f4891d4f3b5556f4bf3564ea39caff65ec275c5afc6ca9ab
+              image: ghcr.io/fredrir/platform-backup-tools@sha256:7ddc9624d24b8d30de501e1609bf48e4bd01517f1b92c52999e722e330243552
               imagePullPolicy: IfNotPresent
               args:
                 - platform
