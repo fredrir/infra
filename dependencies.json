@@ -708,9 +708,9 @@
       "digest": "sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b"
     },
     "prometheus": {
-      "name": "docker.io/prom/prometheus",
+      "name": "quay.io/prometheus/prometheus",
       "version": "v3.17.0",
-      "digest": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
+      "digest": "sha256:6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438",
       "pins": {
         "platform/components/observability/monitoring.yaml": [
           "tag: {version}\n          sha: {hex}"

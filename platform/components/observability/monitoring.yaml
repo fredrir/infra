@@ -125,7 +125,7 @@ spec:
       prometheusSpec:
         image:
           tag: v3.17.0
-          sha: a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+          sha: 6f3b8b7ead4fb2d146b89503b5d244ee51dfa58316badee0fabbbca78c141438
         retention: 15d
         retentionSize: 18GB
         resources:
