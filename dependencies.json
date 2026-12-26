@@ -824,7 +824,7 @@
     },
     "kube-prometheus-stack": {
       "repository": "https://prometheus-community.github.io/helm-charts",
-      "version": "90.2.0"
+      "version": "96.10.0"
     },
     "loki": {
       "repository": "https://grafana-community.github.io/helm-charts",
