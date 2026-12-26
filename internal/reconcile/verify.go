@@ -73,8 +73,8 @@ type resource struct {
 		LastAppliedRevision    string
 		LastHandledReconcileAt string
 		Conditions             []struct {
-			Type, Status, Message string
-			ObservedGeneration    int64
+			Type, Status, Reason, Message string
+			ObservedGeneration            int64
 		}
 	}
 }
@@ -82,16 +82,33 @@ type resource struct {
 const (
 	settleWindow   = 20 * time.Minute
 	settleInterval = 10 * time.Second
+	stallGrace     = 2 * time.Minute
 )
 
 type progressing struct{ error }
 
 func (p progressing) Unwrap() error { return p.error }
 
+// stalled is a failure the controllers have already reported for the current
+// generation. Flux repeats the attempt every minute and shows the object as
+// reconciling in between, so without this a crash-looping pod looked like
+// progress for the whole wait.
+type stalled struct{ error }
+
+func (s stalled) Unwrap() error { return s.error }
+
+var failedReasons = []string{"BuildFailed", "HealthCheckFailed", "ReconciliationFailed"}
+
 func ready(item resource) error {
 	name := item.Metadata.Namespace + "/" + item.Metadata.Name
 	if item.Spec.Suspend {
 		return nil
+	}
+	for _, condition := range item.Status.Conditions {
+		failed := condition.Type == "Stalled" && condition.Status == "True" || condition.Type == "Ready" && condition.Status == "False" && slices.Contains(failedReasons, condition.Reason)
+		if failed && condition.ObservedGeneration == item.Metadata.Generation {
+			return stalled{fmt.Errorf("%s: %s", name, condition.Message)}
+		}
 	}
 	for _, condition := range item.Status.Conditions {
 		if condition.Type == "Stalled" && condition.Status == "True" {
@@ -238,9 +255,11 @@ func (c *Commands) verifyKubernetes(ctx context.Context, revision, token string)
 			}
 			continue
 		}
-		problems = append(problems, ready(item))
+		// Until the request is handled, the conditions describe the previous attempt.
 		if token != "" && item.Status.LastHandledReconcileAt != token {
 			problems = append(problems, fmt.Errorf("%s has not reconciled its requested configuration", item.Metadata.Name))
+		} else {
+			problems = append(problems, ready(item))
 		}
 		if item.Spec.SourceRef.Kind == "GitRepository" && item.Spec.SourceRef.Name == "flux-system" {
 			if !strings.HasSuffix(item.Status.LastAppliedRevision, ":"+revision) {
@@ -272,9 +291,10 @@ func (c *Commands) verifyHelm(ctx context.Context, token, host string) error {
 			}
 			continue
 		}
-		problems = append(problems, ready(item))
 		if token != "" && item.Status.LastHandledReconcileAt != token {
 			problems = append(problems, fmt.Errorf("%s has not reconciled drift", item.Metadata.Name))
+		} else {
+			problems = append(problems, ready(item))
 		}
 		if rootURL := item.Spec.Values.Grafana.INI.Server.RootURL; monitoring && host != "" && rootURL != "https://"+host {
 			problems = append(problems, kubernetesDifference("HelmRelease %s serves Grafana at %q, want %q", name, rootURL, "https://"+host))
@@ -476,7 +496,7 @@ func (c *Commands) compareTofu(ctx context.Context, log io.Writer) error {
 }
 
 func (c *Commands) VerifyLive(ctx context.Context, plan Plan) error {
-	return c.verifyParts(ctx, plan, (*Commands).verifyRenderedCluster, (*Commands).VerifyHosts)
+	return c.verifyParts(ctx, plan, (*Commands).verifyRenderedCluster, (*Commands).compareRunnerHosts)
 }
 
 func (c *Commands) verifyRenderedCluster(ctx context.Context, plan Plan) error {
@@ -613,8 +633,9 @@ func (c *Commands) verifyOwner(item resource, plan Plan) error {
 	}
 	if token := c.kubernetes.requested["kustomizations.kustomize.toolkit.fluxcd.io/flux-system/"+name]; token != "" && item.Status.LastHandledReconcileAt != token {
 		problems = append(problems, fmt.Errorf("%s has not handled its requested reconciliation", name))
+	} else {
+		problems = append(problems, ready(item))
 	}
-	problems = append(problems, ready(item))
 	if item.Spec.SourceRef.Kind == "GitRepository" && !strings.HasSuffix(item.Status.LastAppliedRevision, ":"+plan.Revision) {
 		problems = append(problems, kubernetesDifference("Kustomization flux-system/%s has not applied %s", name, plan.Revision))
 	}
@@ -665,7 +686,7 @@ func settle(ctx context.Context, window, interval time.Duration, check func() er
 	defer cancel()
 	for {
 		err := check()
-		if !errors.As(err, new(progressing)) {
+		if !errors.As(err, new(progressing)) || errors.As(err, new(stalled)) {
 			return err
 		}
 		timer := time.NewTimer(interval)
@@ -678,8 +699,11 @@ func settle(ctx context.Context, window, interval time.Duration, check func() er
 	}
 }
 
+// poll repeats a check until it passes, the context ends, or a stall outlasts
+// stallGrace, which leaves room for a retry or two.
 func poll(ctx context.Context, check func() error) error {
 	var last error
+	var since time.Time
 	for {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("verification: %v: %w", last, err)
@@ -687,6 +711,14 @@ func poll(ctx context.Context, check func() error) error {
 		last = check()
 		if last == nil {
 			return nil
+		}
+		switch {
+		case !errors.As(last, new(stalled)):
+			since = time.Time{}
+		case since.IsZero():
+			since = time.Now()
+		case time.Since(since) >= stallGrace:
+			return fmt.Errorf("verification: %w", last)
 		}
 		timer := time.NewTimer(2 * time.Second)
 		select {

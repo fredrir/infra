@@ -28,7 +28,7 @@ A push in a project repository builds its images and asks [`deploy.yml`](../.git
 | --- | --- | --- |
 | `reconcile.yml` (Reconcile infrastructure) | Push to `main`, pull request | Calls `infra-cli.yml`, `check.yml`, on pull requests `reconcile-job.yml`, on pushes `images.yml` and then the `pin` job |
 | `infra-cli.yml` | Called | `go build ./cmd/infra`, uploaded as an artifact for the other jobs |
-| `check.yml` | Called | `check`: Bazel tests with the remote cache; `host-access`: Ansible through a real SSH hop and ProxyJump; `alerts`: promtool cases for the object store alerts |
+| `check.yml` | Called | `check`: Bazel tests with the remote cache; `alerts`: promtool cases for the object store alerts |
 | `reconcile-job.yml` (Plan infrastructure) | Called on pull requests | `infra ci validate` and `infra reconcile plan` in the environment `infrastructure-plan`; the plan lands in the job summary. A fork gets validation and no live plan |
 | `images.yml` | Called on pushes; Mondays 04:00 UTC; manual | Builds catalog images whose inputs changed, all of them on the schedule or a manual run |
 | `build-image.yml` | Called | Dagger build, smoke test, push, tag, deploy request, Trivy report |
@@ -45,7 +45,7 @@ A push in a project repository builds its images and asks [`deploy.yml`](../.git
 
 | Symptom | Look at |
 | --- | --- |
-| Red check on a commit or pull request | The Reconcile infrastructure run: `check` (Bazel test log), `host-access`, `alerts`, `reconcile / plan`, one `images` job per image |
+| Red check on a commit or pull request | The Reconcile infrastructure run: `check` (Bazel test log), `alerts`, `reconcile / plan`, one `images` job per image |
 | Pushed, nothing happened | `ssh root@fredrir-11 journalctl -u infra-reconcile-apply.service`; `jq . /var/lib/infra-apply/ledger.json` there; `infra reconcile status` |
 | Apply failed | The journal names the stage; full log in `s3://llunde-pyparser-bucket/reconciliation/production/runs/`; Gatus group `reconciliation` |
 | Applied, cluster unchanged | `git ls-remote origin production`; `flux get kustomizations -A`; `flux logs --level=error` |
@@ -82,6 +82,8 @@ A push in a project repository builds its images and asks [`deploy.yml`](../.git
 | Runs when | `main` has a new tip; an earlier attempt is due for retry; `requests/apply.json` is new; a repair names the current tip (once per revision per 6 hours); otherwise a readiness check every 24 hours |
 | Selection | The diff against the last applied revision decides which of OpenTofu, host playbooks and Kubernetes run; `--full` runs all |
 | Retries | Checkout, build, tools and credentials failures retry with a backoff up to 30 minutes; a failed apply waits for a new commit, a repair or a request |
+| Failed rollouts | A Kustomization, HelmRelease, Deployment or Job that its controller reports as failed for two minutes ends the wait; one that is still moving gets 20 minutes |
+| Hourly verification | Stops when `main` moves, so the apply gets the host lock |
 | Volatile hosts | `ansible/volatile.yml` runs after the rest; its failure is recorded as `volatile_failure` and does not fail the apply |
 
 ```sh
@@ -108,7 +110,7 @@ cd ansible && ansible-playbook reconciler.yml --limit fredrir-11
 | Plan locally | `infra reconcile plan --base BASE_SHA` |
 | Set a credential | `jq -Rs 'rtrimstr("\n")' < VALUE \| sops set --value-stdin ansible/roles/reconciler/files/credentials.sops.yaml '["apply"]["NAME"]'`, then the administrator command |
 | Rebuild the host | `tofu -chdir=tofu/reconciler apply`; enroll; `ansible-playbook reconciler.yml --tags host_key,ssh_identity`; put the recipient in `.sops.yaml` as `fredrir-11` and the public key in `ansible/files/reconciliation.pub`; `sops updatekeys -y` on the credentials file; the administrator command |
-| Stale lock after a killed run | The S3 lease expires after 10 minutes on its own |
+| Stale lock after a killed run | The S3 lease expires after 10 minutes on its own. The OpenTofu lock of a killed `tofu apply` stays: `tofu -chdir=tofu force-unlock ID`, with the ID from the journal |
 
 | Credential | Source |
 | --- | --- |

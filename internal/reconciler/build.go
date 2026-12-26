@@ -29,28 +29,28 @@ func goToolchain(source string) (string, error) {
 	return "go" + toolchain.Go, nil
 }
 
-func goEnvironment(work, cache, toolchain string) []string {
+// goEnvironment shares the caches of the infra-reconcile wrapper, which has
+// usually just built this same package with the same flags. A cache of its own
+// made every run compile the CLI a second time, about 30 seconds.
+func goEnvironment(cache, toolchain string) []string {
+	shared := filepath.Join(cache, "supervisor", "go")
 	return []string{
 		"GOTOOLCHAIN=" + toolchain,
-		"GOPROXY=" + moduleProxy(cache) + ",https://proxy.golang.org,direct",
-		"GOCACHE=" + filepath.Join(work, "go", "cache"),
-		"GOMODCACHE=" + filepath.Join(work, "go", "mod"),
-		"GOPATH=" + filepath.Join(work, "go", "path"),
+		"GOCACHE=" + filepath.Join(shared, "cache"),
+		"GOMODCACHE=" + filepath.Join(shared, "mod"),
+		"GOPATH=" + filepath.Join(shared, "path"),
 		"GOFLAGS=-mod=readonly -modcacherw",
 		"CGO_ENABLED=0",
 	}
 }
 
-func (e executor) buildEngine(ctx context.Context, work, cache, source, output string) (string, error) {
+func (e executor) buildEngine(ctx context.Context, cache, source, output string) (string, error) {
 	toolchain, err := goToolchain(source)
 	if err != nil {
 		return "", err
 	}
-	if _, err := e.run(ctx, source, goEnvironment(work, cache, toolchain), "go", "build", "-trimpath", "-o", output, "./cmd/infra"); err != nil {
+	if _, err := e.run(ctx, source, goEnvironment(cache, toolchain), "go", "build", "-trimpath", "-o", output, "./cmd/infra"); err != nil {
 		return "", fmt.Errorf("build engine with %s: %w", toolchain, err)
-	}
-	if err := mirrorModuleDownloads(filepath.Join(work, "go", "mod", "cache", "download"), cache); err != nil {
-		return "", fmt.Errorf("cache verified module downloads: %w", err)
 	}
 	return toolchain, nil
 }

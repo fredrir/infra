@@ -202,7 +202,7 @@ func TestRunnerVerificationReportsRunnerPlayDifferences(t *testing.T) {
 				}
 				return process.Result{}, fmt.Errorf("unexpected command %s", options.Name)
 			}}}
-			outcome := VerificationOutcome("", ScopeCloud, commands.VerifyHosts(context.Background(), Plan{Affected: All()}))
+			outcome := VerificationOutcome("", ScopeCloud, commands.compareRunnerHosts(context.Background(), Plan{Affected: All()}))
 			if !reflect.DeepEqual(outcome.Differences, append([]Difference{}, test.differences...)) || !reflect.DeepEqual(outcome.Errors, append([]string{}, test.errors...)) {
 				t.Fatalf("runner verification reported %+v, want differences %+v and errors %q", outcome, test.differences, test.errors)
 			}

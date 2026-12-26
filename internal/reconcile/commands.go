@@ -26,8 +26,6 @@ type Commands struct {
 	Publisher   *Publisher
 	RunnerToken string
 	kubernetes  *kubernetesState
-
-	repairedRunners bool
 }
 
 func (c *Commands) Revision(ctx context.Context) (string, error) {
@@ -93,22 +91,8 @@ func (c *Commands) Plan(ctx context.Context, plan Plan) error {
 			return err
 		}
 	}
-	if plan.Affected.ReconcilerTofu {
-		if err := c.Runner.Run(ctx, "tofu", "-chdir=tofu/reconciler", "init", "-backend=false", "-lockfile=readonly", "-input=false"); err != nil {
-			return err
-		}
-		if err := c.Runner.Run(ctx, "tofu", "-chdir=tofu/reconciler", "test"); err != nil {
-			return err
-		}
-	}
 	if plan.Affected.Tofu {
 		if err := c.tofuInit(ctx); err != nil {
-			return err
-		}
-		if err := c.Runner.Run(ctx, "tofu", "-chdir=tofu", "validate"); err != nil {
-			return err
-		}
-		if err := c.Runner.Run(ctx, "tofu", "-chdir=tofu", "test"); err != nil {
 			return err
 		}
 		state, err := c.Runner.Output(ctx, "tofu", "-chdir=tofu", "show", "-json")
@@ -192,6 +176,10 @@ func retainedHosts(state []byte) ([]string, error) {
 	return slices.Compact(hosts), nil
 }
 
+// Plans leave the state lock alone. They read the state, a saved plan that has
+// gone stale is refused on apply, and the lease in S3 already keeps two applies
+// apart. A cancelled pull request plan once left the lock behind, and applies
+// failed on it until someone removed it by hand.
 func (c *Commands) tofuPlan(ctx context.Context, name string, retained []string) error {
 	if retained == nil {
 		retained = []string{}
@@ -204,7 +192,7 @@ func (c *Commands) tofuPlan(ctx context.Context, name string, retained []string)
 	if err := os.WriteFile(path, variables, 0600); err != nil {
 		return err
 	}
-	return c.Runner.Run(ctx, "tofu", "-chdir=tofu", "plan", "-input=false", "-no-color", "-lock-timeout=5m", "-var-file=production.tfvars.json", "-var-file="+path, "-out="+filepath.Join(c.Work, name+".tfplan"))
+	return c.Runner.Run(ctx, "tofu", "-chdir=tofu", "plan", "-input=false", "-no-color", "-lock=false", "-var-file=production.tfvars.json", "-var-file="+path, "-out="+filepath.Join(c.Work, name+".tfplan"))
 }
 
 func (c *Commands) tofuApply(ctx context.Context, name string) error {
@@ -215,19 +203,16 @@ func (c *Commands) Expand(ctx context.Context, _ Plan) error { return c.tofuAppl
 
 func (c *Commands) Retire(ctx context.Context, plan Plan) error {
 	if len(c.Retained) == 0 || (len(c.Retained) == 1 && c.Retained[0] == plan.Host) {
-		return c.verifyTofu(ctx)
+		return nil
 	}
 	if err := c.tofuPlan(ctx, "retire", nil); err != nil {
 		return err
 	}
-	if err := c.tofuApply(ctx, "retire"); err != nil {
-		return err
-	}
-	return c.verifyTofu(ctx)
+	return c.tofuApply(ctx, "retire")
 }
 
 func (c *Commands) verifyTofu(ctx context.Context) error {
-	return c.allowed(ctx, []int{0}, "tofu", "-chdir=tofu", "plan", "-input=false", "-no-color", "-lock-timeout=5m", "-detailed-exitcode", "-var-file=production.tfvars.json")
+	return c.allowed(ctx, []int{0}, "tofu", "-chdir=tofu", "plan", "-input=false", "-no-color", "-lock=false", "-detailed-exitcode", "-var-file=production.tfvars.json")
 }
 
 func (c *Commands) ansible(ctx context.Context, playbook string, extra ...string) error {

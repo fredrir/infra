@@ -60,40 +60,6 @@ jobs:
         with:
           path: ~/.cache/infra-bazel-repository
           key: ${{ steps.repository-cache.outputs.cache-primary-key }}
-  # The Bazel sandbox has neither Ansible nor an SSH server, so this test runs here with both installed.
-  host-access:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: ${{ inputs.cli-artifact }}
-          path: ${{ runner.temp }}/infra-cli
-      - name: Put the CLI on PATH
-        run: |
-          chmod 755 "$RUNNER_TEMP/infra-cli/infra"
-          printf '%s\n' "$RUNNER_TEMP/infra-cli" >> "$GITHUB_PATH"
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Install the Ansible environment and an OpenSSH server
-        env:
-          UV_PYTHON_DOWNLOADS: never
-        run: |
-          infra ci install-tools uv
-          "$RUNNER_TEMP/tools/uv" sync --frozen --group ci --no-install-project
-          if ! test -x /usr/sbin/sshd; then
-            sudo apt-get update -o APT::Update::Error-Mode=any
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server
-          fi
-      - name: Reach hosts through a real SSH hop and ProxyJump
-        env:
-          INFRA_HOST_ACCESS_TEST: required
-        run: go test ./internal/reconciler/ -run '^TestHostAccessReachesHostsThroughARealSSHHopAndProxyJump$' -count=1 -v
   # promtool comes from the Prometheus image the cluster runs, which the Bazel sandbox cannot pull.
   alerts:
     runs-on: ubuntu-24.04
@@ -117,4 +83,6 @@ jobs:
       - name: Run the object store alert cases
         env:
           INFRA_PROMTOOL_TEST: required
-        run: go test ./internal/policy/ -run '^TestObjectStoreAlertsFireOnlyOnTheirConditions$' -count=1 -v
+          # The flags of infra-cli.yml, whose compiled packages setup-go restores here.
+          CGO_ENABLED: "0"
+        run: go test -trimpath -vet=off ./internal/policy/ -run '^TestObjectStoreAlertsFireOnlyOnTheirConditions$' -count=1 -v

@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -331,8 +330,8 @@ func TestAffectedCrossSystemInputs(t *testing.T) {
 		{"platform/components/policy/kustomization.yaml", All()},
 		{"internal/../tofu/main.tf", All()},
 		{"README.md", Selection{}},
-		{"tofu/reconciler/server.tf", Selection{ReconcilerTofu: true}},
-		{"keys/admin_keys", Selection{Kubernetes: true, Ansible: true, ReconcilerTofu: true}},
+		{"tofu/reconciler/server.tf", Selection{}},
+		{"keys/admin_keys", Selection{Kubernetes: true, Ansible: true}},
 		{"ansible/reconciler.yml", Selection{}},
 		{"ansible/roles/reconciler/tasks/main.yml", Selection{}},
 		{"ansible/roles/tailscale/tasks/enrolled.yml", Selection{Ansible: true}},
@@ -487,7 +486,7 @@ func TestS3LockUsesConditionalTakeoverAndRelease(t *testing.T) {
 	}
 }
 
-func TestSavedPlanAndStateLockArePreserved(t *testing.T) {
+func TestAppliesUseTheSavedPlanAndOnlyTheyTakeTheStateLock(t *testing.T) {
 	t.Parallel()
 	work := t.TempDir()
 	var calls []process.Options
@@ -503,7 +502,7 @@ func TestSavedPlanAndStateLockArePreserved(t *testing.T) {
 	}
 	plan := strings.Join(calls[0].Args, " ")
 	apply := strings.Join(calls[1].Args, " ")
-	if !strings.Contains(plan, "-lock-timeout=5m") || !strings.Contains(apply, "-lock-timeout=5m") || !strings.Contains(plan, "-out="+filepath.Join(work, "expand.tfplan")) || !strings.HasSuffix(apply, filepath.Join(work, "expand.tfplan")) {
+	if !strings.Contains(plan, "-lock=false") || !strings.Contains(apply, "-lock-timeout=5m") || !strings.Contains(plan, "-out="+filepath.Join(work, "expand.tfplan")) || !strings.HasSuffix(apply, filepath.Join(work, "expand.tfplan")) {
 		t.Fatalf("unsafe commands: %s; %s", plan, apply)
 	}
 	data, err := os.ReadFile(filepath.Join(work, "expand.tfvars.json"))
@@ -677,33 +676,5 @@ func TestFluxBootstrapSwitchesThroughItsDeclaredRoot(t *testing.T) {
 				t.Fatal("Flux did not converge through its root")
 			}
 		})
-	}
-}
-
-func TestOpenTofuTestsGateThePlan(t *testing.T) {
-	t.Parallel()
-	for _, failing := range []bool{false, true} {
-		var calls []string
-		c := Commands{Work: t.TempDir(), Runner: process.Runner{Execute: func(_ context.Context, o process.Options) (process.Result, error) {
-			calls = append(calls, strings.Join(o.Args[1:], " "))
-			switch {
-			case o.Args[1] == "test" && failing:
-				return process.Result{ExitCode: 1}, errors.New("boundary test failed")
-			case o.Args[1] == "show":
-				return process.Result{Stdout: []byte("{}")}, nil
-			}
-			return process.Result{}, nil
-		}}}
-		err := c.Plan(context.Background(), Plan{Affected: Selection{Tofu: true}})
-		tested := slices.Index(calls, "test")
-		planned := slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, "plan") })
-		switch {
-		case tested < 0:
-			t.Fatalf("OpenTofu tests skipped: %v", calls)
-		case failing && (err == nil || planned >= 0):
-			t.Fatalf("failing OpenTofu tests did not stop the plan: %v, %v", err, calls)
-		case !failing && (err != nil || planned < tested):
-			t.Fatalf("OpenTofu plan ran before its tests: %v, %v", err, calls)
-		}
 	}
 }

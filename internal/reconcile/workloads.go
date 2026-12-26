@@ -25,13 +25,13 @@ func workloadReady(expected, actual resource) error {
 		if expected.Spec.Completions != nil {
 			completions = *expected.Spec.Completions
 		}
-		if actual.Spec.Suspend || actual.Status.Succeeded < completions {
-			return fmt.Errorf("%s job has not completed", name)
-		}
 		for _, condition := range actual.Status.Conditions {
 			if condition.Type == "Failed" && condition.Status == "True" {
-				return fmt.Errorf("%s job failed", name)
+				return stalled{fmt.Errorf("%s job failed", name)}
 			}
+		}
+		if actual.Spec.Suspend || actual.Status.Succeeded < completions {
+			return fmt.Errorf("%s job has not completed", name)
 		}
 		for _, condition := range actual.Status.Conditions {
 			if condition.Type == "Complete" && condition.Status == "True" {
@@ -56,6 +56,11 @@ func workloadReady(expected, actual resource) error {
 	switch expected.Kind {
 	case "Deployment":
 		if actual.Spec.Paused || actual.Status.UpdatedReplicas != count || actual.Status.AvailableReplicas != count || actual.Status.Replicas != count {
+			for _, condition := range actual.Status.Conditions {
+				if condition.Type == "Progressing" && condition.Status == "False" {
+					return stalled{fmt.Errorf("%s deployment rollout failed: %s", name, condition.Message)}
+				}
+			}
 			return fmt.Errorf("%s deployment rollout is incomplete", name)
 		}
 	case "StatefulSet":

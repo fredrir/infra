@@ -54,8 +54,8 @@ func (c *Commands) recordPlaybooks(ctx context.Context, playbooks []string, args
 	}
 	group.Wait()
 	if c.Runner.Stdout != nil {
-		for _, log := range logs[1:] {
-			_, _ = c.Runner.Stdout.Write(log.Bytes())
+		for index := 1; index < len(logs); index++ {
+			_, _ = c.Runner.Stdout.Write(logs[index].Bytes())
 		}
 	}
 	return runs

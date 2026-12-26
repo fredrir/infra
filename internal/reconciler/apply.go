@@ -181,7 +181,7 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 		return transient("state", err)
 	}
 	engine := filepath.Join(work, "infra")
-	toolchain, err := commands.buildEngine(ctx, work, a.Config.Cache, source, engine)
+	toolchain, err := commands.buildEngine(ctx, a.Config.Cache, source, engine)
 	if err != nil {
 		return transient("build", err)
 	}
@@ -232,7 +232,7 @@ func (a Applier) reconcile(ctx context.Context, credentials Credentials, decisio
 	environment = append(append(append(credentials.engineEnvironment(a.Config.Site, kubeconfig, token), environment...), current.secretEnvironment()...), "PUBLISHER_APP_PRIVATE_KEY_FILE="+key, "INFRA_RECONCILE_TAILNET=true", "TF_PLUGIN_CACHE_DIR="+plugins)
 	// The infra_binary role builds the CLI for hosts from this checkout; with
 	// the engine's Go environment it reuses the packages just compiled.
-	environment = append(environment, goEnvironment(work, a.Config.Cache, toolchain)...)
+	environment = append(environment, goEnvironment(a.Config.Cache, toolchain)...)
 	result, applyErr := commands.run(ctx, source, environment, engine, arguments...)
 	if data, err := os.ReadFile(status); err == nil && json.Valid(data) {
 		run.Status = data

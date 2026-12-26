@@ -65,6 +65,7 @@ func TestHostScopeExecutesAndVerifiesMatchingPlaybooks(t *testing.T) {
 	fleet := testRunnerFleet()
 	root := writeRunnerFleet(t, fleet)
 	full := []string{"external.yml", "reconcile.yml", "verify-runners.yml", "verify.yml", "volatile.yml"}
+	converged := []string{"external.yml", "reconcile.yml", "verify.yml", "volatile.yml"}
 	for _, test := range []struct {
 		name      string
 		scope     string
@@ -74,11 +75,11 @@ func TestHostScopeExecutesAndVerifiesMatchingPlaybooks(t *testing.T) {
 		planned   []string
 		runners   bool
 	}{
-		{name: HostScopeFull, scope: HostScopeFull, want: full, planned: full, runners: true},
+		{name: HostScopeFull, scope: HostScopeFull, want: converged, planned: full, runners: true},
 		{name: "cluster role", scope: HostScopeFull, playbooks: []string{"k3s.yml", "volatile.yml"}, want: []string{"facts.yml k3s.yml", "verify.yml", "volatile.yml"}, planned: full, runners: true},
-		{name: "runner role in full scope", scope: HostScopeFull, playbooks: []string{"k3s.yml", "build-runners.yml"}, want: []string{"facts.yml k3s.yml build-runners.yml", "verify-runners.yml", "verify.yml"}, planned: full, runners: true},
+		{name: "runner role in full scope", scope: HostScopeFull, playbooks: []string{"k3s.yml", "build-runners.yml"}, want: []string{"facts.yml k3s.yml build-runners.yml", "verify.yml"}, planned: full, runners: true},
 		{name: "monitor and volatile playbooks", scope: HostScopeFull, playbooks: []string{"external.yml", "volatile.yml"}, want: []string{"external.yml", "verify.yml", "volatile.yml"}, planned: full, runners: true},
-		{name: HostScopeRunners, scope: HostScopeRunners, want: []string{"build-runners.yml", "verify-runners.yml"}, planned: []string{"build-runners.yml", "verify-runners.yml"}, runners: true},
+		{name: HostScopeRunners, scope: HostScopeRunners, want: []string{"build-runners.yml"}, planned: []string{"build-runners.yml", "verify-runners.yml"}, runners: true},
 		{name: HostScopeMonitor, scope: HostScopeMonitor, want: []string{"external.yml --tags=gatus", "verify.yml --limit=external"}, planned: []string{"external.yml --tags=gatus", "verify.yml --limit=external"}},
 		{name: HostScopeNone, scope: HostScopeNone},
 	} {
@@ -109,19 +110,20 @@ func TestHostScopeExecutesAndVerifiesMatchingPlaybooks(t *testing.T) {
 			if err := commands.PlanHosts(ctx, plan); err != nil {
 				t.Fatal(err)
 			}
-			var syntax, listed []string
+			var listed []string
 			for _, call := range calls {
-				syntax = append(syntax, strings.Replace(call, " --syntax-check", "", 1))
 				listed = append(listed, strings.Replace(call, " --list-tasks", "", 1))
 			}
-			syntax = slices.DeleteFunc(syntax, func(call string) bool { return strings.Contains(call, "--list-tasks") })
-			listed = slices.DeleteFunc(listed, func(call string) bool { return strings.Contains(call, "--syntax-check") })
-			slices.Sort(syntax)
 			slices.Sort(listed)
-			if !slices.Equal(syntax, test.planned) || !slices.Equal(listed, test.planned) {
-				t.Fatalf("plan checked %v", calls)
+			if !slices.Equal(listed, test.planned) || slices.ContainsFunc(calls, func(call string) bool { return !strings.Contains(call, "--list-tasks") }) {
+				t.Fatalf("plan listed %v", calls)
 			}
 			calls = nil
+			applying := commands
+			applying.RequireMain = true
+			if err := applying.PlanHosts(ctx, plan); err != nil || len(calls) != 0 {
+				t.Fatalf("an apply listed the playbooks it is about to run: %v, %v", calls, err)
+			}
 			for _, operation := range []func(context.Context, Plan) error{commands.Hosts, commands.Monitor, commands.VerifyHosts, commands.Volatile} {
 				if err := operation(ctx, plan); err != nil {
 					t.Fatal(err)
@@ -155,7 +157,7 @@ func TestHostVerificationReportsEveryFailure(t *testing.T) {
 		}
 		return process.Result{}, failure
 	}}}
-	err := commands.VerifyHosts(context.Background(), Plan{Affected: All()})
+	err := commands.compareRunnerHosts(context.Background(), Plan{Affected: All()})
 	if want := []string{"verify.yml was not compared: verification failed", "verify-runners.yml was not compared: verification failed"}; !errors.Is(err, failure) || !reflect.DeepEqual(VerificationOutcome("", ScopeCloud, err).Errors, want) || int(queried.Load()) != len(fleet.Repositories) {
 		t.Fatalf("host verification hid a failing part: fleet queries=%d, error=%v", queried.Load(), err)
 	}

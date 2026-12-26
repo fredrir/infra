@@ -145,30 +145,6 @@ const providerLock = `provider "registry.opentofu.org/hashicorp/aws" {
 }
 `
 
-var moduleDownloads = map[string]bool{
-	"golang.org/toolchain/@v/v0.0.1-go1.27.1.linux-amd64.zip":     true,
-	"golang.org/toolchain/@v/v0.0.1-go1.27.1.linux-amd64.ziphash": false,
-	"golang.org/toolchain/@v/v0.0.1-go1.27.1.linux-amd64.lock":    false,
-	"github.com/spf13/cobra/@v/list":                              true,
-	"github.com/spf13/cobra/@v/v1.10.2.info":                      true,
-	"github.com/spf13/cobra/@v/v1.10.2.mod":                       true,
-	"github.com/spf13/cobra/@v/v1.10.2.zip":                       true,
-	"github.com/spf13/cobra/@v/v1.10.2.zip123.tmp":                false,
-	"sumdb/sum.golang.org/latest":                                 false,
-}
-
-func downloadModules(t *testing.T, directory string) {
-	t.Helper()
-	for path := range moduleDownloads {
-		if err := os.MkdirAll(filepath.Join(directory, filepath.Dir(path)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(directory, path), []byte(path), 0o444); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func cachedFiles(t *testing.T, directory string) []string {
 	t.Helper()
 	var files []string
@@ -312,13 +288,11 @@ func newHarnessAt(t *testing.T, origin, revision string, credentials map[string]
 		case "uv":
 			return process.Result{}, nil
 		case "go":
-			run := runDirectory(t, config.State, options.Env)
-			for _, variable := range []string{"GOTOOLCHAIN=go1.27.1", "GOFLAGS=-mod=readonly -modcacherw", "GOMODCACHE=" + filepath.Join(run, "go", "mod"), "GOCACHE=" + filepath.Join(run, "go", "cache"), "GOPROXY=file://" + filepath.Join(config.Cache, "go") + ",https://proxy.golang.org,direct"} {
+			for _, variable := range []string{"GOTOOLCHAIN=go1.27.1", "GOFLAGS=-mod=readonly -modcacherw", "GOMODCACHE=" + filepath.Join(config.Cache, "supervisor", "go", "mod"), "GOCACHE=" + filepath.Join(config.Cache, "supervisor", "go", "cache")} {
 				if !slices.Contains(options.Env, variable) {
 					t.Errorf("engine built without %s in %q", variable, options.Env)
 				}
 			}
-			downloadModules(t, filepath.Join(run, "go", "mod", "cache", "download"))
 			if build != nil {
 				return process.Result{ExitCode: 1}, build
 			}
@@ -543,46 +517,56 @@ func TestVerifyReportsFailuresBeforeTheEngineRuns(t *testing.T) {
 	}
 }
 
-func TestVerifyKeepsOnlyReverifiedCachesAcrossRuns(t *testing.T) {
+func TestVerifyKeepsTheCurrentProviderCacheAcrossRuns(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, verifyCredentialValues(), func(t *testing.T, _, _ []string) (int, string) {
 		return 0, verification("matches", []reconcile.Difference{}, []string{})
 	}, nil)
 	cache := h.supervisor.Config.Cache
 	plantPoison(t, h.supervisor.Config.State)
-	stale := []string{"go/example.com/retired/@v/v0.1.0.zip", "go/github.com/spf13/cobra/@v/.mirror-123", "tofu/" + strings.Repeat("0", 64) + "/registry.opentofu.org/hashicorp/aws/5.99.0/linux_amd64/terraform-provider-aws"}
-	for _, path := range append(stale, "go/github.com/spf13/cobra/@v/v1.10.2.zip") {
-		if err := os.MkdirAll(filepath.Join(cache, filepath.Dir(path)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(cache, path), []byte("mirrored earlier"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(cache, "tofu", strings.Repeat("0", 64), "registry.opentofu.org"), 0o700); err != nil {
+		t.Fatal(err)
 	}
 	if err := h.supervisor.Verify(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	var want []string
-	for path, proxied := range moduleDownloads {
-		if proxied {
-			want = append(want, path)
-		}
-	}
-	slices.Sort(want)
-	if got := cachedFiles(t, filepath.Join(cache, "go")); !slices.Equal(got, want) {
-		t.Errorf("module mirror holds %q, want %q", got, want)
-	}
-	if kept, err := os.ReadFile(filepath.Join(cache, "go/github.com/spf13/cobra/@v/v1.10.2.zip")); err != nil || string(kept) != "mirrored earlier" {
-		t.Errorf("mirrored download rewritten: %q %v", kept, err)
-	}
 	if providers, err := os.ReadDir(filepath.Join(cache, "tofu")); err != nil || len(providers) != 1 || providers[0].Name() != fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))) {
 		t.Errorf("provider cache kept %v: %v", providers, err)
 	}
-	if _, err := os.Stat(filepath.Join(cache, "go/example.com")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("retired module directory kept: %v", err)
-	}
 	if entries, err := os.ReadDir(h.supervisor.Config.State); err != nil || len(entries) != 0 {
 		t.Errorf("state kept %v across the run: %v", entries, err)
+	}
+}
+
+func TestVerifyStepsAsideForAPush(t *testing.T) {
+	t.Parallel()
+	origin, revision := originRepository(t)
+	h := newHarnessAt(t, origin, revision, verifyCredentialValues(), nil, nil)
+	h.supervisor.MainPoll = 10 * time.Millisecond
+	execute := h.supervisor.Execute
+	h.supervisor.Execute = func(ctx context.Context, options process.Options) (process.Result, error) {
+		if filepath.Base(options.Name) != "infra" || !slices.Contains(options.Args, "verify") {
+			return execute(ctx, options)
+		}
+		gitCommand(t, origin, "commit", "--quiet", "--no-gpg-sign", "--allow-empty", "-m", "pushed during verification")
+		select {
+		case <-ctx.Done():
+			return process.Result{ExitCode: -1}, ctx.Err()
+		case <-time.After(10 * time.Second):
+			return process.Result{}, errors.New("verification kept the host")
+		}
+	}
+	if err := h.supervisor.Verify(context.Background()); err != nil {
+		t.Fatalf("verify returned %v", err)
+	}
+	if run, log := h.uploaded(t); run.Outcome != OutcomeSkipped || !strings.Contains(log, "main advanced past ") {
+		t.Fatalf("uploaded run %+v with log:\n%s", run, log)
+	}
+	if len(h.heartbeats.received) != 0 {
+		t.Fatalf("a skipped verification reported %v", h.heartbeats.received)
+	}
+	if requests, _ := readRequests(h.supervisor.Config.Shared, h.supervisor.now()); len(requests) != 0 {
+		t.Fatalf("a skipped verification requested %v", requests)
 	}
 }
 

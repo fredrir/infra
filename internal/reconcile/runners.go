@@ -322,7 +322,7 @@ func (c *Commands) convergeRunners(ctx context.Context, plan Plan, playbooks []s
 	if err != nil {
 		c.warn("runner fleet state unavailable; converging runners without GitHub repairs: %v", err)
 		if !converged {
-			playbooks, c.repairedRunners = append(playbooks, runnerPlaybook), true
+			playbooks = append(playbooks, runnerPlaybook)
 		}
 		return ansiblePlaybooks(ctx, c.runnerAPI(), playbooks)
 	}
@@ -336,7 +336,7 @@ func (c *Commands) convergeRunners(ctx context.Context, plan Plan, playbooks []s
 	}
 	drift := runnerDrift(fleet, states)
 	if !converged && (len(repairs) > 0 || len(drift) > 0) {
-		playbooks, c.repairedRunners, converged = append(playbooks, runnerPlaybook), true, true
+		playbooks, converged = append(playbooks, runnerPlaybook), true
 	}
 	if !converged {
 		if slices.Equal(playbooks, []string{factsPlaybook}) {

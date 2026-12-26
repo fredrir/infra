@@ -342,7 +342,6 @@ func (h *applyHarness) execute(t *testing.T) func(context.Context, process.Optio
 			}
 			return process.Run(ctx, options)
 		case "go":
-			downloadModules(t, filepath.Join(call.work, "go", "mod", "cache", "download"))
 			if result, err := h.step(t, "build", call); err != nil {
 				return result, err
 			}
@@ -394,7 +393,7 @@ func (h *applyHarness) inspectApply(t *testing.T, call engineCall) {
 		runnerToken = fmt.Sprintf("ghs_%d", runnerInstall)
 	}
 	secrets := filepath.Dir(environment["KUBECONFIG"])
-	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "GOTOOLCHAIN": "go1.27.1", "GOCACHE": filepath.Join(call.work, "go", "cache"), "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
+	for name, want := range map[string]string{"GH_TOKEN": runnerToken, "INFRA_RECONCILE_TAILNET": "true", "AWS_ENDPOINT_URL_S3": h.applier.Config.Endpoint, "TMPDIR": secrets, "GOTOOLCHAIN": "go1.27.1", "GOCACHE": filepath.Join(h.applier.Config.Cache, "supervisor", "go", "cache"), "TF_PLUGIN_CACHE_DIR": filepath.Join(h.applier.Config.Cache, "tofu", fmt.Sprintf("%x", sha256.Sum256([]byte(providerLock))))} {
 		if environment[name] != want {
 			t.Errorf("engine %s = %q, want %q", name, environment[name], want)
 		}

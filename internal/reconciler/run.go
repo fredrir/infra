@@ -27,7 +27,10 @@ const (
 	finishTimeout  = 2 * time.Minute
 	exitRetry      = 75
 	logBufferLimit = 32 << 20
+	mainPoll       = 15 * time.Second
 )
+
+var errMainAdvanced = errors.New("main advanced")
 
 type Supervisor struct {
 	Config      Config
@@ -38,6 +41,7 @@ type Supervisor struct {
 	Now         func() time.Time
 	Log         io.Writer
 	LockPoll    time.Duration
+	MainPoll    time.Duration
 }
 
 type runLog struct {
@@ -121,7 +125,7 @@ func (s Supervisor) Verify(ctx context.Context) (err error) {
 	fmt.Fprintf(log, "Verifying %s at %s\n", publishedBranch, run.Revision)
 	run.Stage = "build"
 	engine := filepath.Join(work, "infra")
-	if _, err := commands.buildEngine(ctx, work, s.Config.Cache, source, engine); err != nil {
+	if _, err := commands.buildEngine(ctx, s.Config.Cache, source, engine); err != nil {
 		return fail("build", err)
 	}
 	run.Stage = "tools"
@@ -163,7 +167,19 @@ func (s Supervisor) Verify(ctx context.Context) (err error) {
 	}
 	run.Stage = "verify"
 	report := filepath.Join(work, "verification.json")
-	result, verifyErr := commands.run(ctx, source, append(credentials.engineEnvironment(s.Config.Site, kubeconfig, token), environment...), engine, "reconcile", "verify", "--scope="+string(s.Config.Scope), "--root="+source, "--state-bucket="+s.Config.Bucket, "--state-prefix="+s.Config.Prefix, "--report="+report)
+	engineContext, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	go func() {
+		if commands.mainAdvances(engineContext, s.Config.Repository, published.Main, cmp.Or(s.MainPoll, mainPoll)) {
+			stop(errMainAdvanced)
+		}
+	}()
+	result, verifyErr := commands.run(engineContext, source, append(credentials.engineEnvironment(s.Config.Site, kubeconfig, token), environment...), engine, "reconcile", "verify", "--scope="+string(s.Config.Scope), "--root="+source, "--state-bucket="+s.Config.Bucket, "--state-prefix="+s.Config.Prefix, "--report="+report)
+	if verifyErr != nil && errors.Is(context.Cause(engineContext), errMainAdvanced) {
+		fmt.Fprintf(log, "%s advanced past %s; leaving the host to its apply\n", sourceBranch, published.Main)
+		run.Outcome = OutcomeSkipped
+		return nil
+	}
 	data, readErr := os.ReadFile(report)
 	if readErr != nil {
 		return fail("verify", errors.Join(verifyErr, readErr))
@@ -177,6 +193,24 @@ func (s Supervisor) Verify(ctx context.Context) (err error) {
 		run.Outcome = OutcomeSkipped
 	}
 	return nil
+}
+
+// mainAdvances waits for a push to main and reports whether one came before the
+// context ended. Verification only reads, and it holds the host lock an apply
+// waits for, so it steps aside and the next hour's run compares the result.
+func (e executor) mainAdvances(ctx context.Context, repository, revision string, interval time.Duration) bool {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+			if tip, err := e.remoteMain(ctx, repository); err == nil && tip != revision {
+				return true
+			}
+		}
+	}
 }
 
 func (s Supervisor) requestRepair(run Run, main string, log io.Writer) {

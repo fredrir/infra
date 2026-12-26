@@ -56,6 +56,11 @@ func notReady(item *resource) {
 	item.Status.Conditions[0].Status = "False"
 }
 
+func failedChecks(item *resource) {
+	notReady(item)
+	item.Status.Conditions[0].Reason, item.Status.Conditions[0].Message = "HealthCheckFailed", "Deployment/llm/codex failed"
+}
+
 type kubernetesFake map[string]any
 
 func (f kubernetesFake) handles(command string) bool {
@@ -95,9 +100,10 @@ func TestKustomizationWaitRequiresTheAppliedRequestedRevision(t *testing.T) {
 		return item
 	}
 	for _, test := range []struct {
-		name   string
-		mutate func(*resource)
-		want   string
+		name    string
+		mutate  func(*resource)
+		want    string
+		stalled bool
 	}{
 		{name: "applied"},
 		{name: "suspended root", mutate: func(item *resource) { item.Spec.Suspend = true }, want: "Kustomization flux-system/flux-system is suspended"},
@@ -105,6 +111,11 @@ func TestKustomizationWaitRequiresTheAppliedRequestedRevision(t *testing.T) {
 		{name: "unapplied revision", mutate: func(item *resource) { item.Status.LastAppliedRevision = "production@sha1:old" }, want: "Kustomization flux-system/flux-system has not applied " + revision},
 		{name: "unhandled request", mutate: func(item *resource) { item.Status.LastHandledReconcileAt = "earlier" }, want: "flux-system has not reconciled its requested configuration"},
 		{name: "unready", mutate: func(item *resource) { notReady(item) }, want: "flux-system/flux-system is not ready"},
+		{name: "failed", mutate: func(item *resource) { failedChecks(item) }, want: "flux-system/flux-system: Deployment/llm/codex failed", stalled: true},
+		{name: "failure of an earlier attempt", mutate: func(item *resource) {
+			failedChecks(item)
+			item.Status.LastHandledReconcileAt = "earlier"
+		}, want: "flux-system has not reconciled its requested configuration"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			item := root(t)
@@ -118,6 +129,9 @@ func TestKustomizationWaitRequiresTheAppliedRequestedRevision(t *testing.T) {
 			err := commands.verifyKubernetes(context.Background(), revision, "token")
 			if test.want == "" && err != nil || test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
 				t.Fatalf("Kustomization wait returned %v, want %q", err, test.want)
+			}
+			if got := errors.As(err, new(stalled)); got != test.stalled {
+				t.Fatalf("stalled = %v for %v", got, err)
 			}
 		})
 	}
@@ -290,6 +304,8 @@ func TestVerificationCollectsEveryPart(t *testing.T) {
 		return item
 	}
 	drift := junitCase("[infra-build-09] Verify dedicated build runners: Reject declared runner state drift", "verify-runners.yml:92", `<failure message="The build VM differs from its declared runner state"/>`)
+	inactive := junitCase("[fredrir-04] Verify cluster services: Read Kubernetes service status", "verify.yml:6", `<failure message="non-zero return code"/>`)
+	service := "verify.yml comparison incomplete: host tasks failed: [fredrir-04] Verify cluster services: Read Kubernetes service status"
 	runnerDrift := Difference{System: "runners", Host: "infra-build-09", Item: "Verify dedicated build runners: Reject declared runner state drift"}
 	for _, test := range []struct {
 		name        string
@@ -300,10 +316,9 @@ func TestVerificationCollectsEveryPart(t *testing.T) {
 	}{
 		{name: "cluster mismatch", kubernetes: kubernetesFake{"get kustomizations.kustomize.toolkit.fluxcd.io -n=flux-system": items(deployed("flux-system", "old", true), deployed("platform-policy", revision, true), deployed("project-portfolio", revision, false))}, differences: []Difference{
 			{System: "kubernetes", Item: "Kustomization flux-system/flux-system has not applied " + revision},
-			runnerDrift,
-		}, errors: []string{"flux-system/project-portfolio is not ready"}},
-		{name: "cluster unreachable", kubernetes: kubernetesFake{"get gitrepositories.source.toolkit.fluxcd.io": errors.New("kubectl failed: connection refused")}, differences: []Difference{runnerDrift}, errors: []string{"kubectl failed: connection refused"}},
-		{name: "desired state unrendered", kubernetes: kubernetesFake{"kustomize": errors.New("kubectl failed: kustomize build failed")}, live: true, differences: []Difference{runnerDrift}, errors: []string{"kubectl failed: kustomize build failed"}},
+		}, errors: []string{"flux-system/project-portfolio is not ready", service}},
+		{name: "cluster unreachable", kubernetes: kubernetesFake{"get gitrepositories.source.toolkit.fluxcd.io": errors.New("kubectl failed: connection refused")}, differences: []Difference{}, errors: []string{"kubectl failed: connection refused", service}},
+		{name: "desired state unrendered", kubernetes: kubernetesFake{"kustomize": errors.New("kubectl failed: kustomize build failed")}, live: true, differences: []Difference{runnerDrift}, errors: []string{"kubectl failed: kustomize build failed", service}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -319,14 +334,15 @@ func TestVerificationCollectsEveryPart(t *testing.T) {
 					}
 					return test.kubernetes.execute(t, options)
 				case "ansible-playbook":
-					return fakePlaybooks{reports: []string{junitReport("verify-runners", drift)}, exit: 2}.execute(t, options)
+					reports := map[string]string{"verify.yml": junitReport("verify", inactive), "verify-runners.yml": junitReport("verify-runners", drift)}[playbookArgument(options)]
+					return fakePlaybooks{reports: []string{reports}, exit: 2}.execute(t, options)
 				case "gh":
 					return runnerResponse(t, healthyRunners(fleet, queriedRepository(options))...), nil
 				}
 				t.Errorf("unexpected command %s", options.Name)
 				return process.Result{}, errors.New("unexpected command")
 			}}}
-			plan := Plan{Revision: revision, Affected: Selection{Kubernetes: true, Ansible: true, HostScope: HostScopeRunners, Projects: []string{"portfolio"}}}
+			plan := Plan{Revision: revision, Affected: Selection{Kubernetes: true, Ansible: true, HostScope: HostScopeFull, Projects: []string{"portfolio"}}}
 			verify := commands.Verify
 			if test.live {
 				verify = commands.VerifyLive
@@ -509,15 +525,19 @@ func fluxResource(t *testing.T, generation, observed int, conditions string) res
 
 func TestReadinessSeparatesProgressFromFailure(t *testing.T) {
 	for name, test := range map[string]struct {
-		item                 resource
-		ready, inProgression bool
+		item                          resource
+		ready, inProgression, stalled bool
 	}{
-		"ready":            {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"True","observedGeneration":2}`), ready: true},
-		"health checks":    {item: fluxResource(t, 2, 2, `{"type":"Reconciling","status":"True","message":"Running health checks"},{"type":"Ready","status":"Unknown","observedGeneration":2}`), inProgression: true},
-		"unobserved":       {item: fluxResource(t, 3, 2, `{"type":"Ready","status":"True","observedGeneration":2}`), inProgression: true},
-		"stalled":          {item: fluxResource(t, 2, 2, `{"type":"Reconciling","status":"True"},{"type":"Stalled","status":"True","message":"invalid"}`)},
-		"failed checks":    {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"False","message":"health check failed","observedGeneration":2}`)},
-		"stale conditions": {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"True","observedGeneration":1}`)},
+		"ready":                  {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"True","observedGeneration":2}`), ready: true},
+		"health checks":          {item: fluxResource(t, 2, 2, `{"type":"Reconciling","status":"True","message":"Running health checks"},{"type":"Ready","status":"Unknown","observedGeneration":2}`), inProgression: true},
+		"unobserved":             {item: fluxResource(t, 3, 2, `{"type":"Ready","status":"True","observedGeneration":2}`), inProgression: true},
+		"stalled":                {item: fluxResource(t, 2, 2, `{"type":"Reconciling","status":"True"},{"type":"Stalled","status":"True","message":"invalid"}`)},
+		"failed checks":          {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"False","message":"health check failed","observedGeneration":2}`)},
+		"retrying failed checks": {item: fluxResource(t, 8, 7, `{"type":"Reconciling","status":"True","reason":"ProgressingWithRetry","observedGeneration":8},{"type":"Ready","status":"False","reason":"HealthCheckFailed","message":"Deployment/llm/codex failed","observedGeneration":8}`), stalled: true},
+		"exhausted retries":      {item: fluxResource(t, 2, 2, `{"type":"Stalled","status":"True","reason":"RetriesExceeded","observedGeneration":2}`), stalled: true},
+		"failure before an edit": {item: fluxResource(t, 3, 2, `{"type":"Ready","status":"False","reason":"HealthCheckFailed","observedGeneration":2}`), inProgression: true},
+		"waiting on another":     {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"False","reason":"DependencyNotReady","observedGeneration":2}`)},
+		"stale conditions":       {item: fluxResource(t, 2, 2, `{"type":"Ready","status":"True","observedGeneration":1}`)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := ready(test.item)
@@ -526,6 +546,9 @@ func TestReadinessSeparatesProgressFromFailure(t *testing.T) {
 			}
 			if got := errors.As(err, new(progressing)); got != test.inProgression {
 				t.Fatalf("progressing = %v for %v", got, err)
+			}
+			if got := errors.As(err, new(stalled)); got != test.stalled {
+				t.Fatalf("stalled = %v for %v", got, err)
 			}
 		})
 	}
@@ -559,4 +582,73 @@ func TestSettleWaitsOnlyForProgress(t *testing.T) {
 			t.Fatalf("gave up after %s with %v", time.Since(start), err)
 		}
 	})
+}
+
+func TestSettleReturnsAStallAmongProgress(t *testing.T) {
+	checks := 0
+	err := settle(t.Context(), time.Minute, time.Second, func() error {
+		checks++
+		return errors.Join(progressing{errors.New("reconciling")}, stalled{errors.New("crash loop")})
+	})
+	if !errors.As(err, new(stalled)) || checks != 1 {
+		t.Fatalf("waited %d checks on a stall: %v", checks, err)
+	}
+}
+
+func TestPollStopsOnALastingStall(t *testing.T) {
+	stall := errors.Join(errors.New("dependency is not ready"), stalled{errors.New("crash loop")})
+	for name, test := range map[string]struct {
+		check   func(elapsed time.Duration) error
+		stopped time.Duration
+		want    string
+	}{
+		"lasting": {check: func(time.Duration) error { return stall }, stopped: stallGrace, want: "crash loop"},
+		"recovered": {check: func(elapsed time.Duration) error {
+			if elapsed < time.Minute {
+				return stall
+			}
+			return nil
+		}, stopped: time.Minute},
+		"interrupted by progress": {check: func(elapsed time.Duration) error {
+			if elapsed == time.Minute {
+				return progressing{errors.New("reconciling")}
+			}
+			return stall
+		}, stopped: time.Minute + 2*time.Second + stallGrace, want: "crash loop"},
+		"slow but moving": {check: func(time.Duration) error { return progressing{errors.New("reconciling")} }, stopped: 20 * time.Minute, want: "deadline exceeded"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Minute)
+				defer cancel()
+				start := time.Now()
+				err := poll(ctx, func() error { return test.check(time.Since(start)) })
+				if (err == nil) != (test.want == "") || err != nil && !strings.Contains(err.Error(), test.want) {
+					t.Fatalf("poll returned %v, want %q", err, test.want)
+				}
+				if elapsed := time.Since(start); elapsed != test.stopped {
+					t.Fatalf("stopped after %s, want %s", elapsed, test.stopped)
+				}
+			})
+		})
+	}
+}
+
+func TestFailedWorkloadsAreStalled(t *testing.T) {
+	for name, test := range map[string]struct {
+		data    string
+		stalled bool
+	}{
+		"crash loop":  {`{"kind":"Deployment","metadata":{"name":"codex","namespace":"llm"},"status":{"updatedReplicas":1,"replicas":1,"conditions":[{"type":"Progressing","status":"False","reason":"ProgressDeadlineExceeded"}]}}`, true},
+		"rolling out": {`{"kind":"Deployment","metadata":{"name":"codex","namespace":"llm"},"status":{"updatedReplicas":1,"replicas":1,"conditions":[{"type":"Progressing","status":"True"}]}}`, false},
+		"failed job":  {`{"kind":"Job","metadata":{"name":"migration","namespace":"llunde"},"status":{"failed":1,"conditions":[{"type":"Failed","status":"True"}]}}`, true},
+		"running job": {`{"kind":"Job","metadata":{"name":"migration","namespace":"llunde"}}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			item := artifactFixture(t, test.data)
+			if err := workloadReady(item, item); err == nil || errors.As(err, new(stalled)) != test.stalled {
+				t.Fatalf("workload returned %v, want stalled %v", err, test.stalled)
+			}
+		})
+	}
 }

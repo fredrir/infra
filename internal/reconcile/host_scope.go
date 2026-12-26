@@ -45,11 +45,13 @@ func (c *Commands) PlanHosts(ctx context.Context, plan Plan) error {
 	case HostScopeMonitor:
 		playbooks = [][]string{{"external.yml", monitorTags}, {"verify.yml", "--limit=external"}}
 	}
+	// An apply is about to run these playbooks, so listing their tasks is for the reader of a pull request plan.
+	if c.RequireMain {
+		return nil
+	}
 	for _, playbook := range playbooks {
-		for _, check := range []string{"--syntax-check", "--list-tasks"} {
-			if err := c.ansible(ctx, playbook[0], append([]string{check}, playbook[1:]...)...); err != nil {
-				return err
-			}
+		if err := c.ansible(ctx, playbook[0], append([]string{"--list-tasks"}, playbook[1:]...)...); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -66,20 +68,24 @@ func (c *Commands) Hosts(ctx context.Context, plan Plan) error {
 	}
 }
 
+// VerifyHosts follows a convergence. verify-runners.yml compares what
+// build-runners.yml has just converged, which takes about half a minute, so it
+// is left to the hourly comparison.
 func (c *Commands) VerifyHosts(ctx context.Context, plan Plan) error {
 	switch effectiveHostScope(plan.Affected) {
 	case HostScopeFull:
-		if !convergesPlaybook(plan.Affected, runnerPlaybook) && !c.repairedRunners {
-			return c.verifyRunnerHosts(ctx, "verify.yml")
-		}
-		return c.verifyRunnerHosts(ctx, "verify.yml", "verify-runners.yml")
+		return c.verifyRunnerHosts(ctx, "verify.yml")
 	case HostScopeRunners:
-		return c.verifyRunnerHosts(ctx, "verify-runners.yml")
+		return c.verifyRunnerHosts(ctx)
 	case HostScopeMonitor:
 		return c.ansible(ctx, "verify.yml", "--limit=external")
 	default:
 		return nil
 	}
+}
+
+func (c *Commands) compareRunnerHosts(ctx context.Context, _ Plan) error {
+	return c.verifyRunnerHosts(ctx, "verify.yml", "verify-runners.yml")
 }
 
 var comparedPlaybooks = []string{"reconcile.yml", "external.yml"}

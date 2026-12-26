@@ -31,7 +31,9 @@ metadata:
   name: codex
   namespace: llm
 spec:
-  replicas: 1
+  # Paused on 2026-12-26: its startup probe kept failing, which held back every
+  # deployment. The login volume stays; `replicas: 1` starts it again.
+  replicas: 0
   strategy:
     type: Recreate
   selector:

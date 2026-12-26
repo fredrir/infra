@@ -416,13 +416,12 @@ func TestScopedHostPlaybooksConvergeRunnersOnlyOnDrift(t *testing.T) {
 	fastRunnerReads(t)
 	cluster := Plan{Affected: Selection{Ansible: true, HostScope: HostScopeFull, HostPlaybooks: []string{"k3s.yml", "volatile.yml"}}}
 	for _, test := range []struct {
-		name     string
-		change   func(*registeredRunner)
-		token    bool
-		verified []string
+		name   string
+		change func(*registeredRunner)
+		token  bool
 	}{
-		{"healthy fleet", nil, false, []string{"verify.yml"}},
-		{"offline runner", offlineY, true, []string{"verify-runners.yml", "verify.yml"}},
+		{"healthy fleet", nil, false},
+		{"offline runner", offlineY, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fleet := testRunnerFleet()
@@ -457,9 +456,8 @@ func TestScopedHostPlaybooksConvergeRunnersOnlyOnDrift(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 			defer cancel()
 			_ = commands.VerifyHosts(ctx, cluster)
-			slices.Sort(verified)
-			if !slices.Equal(verified, test.verified) {
-				t.Fatalf("verified %q, want %q", verified, test.verified)
+			if want := []string{"verify.yml"}; !slices.Equal(verified, want) {
+				t.Fatalf("verified %q, want %q", verified, want)
 			}
 		})
 	}
