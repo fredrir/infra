@@ -144,7 +144,7 @@ func linuxBinary(path string) (string, error) {
 type SmokeTarget struct{ Image, Format string }
 
 func SmokeTargets(scope string) ([]SmokeTarget, error) {
-	targets := []SmokeTarget{{"public.ecr.aws/docker/library/debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6", "deb"}, {rpmBuilder, "rpm"}, {apkBuilder, "apk"}}
+	targets := []SmokeTarget{{"public.ecr.aws/docker/library/debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c", "deb"}, {rpmBuilder, "rpm"}, {apkBuilder, "apk"}}
 	switch scope {
 	case "quick":
 		return targets, nil
