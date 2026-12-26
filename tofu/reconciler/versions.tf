@@ -8,7 +8,7 @@ terraform {
     }
     aws = {
       source  = "hashicorp/aws"
-      version = "5.100.0"
+      version = "6.75.0"
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
