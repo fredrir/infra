@@ -149,7 +149,7 @@ func SmokeTargets(scope string) ([]SmokeTarget, error) {
 	case "quick":
 		return targets, nil
 	case "full":
-		return append(targets, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f", "deb"}, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09", "deb"}, SmokeTarget{"quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4", "rpm"}, SmokeTarget{"registry.opensuse.org/opensuse/leap:16.1@sha256:807c64fd7c6629bf17171bcaa19b1fe537ee4e06ca5fc56d60a433ec4ec67a41", "rpm"}), nil
+		return append(targets, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f", "deb"}, SmokeTarget{"public.ecr.aws/docker/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09", "deb"}, SmokeTarget{"quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4", "rpm"}, SmokeTarget{"registry.opensuse.org/opensuse/leap:16.1@sha256:b4b082236fa4142f1e60609bf5b7c1a7383721f20ffa647d4d4b2f63351889e1", "rpm"}), nil
 	default:
 		return nil, fmt.Errorf("unknown smoke scope %q", scope)
 	}
