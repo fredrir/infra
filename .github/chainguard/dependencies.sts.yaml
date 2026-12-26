@@ -11,3 +11,4 @@ claim_pattern:
   job_workflow_ref: ^fredrir/infra/\.github/workflows/dependencies\.yml@refs/heads/main$
 permissions:
   contents: write
+  workflows: write

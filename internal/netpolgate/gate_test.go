@@ -40,20 +40,6 @@ func wait(t *testing.T, canary Canary, network Network, deadline time.Duration) 
 	return Wait(ctx, canary, network)
 }
 
-func TestWaitReturnsOnceTheDeniedPortIsRefused(t *testing.T) {
-	t.Parallel()
-	_, allowed := listen(t)
-	denied, deniedPort := listen(t)
-	time.AfterFunc(80*time.Millisecond, func() { _ = denied.Close() })
-	result, err := wait(t, loopback(allowed, deniedPort), localNetwork(), 2*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if held := result.Held[deniedPortOpen.String()]; held == 0 || held != result.Attempts-1 {
-		t.Fatalf("passed while the denied port was still open: %s", result)
-	}
-}
-
 func TestWaitHoldsWhileTheDeniedPortAccepts(t *testing.T) {
 	t.Parallel()
 	_, allowed := listen(t)

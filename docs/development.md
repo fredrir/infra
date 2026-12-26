@@ -83,7 +83,7 @@ The pre-commit hook, or `infra deps sync` by hand, looks up the digests, checksu
 
 Go modules are in `go.mod`, Python packages in `pyproject.toml`.
 Renovate opens pull requests against `dependencies.json`; [`dependencies.yml`](../.github/workflows/dependencies.yml) runs `infra deps sync` on them and commits the result.
-Renovate merges Docker digest updates itself; version bumps wait for a merge.
+Renovate merges its pull requests itself once their checks are green, major versions included; `packageRules` in `renovate.json` repeats the `allow` patterns that apply to it.
 
 Dagger is a version to move together with the hosts: the build VM runs the engine Ansible installed, and `infra doctor --engine-only` compares it with `build/toolchain.json`.
 

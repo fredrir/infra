@@ -501,10 +501,12 @@
           "arm64: {sha256_arm64}"
         ],
         ".github/actions/bazel-cache/action.yml": [
-          "version: {version}"
+          "version: {version}",
+          "sha256sum: {sha256}"
         ],
         ".github/actions/setup-reconciliation/action.yml": [
-          "version: {version}"
+          "version: {version}",
+          "sha256sum: {sha256}"
         ]
       }
     },
