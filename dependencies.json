@@ -836,7 +836,7 @@
     },
     "traefik": {
       "repository": "https://traefik.github.io/charts",
-      "version": "41.7.1"
+      "version": "43.4.0"
     },
     "valkey": {
       "repository": "https://valkey.io/valkey-helm/",
