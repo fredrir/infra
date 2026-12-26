@@ -1,42 +1,48 @@
 {
   "tagOwners": {
     "tag:server": [
-      "autogroup:member"
+      "autogroup:member",
     ],
     "tag:ci": [
-      "autogroup:member"
+      "autogroup:member",
     ],
     "tag:platform-enrollment": [
-      "autogroup:admin"
+      "autogroup:admin",
     ],
     "tag:platform-control": [
       "autogroup:admin",
-      "tag:platform-enrollment"
+      "tag:platform-enrollment",
     ],
     "tag:platform-worker": [
       "autogroup:admin",
-      "tag:platform-enrollment"
+      "tag:platform-enrollment",
     ],
     "tag:platform-volatile": [
       "autogroup:admin",
-      "tag:platform-enrollment"
+      "tag:platform-enrollment",
     ],
     "tag:infra-plan": [
-      "autogroup:admin"
+      "autogroup:admin",
     ],
     "tag:infra-reconciler": [
-      "autogroup:admin"
+      "autogroup:admin",
     ],
     "tag:ci-bazel-reader": [
-      "autogroup:admin"
+      "autogroup:admin",
     ],
     "tag:ci-bazel-writer": [
-      "autogroup:admin"
+      "autogroup:admin",
     ],
     "tag:llm-gateway": [
       "autogroup:admin",
-      "tag:platform-enrollment"
-    ]
+      "tag:platform-enrollment",
+    ],
+    "tag:vps": [
+      "autogroup:admin",
+    ],
+    "tag:mesh": [
+      "autogroup:admin",
+    ],
   },
   "hosts": {
     "macie": "100.75.71.79",
@@ -45,30 +51,56 @@
     "platform-control-07": "10.60.0.7",
     "platform-control-08": "10.60.0.8",
     "platform-monitor": "100.86.241.75",
-    "bazel-cache": "100.87.168.66"
+    "bazel-cache": "100.87.168.66",
   },
+  "grants": [
+    {
+      "src": [
+        "macie",
+        "archie",
+      ],
+      "dst": [
+        "tag:vps",
+      ],
+      "ip": [
+        "*",
+      ],
+    },
+    {
+      "src": [
+        "macie",
+        "archie",
+      ],
+      "dst": [
+        "tag:mesh",
+      ],
+      "ip": [
+        "*",
+      ],
+    },
+  ],
   "acls": [
     {
       "action": "accept",
       "src": [
-        "autogroup:member"
+        "autogroup:member",
       ],
       "dst": [
-        "autogroup:self:*"
-      ]
+        "autogroup:self:*",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "macie",
-        "archie"
+        "archie",
       ],
       "proto": "tcp",
       "dst": [
         "tag:platform-control:22",
         "tag:platform-worker:22",
-        "tag:platform-volatile:22"
-      ]
+        "tag:platform-volatile:22",
+      ],
     },
     {
       "action": "accept",
@@ -77,20 +109,20 @@
         "archie",
         "tag:platform-control",
         "tag:platform-worker",
-        "tag:platform-volatile"
+        "tag:platform-volatile",
       ],
       "proto": "tcp",
       "dst": [
         "platform-control-05:6443",
         "platform-control-07:6443",
-        "platform-control-08:6443"
-      ]
+        "platform-control-08:6443",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "tag:platform-control",
-        "tag:platform-worker"
+        "tag:platform-worker",
       ],
       "proto": "tcp",
       "dst": [
@@ -99,63 +131,63 @@
         "tag:platform-volatile:9100,9253,10250",
         "platform-control-05:9100,9253,10250",
         "platform-control-07:9100,9253,10250",
-        "platform-control-08:9100,9253,10250"
-      ]
+        "platform-control-08:9100,9253,10250",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "tag:platform-control",
         "tag:platform-worker",
-        "tag:platform-volatile"
+        "tag:platform-volatile",
       ],
       "proto": "udp",
       "dst": [
         "tag:platform-control:8472",
         "tag:platform-worker:8472",
-        "tag:platform-volatile:8472"
-      ]
+        "tag:platform-volatile:8472",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "tag:platform-control",
         "tag:platform-worker",
-        "tag:platform-volatile"
+        "tag:platform-volatile",
       ],
       "proto": "udp",
       "dst": [
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "100.115.121.9",
         "100.66.14.60",
-        "100.87.168.66"
+        "100.87.168.66",
       ],
       "proto": "tcp",
       "dst": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "action": "accept",
       "src": [
-        "tag:infra-plan"
+        "tag:infra-plan",
       ],
       "proto": "tcp",
       "dst": [
-        "tag:platform-control:6443"
-      ]
+        "tag:platform-control:6443",
+      ],
     },
     {
       "action": "accept",
       "src": [
-        "tag:infra-reconciler"
+        "tag:infra-reconciler",
       ],
       "proto": "tcp",
       "dst": [
@@ -164,68 +196,69 @@
         "tag:platform-control:22",
         "tag:platform-worker:22",
         "tag:platform-volatile:22",
-        "platform-monitor:22"
-      ]
+        "platform-monitor:22",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "macie",
-        "archie"
+        "archie",
       ],
       "proto": "tcp",
       "dst": [
-        "tag:infra-reconciler:22"
-      ]
+        "tag:infra-reconciler:22",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "tag:ci-bazel-reader",
         "macie",
-        "archie"
+        "archie",
       ],
       "proto": "tcp",
       "dst": [
-        "bazel-cache:9092"
-      ]
+        "bazel-cache:9092",
+      ],
     },
     {
       "action": "accept",
       "src": [
         "macie",
-        "archie"
+        "archie",
+        "tag:mesh",
       ],
       "proto": "tcp",
       "dst": [
-        "tag:llm-gateway:443"
-      ]
+        "tag:llm-gateway:443",
+      ],
     },
     {
       "action": "accept",
       "src": [
-        "tag:ci-bazel-writer"
+        "tag:ci-bazel-writer",
       ],
       "proto": "tcp",
       "dst": [
-        "bazel-cache:9092,9093"
-      ]
-    }
+        "bazel-cache:9092,9093",
+      ],
+    },
   ],
   "ssh": [
     {
       "action": "check",
       "src": [
-        "autogroup:member"
+        "autogroup:member",
       ],
       "dst": [
-        "autogroup:self"
+        "autogroup:self",
       ],
       "users": [
         "autogroup:nonroot",
-        "root"
-      ]
-    }
+        "root",
+      ],
+    },
   ],
   "tests": [
     {
@@ -260,8 +293,8 @@
         "platform-control-08:2380",
         "tag:platform-volatile:22",
         "tag:platform-volatile:9100",
-        "tag:platform-volatile:10250"
-      ]
+        "tag:platform-volatile:10250",
+      ],
     },
     {
       "src": "tag:platform-enrollment",
@@ -272,8 +305,8 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "src": "macie",
@@ -284,7 +317,7 @@
         "tag:platform-volatile:22",
         "platform-control-05:6443",
         "platform-control-07:6443",
-        "platform-control-08:6443"
+        "platform-control-08:6443",
       ],
       "deny": [
         "tag:platform-control:2379",
@@ -298,8 +331,8 @@
         "platform-control-08:2379",
         "platform-control-08:2380",
         "tag:platform-volatile:2379",
-        "tag:platform-volatile:10250"
-      ]
+        "tag:platform-volatile:10250",
+      ],
     },
     {
       "src": "archie",
@@ -310,7 +343,7 @@
         "tag:platform-volatile:22",
         "platform-control-05:6443",
         "platform-control-07:6443",
-        "platform-control-08:6443"
+        "platform-control-08:6443",
       ],
       "deny": [
         "tag:platform-control:2379",
@@ -324,8 +357,8 @@
         "platform-control-08:2379",
         "platform-control-08:2380",
         "tag:platform-volatile:2379",
-        "tag:platform-volatile:10250"
-      ]
+        "tag:platform-volatile:10250",
+      ],
     },
     {
       "src": "tag:platform-control",
@@ -351,7 +384,7 @@
         "platform-control-07:9253",
         "platform-control-08:9100",
         "platform-control-08:10250",
-        "platform-control-08:9253"
+        "platform-control-08:9253",
       ],
       "deny": [
         "tag:platform-control:22",
@@ -380,8 +413,8 @@
         "platform-control-08:8472",
         "macie:22",
         "archie:22",
-        "10.60.0.9:6443"
-      ]
+        "10.60.0.9:6443",
+      ],
     },
     {
       "src": "tag:platform-control",
@@ -392,7 +425,7 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
+        "tag:platform-volatile:51820",
       ],
       "deny": [
         "tag:platform-control:6443",
@@ -400,8 +433,8 @@
         "platform-control-05:6443",
         "platform-control-07:6443",
         "platform-control-08:6443",
-        "tag:platform-volatile:6443"
-      ]
+        "tag:platform-volatile:6443",
+      ],
     },
     {
       "src": "tag:platform-worker",
@@ -427,7 +460,7 @@
         "platform-control-07:9253",
         "platform-control-08:9100",
         "platform-control-08:10250",
-        "platform-control-08:9253"
+        "platform-control-08:9253",
       ],
       "deny": [
         "tag:platform-control:22",
@@ -456,8 +489,8 @@
         "platform-control-08:8472",
         "macie:22",
         "archie:22",
-        "10.60.0.9:6443"
-      ]
+        "10.60.0.9:6443",
+      ],
     },
     {
       "src": "tag:platform-worker",
@@ -468,7 +501,7 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
+        "tag:platform-volatile:51820",
       ],
       "deny": [
         "tag:platform-control:6443",
@@ -476,8 +509,8 @@
         "platform-control-05:6443",
         "platform-control-07:6443",
         "platform-control-08:6443",
-        "tag:platform-volatile:6443"
-      ]
+        "tag:platform-volatile:6443",
+      ],
     },
     {
       "src": "tag:platform-volatile",
@@ -485,7 +518,7 @@
       "accept": [
         "platform-control-05:6443",
         "platform-control-07:6443",
-        "platform-control-08:6443"
+        "platform-control-08:6443",
       ],
       "deny": [
         "tag:platform-control:22",
@@ -526,8 +559,8 @@
         "archie:22",
         "platform-monitor:22",
         "platform-monitor:8080",
-        "10.60.0.9:6443"
-      ]
+        "10.60.0.9:6443",
+      ],
     },
     {
       "src": "tag:platform-volatile",
@@ -538,15 +571,15 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
+        "tag:platform-volatile:51820",
       ],
       "deny": [
         "tag:platform-control:6443",
         "tag:platform-worker:6443",
         "platform-control-05:6443",
         "platform-control-07:6443",
-        "platform-control-08:6443"
-      ]
+        "platform-control-08:6443",
+      ],
     },
     {
       "src": "tag:ci",
@@ -590,8 +623,8 @@
         "tag:platform-volatile:22",
         "tag:platform-volatile:9100",
         "tag:platform-volatile:10250",
-        "tag:platform-volatile:9253"
-      ]
+        "tag:platform-volatile:9253",
+      ],
     },
     {
       "src": "tag:ci",
@@ -602,8 +635,8 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "src": "tag:server",
@@ -648,8 +681,8 @@
         "tag:platform-volatile:22",
         "tag:platform-volatile:9100",
         "tag:platform-volatile:10250",
-        "tag:platform-volatile:9253"
-      ]
+        "tag:platform-volatile:9253",
+      ],
     },
     {
       "src": "tag:server",
@@ -660,8 +693,8 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "src": "fredrir@github",
@@ -699,8 +732,8 @@
         "platform-control-08:10250",
         "tag:platform-volatile:22",
         "tag:platform-volatile:9100",
-        "tag:platform-volatile:10250"
-      ]
+        "tag:platform-volatile:10250",
+      ],
     },
     {
       "src": "fredrir@github",
@@ -711,8 +744,8 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "src": "10.42.0.10",
@@ -750,8 +783,8 @@
         "platform-control-08:10250",
         "tag:platform-volatile:22",
         "tag:platform-volatile:9100",
-        "tag:platform-volatile:10250"
-      ]
+        "tag:platform-volatile:10250",
+      ],
     },
     {
       "src": "10.42.0.10",
@@ -762,99 +795,99 @@
         "tag:platform-volatile:8472",
         "tag:platform-control:51820",
         "tag:platform-worker:51820",
-        "tag:platform-volatile:51820"
-      ]
+        "tag:platform-volatile:51820",
+      ],
     },
     {
       "src": "100.115.121.9",
       "proto": "tcp",
       "accept": [
-        "platform-monitor:8080"
+        "platform-monitor:8080",
       ],
       "deny": [
         "platform-monitor:22",
         "platform-monitor:443",
-        "platform-monitor:9090"
-      ]
+        "platform-monitor:9090",
+      ],
     },
     {
       "src": "100.66.14.60",
       "proto": "tcp",
       "accept": [
-        "platform-monitor:8080"
+        "platform-monitor:8080",
       ],
       "deny": [
         "platform-monitor:22",
         "platform-monitor:443",
-        "platform-monitor:9090"
-      ]
+        "platform-monitor:9090",
+      ],
     },
     {
       "src": "100.87.168.66",
       "proto": "tcp",
       "accept": [
-        "platform-monitor:8080"
+        "platform-monitor:8080",
       ],
       "deny": [
         "platform-monitor:22",
         "platform-monitor:443",
-        "platform-monitor:9090"
-      ]
+        "platform-monitor:9090",
+      ],
     },
     {
       "src": "tag:platform-enrollment",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "tag:ci",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "tag:server",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "100.96.114.53",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "100.107.74.107",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "10.42.0.10",
       "proto": "tcp",
       "deny": [
-        "platform-monitor:8080"
-      ]
+        "platform-monitor:8080",
+      ],
     },
     {
       "src": "tag:infra-plan",
       "proto": "tcp",
       "accept": [
-        "tag:platform-control:6443"
+        "tag:platform-control:6443",
       ],
       "deny": [
         "tag:platform-control:22",
         "tag:platform-worker:22",
         "tag:platform-volatile:22",
-        "platform-monitor:22"
-      ]
+        "platform-monitor:22",
+      ],
     },
     {
       "src": "tag:infra-reconciler",
@@ -865,7 +898,7 @@
         "tag:platform-control:22",
         "tag:platform-worker:22",
         "tag:platform-volatile:22",
-        "platform-monitor:22"
+        "platform-monitor:22",
       ],
       "deny": [
         "tag:platform-control:2379",
@@ -885,114 +918,114 @@
         "platform-control-08:2380",
         "platform-monitor:9090",
         "macie:22",
-        "archie:22"
-      ]
+        "archie:22",
+      ],
     },
     {
       "src": "tag:infra-reconciler",
       "proto": "udp",
       "deny": [
         "tag:platform-control:8472",
-        "tag:platform-worker:8472"
-      ]
+        "tag:platform-worker:8472",
+      ],
     },
     {
       "src": "macie",
       "proto": "tcp",
       "accept": [
-        "tag:infra-reconciler:22"
+        "tag:infra-reconciler:22",
       ],
       "deny": [
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "archie",
       "proto": "tcp",
       "accept": [
-        "tag:infra-reconciler:22"
+        "tag:infra-reconciler:22",
       ],
       "deny": [
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:platform-control",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:platform-worker",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:platform-enrollment",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:infra-plan",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:ci",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:server",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "platform-monitor",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "fredrir@github",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "10.42.0.10",
       "proto": "tcp",
       "deny": [
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:ci-bazel-reader",
       "proto": "tcp",
       "accept": [
-        "bazel-cache:9092"
+        "bazel-cache:9092",
       ],
       "deny": [
         "bazel-cache:9093",
@@ -1008,15 +1041,15 @@
         "platform-monitor:22",
         "platform-monitor:8080",
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "tag:ci-bazel-writer",
       "proto": "tcp",
       "accept": [
         "bazel-cache:9092",
-        "bazel-cache:9093"
+        "bazel-cache:9093",
       ],
       "deny": [
         "bazel-cache:9095",
@@ -1031,30 +1064,30 @@
         "platform-monitor:22",
         "platform-monitor:8080",
         "tag:infra-reconciler:22",
-        "tag:infra-reconciler:8787"
-      ]
+        "tag:infra-reconciler:8787",
+      ],
     },
     {
       "src": "macie",
       "proto": "tcp",
       "accept": [
-        "bazel-cache:9092"
+        "bazel-cache:9092",
       ],
       "deny": [
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "archie",
       "proto": "tcp",
       "accept": [
-        "bazel-cache:9092"
+        "bazel-cache:9092",
       ],
       "deny": [
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:ci",
@@ -1062,8 +1095,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:server",
@@ -1071,8 +1104,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:infra-plan",
@@ -1080,8 +1113,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:infra-reconciler",
@@ -1089,8 +1122,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:platform-enrollment",
@@ -1098,8 +1131,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:platform-control",
@@ -1107,8 +1140,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:platform-worker",
@@ -1116,8 +1149,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "tag:platform-volatile",
@@ -1125,8 +1158,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "platform-monitor",
@@ -1134,8 +1167,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "fredrir@github",
@@ -1143,8 +1176,8 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "10.42.0.10",
@@ -1152,33 +1185,33 @@
       "deny": [
         "bazel-cache:9092",
         "bazel-cache:9093",
-        "bazel-cache:9095"
-      ]
+        "bazel-cache:9095",
+      ],
     },
     {
       "src": "macie",
       "proto": "tcp",
       "accept": [
-        "tag:llm-gateway:443"
+        "tag:llm-gateway:443",
       ],
       "deny": [
         "tag:llm-gateway:80",
-        "tag:llm-gateway:4000"
-      ]
+        "tag:llm-gateway:4000",
+      ],
     },
     {
       "src": "fredrir@github",
       "proto": "tcp",
       "deny": [
-        "tag:llm-gateway:443"
-      ]
+        "tag:llm-gateway:443",
+      ],
     },
     {
       "src": "tag:platform-worker",
       "proto": "tcp",
       "deny": [
-        "tag:llm-gateway:443"
-      ]
+        "tag:llm-gateway:443",
+      ],
     },
     {
       "src": "tag:llm-gateway",
@@ -1187,8 +1220,8 @@
         "macie:22",
         "tag:platform-control:6443",
         "tag:platform-worker:22",
-        "bazel-cache:9092"
-      ]
-    }
-  ]
+        "bazel-cache:9092",
+      ],
+    },
+  ],
 }
