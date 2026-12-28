@@ -35,7 +35,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: provision
-              image: ghcr.io/fredrir/platform-backup-tools@sha256:6400a7b5dff95a7ef4e947df0b26b531113c0530eca69e6b03894f2cce76f334
+              image: ghcr.io/fredrir/platform-backup-tools@sha256:e9baa07cce119f6290b15ccbc9d1bc9e4753eaded97d9fa2980ab8e1626707c1
               imagePullPolicy: IfNotPresent
               command:
                 - /usr/local/bin/infra
