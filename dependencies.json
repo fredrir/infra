@@ -650,7 +650,7 @@
     "llama-cpp": {
       "name": "ghcr.io/ggml-org/llama.cpp",
       "version": "server",
-      "digest": "sha256:997afcc08f53e946733e60c3677171103c47cd0d588b68375f30eca3978a5647"
+      "digest": "sha256:f4f011fbe563d864a1cac994d9f12962c58ce6b2cc62eaf75da758a85e2fb6b2"
     },
     "loki": {
       "name": "docker.io/grafana/loki",
