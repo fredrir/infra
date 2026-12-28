@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: canary
-          image: ghcr.io/fredrir/netpol-gate@sha256:68d1c8eb4f00e679ee5b3347ff7fdb80639651779662ce6ade92069866f31260
+          image: ghcr.io/fredrir/netpol-gate@sha256:cac57c80e91f70c6bb8abbbc962ca474c0b93692cea3e7c67b53e6416df6e428
           imagePullPolicy: IfNotPresent
           args:
             - serve
