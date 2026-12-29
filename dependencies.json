@@ -633,8 +633,8 @@
     },
     "haproxy": {
       "name": "docker.io/library/haproxy",
-      "version": "3.4.10-alpine",
-      "digest": "sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388",
+      "version": "3.4.11-alpine",
+      "digest": "sha256:3b41d541392187c5cacf411a92e79e91201c250c1b89a501459a13ea0c042f25",
       "allow": "[0-9]+\\.[0-9]*[02468]\\..*"
     },
     "imgproxy": {
