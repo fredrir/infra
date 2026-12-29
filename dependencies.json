@@ -830,7 +830,7 @@
     },
     "loki": {
       "repository": "https://grafana-community.github.io/helm-charts",
-      "version": "22.8.0"
+      "version": "22.8.1"
     },
     "tempo": {
       "repository": "https://grafana-community.github.io/helm-charts",
