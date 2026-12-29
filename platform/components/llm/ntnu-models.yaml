@@ -141,7 +141,7 @@ model_list:
       top_p: 0.95
       input_cost_per_token: 0
       output_cost_per_token: 0
-  - model_name: ntnu/deepseek-ai/DeepSeek-V4.1-Flash-1214
+  - model_name: fredrir-v2
     litellm_params:
       model: litellm_proxy/deepseek-ai/DeepSeek-V4.1-Flash-1214
       api_base: https://llm.hpc.ntnu.no/v1
