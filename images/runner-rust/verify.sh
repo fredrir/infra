@@ -6,7 +6,7 @@ cargo +1.95.0 --version | grep -F 'cargo 1.95.0 '
 zig version | grep -x 0.17.1
 cargo-zigbuild -V | grep -F 0.25.1
 sccache --version | grep -F 0.23.0
-cargo nextest --version | grep -F 0.9.154
+cargo nextest --version | grep -F 0.9.155
 cargo audit --version | grep -F 0.23.0
 /usr/lib/postgresql/16/bin/initdb --version | grep -F ' 16.'
 pkg-config --exists openssl zlib

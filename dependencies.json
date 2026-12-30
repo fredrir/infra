@@ -54,8 +54,8 @@
       }
     },
     "cargo-nextest": {
-      "version": "0.9.154",
-      "sha256": "20e8811cceb5e48aadaec635b5f8429933d358ab701891f2eebb31a8e1c080a1",
+      "version": "0.9.155",
+      "sha256": "1fa5aff4abf87311a070010485aed1d71758181e6d520b9077558b0b2474ea64",
       "sources": {
         "version": "git+https://github.com/nextest-rs/nextest#cargo-nextest-{version}",
         "sha256": "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-x86_64-unknown-linux-musl.tar.gz"
