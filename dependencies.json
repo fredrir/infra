@@ -694,7 +694,7 @@
     "opensuse-leap": {
       "name": "registry.opensuse.org/opensuse/leap",
       "version": "16.1",
-      "digest": "sha256:b4b082236fa4142f1e60609bf5b7c1a7383721f20ffa647d4d4b2f63351889e1"
+      "digest": "sha256:a58759074ede53ce82eb49c71b216ab5311b93aa2475c27d49b4d8fa24594744"
     },
     "postgres": {
       "name": "docker.io/library/postgres",
