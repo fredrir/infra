@@ -1,4 +1,4 @@
-FROM ghcr.io/fredrir/infra-runner-check@sha256:21efaaf14195df007f1a70e977e051024bbf34da5910783144d36771c62c1604
+FROM ghcr.io/fredrir/infra-runner-check@sha256:c161dccbbd77bc76ac4c505bfe10b04a22a4fe9f5c2a1f718b11de0283de09bb
 USER root
 COPY images/runner-check/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources
 RUN apt-get update -o APT::Update::Error-Mode=any \
