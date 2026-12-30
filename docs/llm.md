@@ -19,6 +19,7 @@
 | DeepSeek | `deepseek/<model>` from [`deepseek-models.yaml`](../platform/components/llm/deepseek-models.yaml), access group `deepseek` | Listed one by one because the `deepseek/*` wildcard expanded to names without the provider prefix (seen on LiteLLM 1.104); `DEEPSEEK_API_KEY` |
 | Alibaba Model Studio | `qwencloud/*` | International endpoint `dashscope-intl.aliyuncs.com`; `QWENCLOUD_API_KEY` |
 | Mistral | `mistral/*` | `MISTRAL_API_KEY` |
+| Kimi Platform | `fredrir-v3` for `kimi-k3.2-flash` | Global endpoint `https://api.moonshot.ai/v1`; `MOONSHOT_API_KEY` |
 | NTNU | `fredrir-v2` for `deepseek-ai/DeepSeek-V4.1-Flash-1214`, otherwise `ntnu/<model>` from [`ntnu-models.yaml`](../platform/components/llm/ntnu-models.yaml), access group `ntnu` | `https://llm.hpc.ntnu.no/v1` through the relay `llm/ntnu-egress` on `fredrir-10` (ClusterIP `10.43.0.31`, set as a `hostAliases` entry, so TLS ends in LiteLLM); `NTNU_API_KEY` |
 | NTNU GLM `-instant` |  | The GLM chat templates open `<think>` regardless of `enable_thinking`; these entries set `continue_final_message` and [`continuation.py`](../platform/components/llm/continuation.py) appends an empty assistant turn, which renders as `<think></think>` |
 | NTNU decisions | `POST /ntnu/v1/systemone` | Pass-through to NTNU `/v1/systemone` |
@@ -33,7 +34,7 @@
 | Key | Where | Allows |
 | --- | --- | --- |
 | Master, salt, database, provider keys | `platform/components/llm/*.secret.sops.yaml` |  |
-| `fredrir` client key | `client.secret.sops.yaml`; 1Password `op://Dev/LITELLM_API_KEY/credential`; owned by user `fredrir-client` (`internal_user_viewer`), which is what unlocks usage analytics | Everything, including `codex` and `/ntnu/v1/systemone` |
+| `fredrir` client key | `client.secret.sops.yaml`; 1Password `op://Dev/LITELLM_API_KEY/credential`; owned by user `fredrir-client` (`internal_user_viewer`), which is what unlocks usage analytics | Everything, including `codex`, `fredrir-v3` and `/ntnu/v1/systemone` |
 | Parser key | `platform/projects/llunde-pyparser/llm-gateway.secret.sops.yaml`; the pods read `LITELLM_API_URL` and `LITELLM_API_KEY` from it | Granite, provider wildcards, `deepseek`, `ntnu`; 150 USD per 30 days |
 
 Clients: pi `npm:pi-provider-litellm`, VS Code `vivswan.litellm-vscode-chat`; both discover models from `/model/info`.
@@ -45,7 +46,7 @@ curl --fail https://llm.fredrir.com/v1/models -H "Authorization: Bearer $LITELLM
 kubectl -n platform-backups create job --from=cronjob/llm-database-backup llm-database-backup-manual
 ```
 
-Set a provider key (`DEEPSEEK_API_KEY`, `QWENCLOUD_API_KEY`, `MISTRAL_API_KEY`), or a new Agent Platform key:
+Set a provider key (`DEEPSEEK_API_KEY`, `QWENCLOUD_API_KEY`, `MISTRAL_API_KEY`, `MOONSHOT_API_KEY`), or a new Agent Platform key:
 
 ```sh
 pbpaste | tr -d '\n' | jq -Rs . | sops set --value-stdin platform/components/llm/gateway.secret.sops.yaml '["stringData"]["DEEPSEEK_API_KEY"]'
@@ -68,7 +69,7 @@ export LITELLM_MASTER_KEY="$(kubectl -n llm get secret litellm -o jsonpath='{.da
 export CLIENT_KEY="$(sops -d --extract '["stringData"]["LITELLM_API_KEY"]' platform/components/llm/client.secret.sops.yaml)"
 export PARSER_KEY="$(sops -d --extract '["stringData"]["LITELLM_API_KEY"]' platform/projects/llunde-pyparser/llm-gateway.secret.sops.yaml)"
 export MODELS='["ibm-granite/granite-docling-258M", "vertex_ai/*", "deepseek", "qwencloud/*", "mistral/*", "ntnu"]'
-export CLIENT_MODELS="$(jq -c '. + ["codex"]' <<<"$MODELS")"
+export CLIENT_MODELS="$(jq -c '. + ["codex", "fredrir-v3"]' <<<"$MODELS")"
 curl --fail localhost:4000/user/new -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
   -d '{"user_id": "fredrir-client", "user_role": "internal_user_viewer", "auto_create_key": false}'
 curl --fail localhost:4000/key/update -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
